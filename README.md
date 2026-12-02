@@ -62,10 +62,10 @@ Perintah lain: `init`, `report`, `rollback`, `clean`. Daftar lengkap: `python au
 
 ## Prasyarat
 
-- [ ] Python 3.10+ dan `pip install -r requirements.txt`
-- [ ] Docker untuk `zap`, `tls`, dan `deps`
-- [ ] Opsional: Playwright untuk verifikasi *cache* browser di `clientleak`
-- [ ] Kredensial lewat environment variable, bukan di *file*
+- [v] Python 3.10+ dan `pip install -r requirements.txt`
+- [v] Docker untuk `zap`, `tls`, dan `deps`
+- [v] Opsional: Playwright untuk verifikasi *cache* browser di `clientleak`
+- [v] Kredensial lewat environment variable, bukan di *file*
 
 ## Dokumentasi
 
