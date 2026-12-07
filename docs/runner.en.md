@@ -64,7 +64,7 @@ modules:
 - **`stack`:** the runner starts the stack and tests it. Accounts are read from the database through the query in `accounts.stack`.
 - **`remote`:** tests a host that already exists. URL, level, and accounts are read from the target env file: `APP_USER_<ROLE>` and `APP_PASS_<ROLE>`.
 - **Level `prod`:** only passive modules run (`safety.passive_modules`). Use `--force-active` only if you own the system and have written permission.
-- **Modules that write data:** `upload`, `mass-assignment`, `ssrf`, `session`, `auth-policy`, and `zap` only run on targets you enable yourself in the config, and usually only on `stack`.
+- **Modules that write data:** `upload`, `mass-assignment`, `ssrf`, `role-escalation`, `bola`, `session`, `auth-policy`, and `zap` only run on targets you enable yourself in the config, and usually only on `stack`.
 
 ## Report names and location
 

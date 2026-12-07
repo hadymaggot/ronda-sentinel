@@ -29,6 +29,9 @@ tests/*/session_mgmt.yml
 tests/*/captcha.yml
 tests/*/jwt.yml
 tests/*/ssrf.yml
+tests/*/role_escalation.yml
+tests/*/bola.yml
+tests/*/llm_injection.yml
 
 # Folder project multi-project di dalam kit (python audit.py --project <nama>): berisi config,
 # kredensial terkait, dan laporan per target — jangan pernah di-commit.

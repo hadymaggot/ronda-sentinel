@@ -1,0 +1,34 @@
+# Copy to bola.yml. Tests object level authorization across tenants: an account of tenant B holding the
+# same generic permission as tenant A must not read or write tenant A's records. Tokens come from
+# environment variables, never from this file.
+base_url: "${TARGET_BASE_URL}"
+
+users:
+  owner:      { header: Authorization, value: "Bearer ${OWNER_TOKEN}" }      # account that owns the object
+  intruder_b: { header: Authorization, value: "Bearer ${INTRUDER_B_TOKEN}" } # account of another tenant
+
+objects:
+  - name: "Document of tenant A"
+    owner: owner
+    intruders: [intruder_b]
+    # Values for the {placeholders} in the requests below (look them up in the test database).
+    values: { id: "DOC-ID", entity: "application", entity_id: "ENTITY-ID" }
+    probes:
+      # Safe requests are also sent as the owner (control). Their answer must be 2xx.
+      - { name: "read", method: GET, path: "/api/documents/{id}" }
+      - { name: "download", method: GET, path: "/api/documents/{id}/download" }
+      - { name: "versions", method: GET, path: "/api/documents/{id}/versions" }
+      # List endpoints answer 200 with an empty list when correct: the leak is the owner's record in it.
+      - name: "list by entity"
+        method: GET
+        path: "/api/documents?entity={entity}&entity_id={entity_id}"
+        leak_markers: ["{id}"]
+      # Write requests are not sent as the owner. A wrongly accepted write is deleted afterwards.
+      - name: "upload to another tenant's entity"
+        method: POST
+        path: "/api/documents"
+        multipart:
+          fields: { entity: "{entity}", entity_id: "{entity_id}" }
+          file: { field: file, filename: "kit.pdf", content_type: "application/pdf" }
+        # `as` names the user that deletes it (default: owner); give an account that is allowed to delete.
+        cleanup: { method: DELETE, path: "/api/documents/{id}", id_field: "data.id", as: owner }

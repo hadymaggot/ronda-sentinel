@@ -1,0 +1,37 @@
+# Copy to role_escalation.yml. Tests that an account with LIMITED admin rights cannot hand out roles
+# above its own authority, neither by creating an account nor by raising the role of an account it
+# manages. Credentials come from environment variables, never from this file.
+base_url: "${TARGET_BASE_URL}"
+
+# Credential used ONLY to delete the throwaway accounts the test managed to create.
+cleanup_auth: { header: Authorization, value: "Bearer ${CLEANUP_TOKEN}" }
+
+actors:
+  - name: "Regional admin"
+    auth: { header: Authorization, value: "Bearer ${ACTOR_TOKEN}" }
+    # Your own placeholders for the requests below, for example the id of the actor's own unit.
+    values: { unit_id: 5 }
+    # Request that creates an account. Placeholders: {username} {password} {role} {email} {rand} {digits}
+    # (14 random digits, for unique national or employee numbers) and the keys of `values`.
+    # A value that is exactly "{role}" keeps the native type (number stays number).
+    create:
+      method: POST
+      path: "/api/users"
+      body:
+        username: "{username}"
+        password: "{password}"
+        email: "{email}"
+        name: "Kit Probe"
+        role_id: "{role}"
+      id_field: "data.id"
+    # Request that changes the role of an account the actor manages ({id} = account created by the
+    # control step). Optional.
+    update:
+      method: PUT
+      path: "/api/users/{id}"
+      body: { role_id: "{role}" }
+    delete: { method: DELETE, path: "/api/users/{id}" }
+    # Roles above the actor's authority: every attempt must be refused (HTTP 401/403).
+    forbidden_roles: [1, 2, 3]
+    # A role the actor MAY grant: proves the body is valid, so a refusal means authorization.
+    allowed_roles: [9]

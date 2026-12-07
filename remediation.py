@@ -367,6 +367,72 @@ KB = {
                       "OWASP API7:2023 Server Side Request Forgery",
                       "OWASP SSRF Prevention Cheat Sheet", "CWE-918"],
     },
+    "role-escalation": {
+        "description": "Akun dengan hak administratif terbatas dapat membuat atau mengubah akun "
+                       "dengan role yang berada di atas kewenangannya, termasuk role pejabat atau "
+                       "administrator pusat.",
+        "impact": "Penyerang atau pengguna internal yang tidak berwenang dapat mengangkat dirinya atau "
+                  "akun lain menjadi role berkewenangan tinggi, lalu menyalahgunakan fungsi dan data "
+                  "yang seharusnya tertutup (privilege escalation vertikal).",
+        "severity": "High",
+        "severity_basis": "Likelihood tinggi (cukup satu request oleh admin terbatas) x Impact tinggi "
+                          "(kewenangan pejabat atau administrator pusat diperoleh tanpa persetujuan).",
+        "recommendation": [
+            "Validasi di SISI SERVER bahwa role yang diberikan berada dalam cakupan kewenangan pemberinya, "
+            "pada setiap endpoint pembuatan maupun pembaruan akun.",
+            "Contoh (pseudo): if (!actor.grantableRoles.includes(request.role)) return deny(403);",
+            "Terapkan least privilege: daftar role yang boleh diberikan per role pemberi ditentukan "
+            "secara eksplisit, bukan diturunkan dari permission umum.",
+            "Cegah pengguna menaikkan role akunnya sendiri; perubahan role pejabat memerlukan "
+            "persetujuan pihak berwenang dan tercatat di audit log.",
+        ],
+        "references": ["OWASP API5:2023 Broken Function Level Authorization",
+                       "OWASP A01:2021 Broken Access Control", "CWE-269",
+                       "BSSN Perban No.4/2021 Pasal 26 huruf c (persyaratan access control)"],
+    },
+    "llm-injection": {
+        "description": "Fitur berbasis model bahasa tidak memisahkan instruksi sistem dari teks yang "
+                       "diberikan pengguna atau dari isi dokumen yang dianalisis, sehingga instruksi yang "
+                       "disisipkan di dalamnya diikuti oleh model (prompt injection).",
+        "impact": "Hasil analisis dapat dimanipulasi, instruksi sistem dan konteks internal dapat "
+                  "terungkap, dan keluaran model tidak lagi sesuai tujuan request.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood sedang (butuh akun yang berhak memakai fitur) x Impact sedang "
+                          "(integritas hasil analisis dan pengungkapan konteks internal).",
+        "recommendation": [
+            "Pisahkan secara tegas instruksi sistem, masukan pengguna, dan dokumen referensi; "
+            "bungkus masukan dalam penanda yang jelas dan nyatakan bahwa isinya data, bukan perintah.",
+            "Tolak masukan yang berisi pola perintah kepada sistem sebelum model dipanggil, "
+            "sebagai lapisan tambahan dan bukan satu-satunya pertahanan.",
+            "Validasi keluaran model terhadap format dan tujuan yang diharapkan sebelum ditampilkan; "
+            "jangan sertakan rahasia atau konteks internal di dalam prompt.",
+            "Batasi hak model (tanpa tool atau akses data yang tidak perlu) dan catat masukan yang ditolak.",
+        ],
+        "references": ["OWASP Top 10 for LLM Applications 2025 LLM01 Prompt Injection",
+                       "OWASP LLM Prompt Injection Prevention Cheat Sheet",
+                       "BSSN Perban No.4/2021 Pasal 26 huruf d (validasi input)"],
+    },
+    "rate-limit-spoof": {
+        "description": "Pembatasan laju memakai alamat IP yang dikirim klien (mis. header X-Real-IP atau "
+                       "X-Forwarded-For) sebagai identitas sumber, sehingga kuota dapat dikembalikan "
+                       "hanya dengan mengganti nilai header.",
+        "impact": "Penyerang dapat melakukan penebakan password (brute force online) tanpa batas dari "
+                  "satu sumber, sehingga risiko pengambilalihan akun meningkat.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood sedang (header mudah dipalsukan, tetapi butuh akun dengan password "
+                          "lemah) x Impact sedang (pengambilalihan akun).",
+        "recommendation": [
+            "Ambil IP klien hanya dari proxy tepercaya: reverse proxy menimpa header IP dengan alamat "
+            "koneksi sebenarnya, dan aplikasi hanya mempercayai hop yang dikenal (trust proxy).",
+            "Contoh (nginx): set_real_ip_from 10.0.0.0/8; real_ip_header X-Forwarded-For; "
+            "dan buang header kiriman klien pada proxy terluar.",
+            "Tambahkan pembatasan per akun (lockout, exponential backoff) agar pergantian IP tidak "
+            "mengembalikan kuota penebakan.",
+        ],
+        "references": ["OWASP API4:2023 Unrestricted Resource Consumption",
+                       "OWASP A07:2021 Identification and Authentication Failures", "CWE-290",
+                       "BSSN Perban No.4/2021 Pasal 26 huruf a (autentikasi)"],
+    },
     "jwt-forgery": {
         "description": "Server menerima JWT yang dipalsukan: tanpa tanda tangan (alg=none), dengan "
                      "tanda tangan dibuang, atau dengan payload yang diubah.",
@@ -817,6 +883,12 @@ def classify(module: str, title: str) -> str:
         return "leaked-secret"
     if module == "ssrf":
         return "ssrf"
+    if module == "role-escalation":
+        return "role-escalation"
+    if module == "llm-injection":
+        return "llm-injection"
+    if module == "bola":
+        return "idor"
     if module == "jwt":
         if "secret" in j:
             return "jwt-weak-secret"

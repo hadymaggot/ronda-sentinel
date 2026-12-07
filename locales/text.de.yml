@@ -29,6 +29,9 @@ text:
   Open redirect: Open Redirect
   Atribut keamanan cookie tidak lengkap: Unvollständige Sicherheitsattribute des Cookies
   Server-Side Request Forgery (server menembak URL yang dikendalikan penyerang): Server-Side Request Forgery (der Server ruft eine vom Angreifer kontrollierte URL auf)
+  Eskalasi role (akun dapat memberikan role di atas kewenangannya): Rollen-Eskalation (ein Konto kann Rollen oberhalb seiner eigenen Befugnis vergeben)
+  Prompt injection pada fitur berbasis LLM: Prompt Injection in LLM-basierten Funktionen
+  Pembatasan laju dapat dilewati dengan header IP palsu: Rate Limiting lässt sich mit gefälschten IP-Headern umgehen
   Server menerima JWT yang dipalsukan: Server akzeptiert ein gefälschtes JWT
   Secret JWT lemah dapat ditebak: Schwaches JWT-Secret ist erratbar
   Konfigurasi JWT tidak aman: Unsichere JWT-Konfiguration

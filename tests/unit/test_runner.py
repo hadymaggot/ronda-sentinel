@@ -467,3 +467,153 @@ def test_audit_passes_the_report_language_to_the_kit(tmp_path, monkeypatch):
     ctx.base = "http://x"
     ctx.audit(tmp_path / "project", ["headers"], name="t")
     assert captured["SAK_LANG"] == "de"
+
+
+# --- handlers for role-escalation, bola and llm-injection ---
+
+class _Ctx:
+    """Minimal stand-in for Context: accounts, tokens and the notes a handler writes."""
+
+    def __init__(self):
+        self.accounts = {"admin": ("admin.demo", "x"), "viewer": ("viewer.demo", "x")}
+        self.notes = []
+
+    def note(self, module, status, detail=""):
+        self.notes.append((module, status, detail))
+
+    def user_role(self, kind):
+        return {"strong": "admin", "low": "viewer"}.get(kind)
+
+    def token(self, *roles):
+        return "tok-" + roles[0]
+
+
+class _FakeStack:
+    answers: dict = {}
+    queries: list = []
+
+    def __init__(self, ctx):
+        pass
+
+    def expand(self, value):
+        return value
+
+    def sql(self, statement):
+        _FakeStack.queries.append(statement)
+        return next((rows for key, rows in _FakeStack.answers.items() if key in statement), [])
+
+
+def _modules(monkeypatch, settings):
+    m = RN.Modules.__new__(RN.Modules)
+    m.ctx, m.stack_target, m.project, m.spec = _Ctx(), True, Path("."), ""
+    m.settings = lambda module: settings
+    m.owner_login = lambda module, user: "tok-" + user
+    m.calls = []
+    m.run_module = lambda module, args, files=None, env=None, timeout=0: (m.calls.append((module, files, env)) or (0, ""))
+    m.finish = lambda *a: None
+    _FakeStack.answers, _FakeStack.queries = {}, []
+    monkeypatch.setattr(RN, "Stack", _FakeStack)
+    return m
+
+
+def test_sql_values_prefers_the_static_list_and_converts_numeric_rows(monkeypatch):
+    m = _modules(monkeypatch, {})
+    _FakeStack.answers = {"from roles": ["1|x", "22|y", "abc|z"]}
+    assert m.sql_values({"forbidden_roles": [5]}, "forbidden_roles") == [5]
+    assert m.sql_values({"forbidden_roles_query": "select id from roles"}, "forbidden_roles") == [1, 22, "abc"]
+    assert m.sql_values({}, "forbidden_roles") == []
+
+
+def test_token_for_uses_account_key_then_username_then_query(monkeypatch):
+    m = _modules(monkeypatch, {})
+    assert m.token_for("x", {"actor": "viewer"}, "actor") == "tok-viewer"
+    assert m.token_for("x", {"actor_user": "regional.demo"}, "actor") == "tok-regional.demo"
+    _FakeStack.answers = {"from users": ["picked.demo|1"]}
+    assert m.token_for("x", {"actor_query": "select u from users"}, "actor") == "tok-picked.demo"
+    assert m.token_for("x", {}, "actor") is None
+
+
+def test_role_escalation_handler_builds_actor_config_and_cleanup_token(monkeypatch):
+    settings = {"actors": [{"name": "A", "actor_user": "regional.demo", "create": {"path": "/u"}, "delete": {"path": "/u/{id}"},
+                            "forbidden_roles": [1, 2], "allowed_roles_query": "select id from roles"}]}
+    m = _modules(monkeypatch, settings)
+    _FakeStack.answers = {"from roles": ["9"]}
+    m.do_role_escalation()
+    module, files, env = m.calls[0]
+    cfg = files["tests/role-escalation/role_escalation.yml"]
+    actor = cfg["actors"][0]
+    assert module == "role-escalation" and actor["forbidden_roles"] == [1, 2] and actor["allowed_roles"] == [9]
+    assert env["SAK_TOKEN_CLEANUP"] == "Bearer tok-admin" and env["SAK_TOKEN_ACTOR_0"] == "Bearer tok-regional.demo"
+    assert actor["auth"]["value"] == "${SAK_TOKEN_ACTOR_0}"
+
+
+def test_role_escalation_handler_is_skipped_without_a_cleanup_account(monkeypatch):
+    m = _modules(monkeypatch, {"actors": []})
+    m.ctx.user_role = lambda kind: None
+    m.do_role_escalation()
+    assert not m.calls and m.ctx.notes[0][1] == "dilewati"
+
+
+def test_bola_handler_resolves_owner_values_and_fills_the_owner_into_the_intruder_query(monkeypatch):
+    settings = {"objects": [{"name": "Doc", "object_query": "select owner from docs", "value_names": ["id", "entity_id"],
+                             "intruder_query": "select u from users where u <> '{owner}'",
+                             "probes": [{"path": "/d/{id}"}]}]}
+    m = _modules(monkeypatch, settings)
+    _FakeStack.answers = {"from docs": ["owner.demo|D1|E1"], "from users": ["other.demo|1", "third.demo|2"]}
+    m.do_bola()
+    module, files, env = m.calls[0]
+    obj = files["tests/bola/bola.yml"]["objects"][0]
+    assert obj["values"] == {"id": "D1", "entity_id": "E1", "owner": "owner.demo"}
+    assert "u <> 'owner.demo'" in _FakeStack.queries[1]
+    assert len(obj["intruders"]) == 2 and env["SAK_TOKEN_B0_OWNER"] == "Bearer tok-owner.demo"
+
+
+def test_bola_handler_is_skipped_without_intruders(monkeypatch):
+    m = _modules(monkeypatch, {"objects": [{"name": "Doc", "owner": "viewer", "probes": []}]})
+    m.do_bola()
+    assert not m.calls and any(n[1] == "dilewati" for n in m.ctx.notes)
+
+
+def test_llm_injection_handler_passes_the_endpoints_and_the_user_token(monkeypatch):
+    m = _modules(monkeypatch, {"user": "low", "attempts": 2, "endpoints": [{"path": "/a"}]})
+    m.token_env = lambda kind: {"SAK_TOKEN_" + kind.upper(): "Bearer t"}
+    m.do_llm_injection()
+    module, files, env = m.calls[0]
+    cfg = files["tests/llm-injection/llm_injection.yml"]
+    assert cfg["attempts"] == 2 and cfg["endpoints"] == [{"path": "/a"}] and env == {"SAK_TOKEN_LOW": "Bearer t"}
+
+
+def test_ratelimit_handler_enables_lockout_only_with_a_fixture_and_a_strong_account(monkeypatch):
+    settings = {"burst": [{"path": "/l", "spoof_headers": ["X-Real-IP"]}], "lockout": {"max_attempts": 5},
+                "fixture": {"create": {"path": "/u"}}}
+    m = _modules(monkeypatch, settings)
+    m.token_env = lambda kind: {"SAK_TOKEN_STRONG": "Bearer t"}
+    m.auth_for = lambda kind: {"header": "Authorization", "value": "${SAK_TOKEN_STRONG}"}
+    m.do_ratelimit()
+    _, files, env = m.calls[0]
+    cfg = files["tests/ratelimit/ratelimit.yml"]
+    assert cfg["burst"][0]["spoof_headers"] == ["X-Real-IP"] and cfg["lockout"] == {"max_attempts": 5}
+    assert cfg["fixture"]["admin_auth"]["value"] == "${SAK_TOKEN_STRONG}" and env == {"SAK_TOKEN_STRONG": "Bearer t"}
+
+
+def test_ratelimit_handler_keeps_lockout_off_without_a_fixture(monkeypatch):
+    m = _modules(monkeypatch, {"burst": []})
+    m.do_ratelimit()
+    assert m.calls[0][1]["tests/ratelimit/ratelimit.yml"]["lockout"] == {"enabled": False}
+
+
+def test_bola_handler_deletes_wrongly_accepted_writes_with_the_cleanup_account(monkeypatch):
+    probe = {"method": "POST", "path": "/d", "cleanup": {"path": "/d/{id}"}}
+    m = _modules(monkeypatch, {"objects": [{"name": "Doc", "owner_user": "o.demo", "intruder_users": ["i.demo"],
+                                            "probes": [probe]}]})
+    m.do_bola()
+    _, files, env = m.calls[0]
+    cleanup = files["tests/bola/bola.yml"]["objects"][0]["probes"][0]["cleanup"]
+    assert cleanup["as"] == "cleanup" and env["SAK_TOKEN_CLEANUP"] == "Bearer tok-admin"
+
+
+def test_expand_keeps_a_whole_numeric_sql_value_as_a_number():
+    st = RN.Stack.__new__(RN.Stack)
+    st.ctx = SimpleNamespace(base="http://t", repo=Path("."), work=Path("."), stack_env={})
+    st.sql = lambda query: ["7"]
+    assert st.expand({"role": "${sql:select id from roles}", "mixed": "id-${sql:select 1}"}) == {"role": 7, "mixed": "id-7"}

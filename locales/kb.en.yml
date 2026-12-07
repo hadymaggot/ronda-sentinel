@@ -159,6 +159,32 @@ kb:
       - "Resolve DNS yourself, validate the resolved IP, then connect to that IP directly (prevents DNS rebinding); disable or re-validate redirects."
       - "Example (pseudo): ip = resolve(host); if (is_private(ip)) reject(); client.get(url, allow_redirects=False)"
       - "Run the fetcher in an isolated network without access to internal services/metadata; require IMDSv2 in the cloud."
+  role-escalation:
+    description: "An account with limited administrative rights can create or modify accounts with roles above its own authority, including official or central administrator roles."
+    impact: "An attacker or unauthorized insider can promote themselves or another account to a high-authority role and then abuse functions and data that should be closed to them (vertical privilege escalation)."
+    severity_basis: "High likelihood (a single request by a limited admin is enough) x High impact (official or central administrator authority is obtained without approval)."
+    recommendation:
+      - "Validate on the SERVER SIDE that the role being granted is within the authority of the account granting it, on every endpoint that creates or updates accounts."
+      - "Example (pseudo): if (!actor.grantableRoles.includes(request.role)) return deny(403);"
+      - "Apply least privilege: define explicitly which roles each granting role may assign, instead of deriving it from a general permission."
+      - "Prevent users from raising the role of their own account; changing an official role requires approval from the competent authority and is recorded in the audit log."
+  llm-injection:
+    description: "A language-model feature does not separate system instructions from the text supplied by the user or from the content of the analyzed document, so instructions planted in them are followed by the model (prompt injection)."
+    impact: "Analysis results can be manipulated, system instructions and internal context can be disclosed, and the model output no longer matches the purpose of the request."
+    severity_basis: "Medium likelihood (an account allowed to use the feature is required) x Medium impact (integrity of the analysis and disclosure of internal context)."
+    recommendation:
+      - "Separate system instructions, user input and reference documents clearly; wrap the input in explicit delimiters and state that its content is data, not commands."
+      - "Reject input that contains commands addressed to the system before the model is called, as an additional layer and not the only defense."
+      - "Validate the model output against the expected format and purpose before showing it; do not place secrets or internal context in the prompt."
+      - "Limit what the model may do (no tools or data access it does not need) and log rejected input."
+  rate-limit-spoof:
+    description: "Rate limiting uses a client-supplied IP address (for example the X-Real-IP or X-Forwarded-For header) as the source identity, so the quota can be reset just by changing the header value."
+    impact: "An attacker can run unlimited online password guessing from a single source, which raises the risk of account takeover."
+    severity_basis: "Medium likelihood (headers are easy to forge, but an account with a weak password is needed) x Medium impact (account takeover)."
+    recommendation:
+      - "Take the client IP only from a trusted proxy: the reverse proxy overwrites the IP header with the real connection address, and the application trusts only known hops (trust proxy)."
+      - "Example (nginx): set_real_ip_from 10.0.0.0/8; real_ip_header X-Forwarded-For; and drop client-supplied headers at the outermost proxy."
+      - "Add per-account limiting (lockout, exponential backoff) so that changing the IP does not restore the guessing quota."
   jwt-forgery:
     description: "The server accepts forged JWTs: unsigned (alg=none), with the signature stripped, or with a modified payload."
     impact: "Anyone can create a valid token for any identity/role: account takeover and complete privilege escalation."

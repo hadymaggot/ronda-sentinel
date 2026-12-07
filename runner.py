@@ -49,7 +49,7 @@ EXAMPLE_CONFIG = KIT / "config" / "runner.example.yml"
 KNOWN_MODULES = [
     "deps", "headers", "tls", "webstack", "cookie-flags", "authz", "cors", "response-leak", "injection",
     "clientleak", "openapi-coverage", "open-redirect", "jwt", "upload", "mass-assignment", "ssrf", "session",
-    "auth-policy", "zap", "ratelimit",
+    "auth-policy", "zap", "ratelimit", "role-escalation", "bola", "llm-injection",
 ]
 REPORT_LANGUAGES = ("id", "en", "de")
 DEFAULT_LANGUAGE = "id"
@@ -57,7 +57,7 @@ KNOWN_STEPS_UP = {"compose", "docker_run", "node_deps", "run", "seed_if_empty", 
 KNOWN_STEPS_DOWN = {"compose_down", "docker_rm", "process_stop"}
 # Modules that init needs a per module example config for (the others use targets.yml only).
 INIT_MODULES = ("authz,cors,cookie-flags,open-redirect,response-leak,openapi-coverage,jwt,injection,upload,"
-                "ratelimit,mass-assignment,ssrf,auth-policy,clientleak,webstack")
+                "ratelimit,mass-assignment,ssrf,auth-policy,clientleak,webstack,role-escalation,bola,llm-injection")
 
 
 # Static README written to data/ in every run folder, in three languages. The same for every project.
@@ -100,6 +100,15 @@ DATA_README_ROWS = [
     ("ssrf.json", "ssrf",
      {"id": "Request keluar dari server ke listener canary", "en": "Outgoing requests from the server to a canary listener",
       "de": "Ausgehende Anfragen des Servers an einen Canary-Listener"}),
+    ("role_escalation.json", "role-escalation",
+     {"id": "Pemberian role di atas kewenangan aktor", "en": "Granting roles above the actor's authority",
+      "de": "Vergabe von Rollen oberhalb der Befugnis des Akteurs"}),
+    ("bola.json", "bola",
+     {"id": "Akses objek milik tenant lain", "en": "Access to objects of another tenant",
+      "de": "Zugriff auf Objekte eines anderen Mandanten"}),
+    ("llm_injection.json", "llm-injection",
+     {"id": "Prompt injection pada endpoint berbasis LLM", "en": "Prompt injection on LLM-based endpoints",
+      "de": "Prompt Injection an LLM-basierten Endpoints"}),
     ("session_mgmt.json", "session",
      {"id": "Pencabutan sesi, ganti password, dan rotasi refresh token",
       "en": "Session revocation, password change, and refresh token rotation",
@@ -793,7 +802,10 @@ class Stack:
         out = re.sub(r"\$\{file:((?:[^{}]|\{[^{}]*\})*)\}", file_value, out)
         out = re.sub(r"\$\{env:([^}]+)\}", lambda m: self.ctx.stack_env.get(m.group(1), ""), out)
         out = out.replace("${repo}", self.ctx.repo.as_posix()).replace("${work}", self.ctx.work.as_posix())
-        return fill(out, {"base_url": self.ctx.base})
+        out = fill(out, {"base_url": self.ctx.base})
+        if value.startswith("${sql:") and value.endswith("}") and out.isdigit():
+            return int(out)                            # a whole value taken from the database keeps its number type
+        return out
 
     def up(self) -> None:
         env_file = self.cfg.get("stack.env_file")
@@ -1257,6 +1269,145 @@ class Modules:
                                                          {"tests/mass-assignment/mass_assignment.yml": cfg},
                                                          {"SAK_TOKEN_OWNER": "Bearer " + token}))
 
+    def token_for(self, module: str, spec: dict, prefix: str) -> str | None:
+        """Bearer token for the account a setting names: an account key, a username, or a SQL query (stack only)."""
+        ctx = self.ctx
+        key = spec.get(prefix)
+        if key and key in ctx.accounts:
+            return ctx.token(key)
+        user = spec.get(prefix + "_user")
+        if not user and spec.get(prefix + "_query") and self.stack_target:
+            rows = Stack(ctx).sql(spec[prefix + "_query"])
+            user = rows[0].split("|")[0] if rows else None
+        return self.owner_login(module, user) if user and self.stack_target else None
+
+    def sql_values(self, spec: dict, key: str) -> list:
+        """A static list from the config, or the first column of the rows a `<key>_query` returns."""
+        if spec.get(key) is not None:
+            return list(spec[key])
+        query = spec.get(key + "_query")
+        if not query or not self.stack_target:
+            return []
+        values = []
+        for row in Stack(self.ctx).sql(query):
+            first = row.split("|")[0].strip()
+            values.append(int(first) if first.lstrip("-").isdigit() else first)
+        return values
+
+    def do_role_escalation(self) -> None:
+        ctx = self.ctx
+        s = self.settings("role-escalation")
+        cleanup_role = ctx.user_role("strong")
+        cleanup = ctx.token(cleanup_role) if cleanup_role else None
+        if not cleanup:
+            ctx.note("role-escalation", "dilewati", "butuh akun berhak tinggi untuk membersihkan akun uji")
+            return
+        env = {"SAK_TOKEN_CLEANUP": "Bearer " + cleanup}
+        actors = []
+        for i, actor in enumerate(s.get("actors", [])):
+            token = self.token_for("role-escalation", actor, "actor")
+            if not token:
+                ctx.note(f"role-escalation/{actor.get('name', i)}", "dilewati", "akun aktor tidak ditemukan atau gagal login")
+                continue
+            env[f"SAK_TOKEN_ACTOR_{i}"] = "Bearer " + token
+            item = {k: actor[k] for k in ("name", "create", "update", "delete") if k in actor}
+            values = dict(actor.get("values", {}))
+            if actor.get("values_query") and self.stack_target:
+                rows = Stack(ctx).sql(actor["values_query"])
+                if rows:
+                    parts = [int(p) if p.strip().isdigit() else p for p in rows[0].split("|")]
+                    values.update(dict(zip(actor.get("value_names", []), parts)))
+            if values:
+                item["values"] = values
+            item["auth"] = bearer_auth(f"SAK_TOKEN_ACTOR_{i}")
+            item["forbidden_roles"] = self.sql_values(actor, "forbidden_roles")
+            item["allowed_roles"] = self.sql_values(actor, "allowed_roles")
+            actors.append(item)
+        if not actors:
+            ctx.note("role-escalation", "dilewati", "tidak ada aktor yang dapat diuji")
+            return
+        cfg = {"base_url": "${TARGET_BASE_URL}", "cleanup_auth": bearer_auth("SAK_TOKEN_CLEANUP"), "actors": actors}
+        self.finish("role-escalation", *self.run_module("role-escalation", ["role-escalation"],
+                                                         {"tests/role-escalation/role_escalation.yml": cfg}, env))
+
+    def do_bola(self) -> None:
+        ctx = self.ctx
+        s = self.settings("bola")
+        env: dict[str, str] = {}
+        users: dict[str, dict] = {}
+        objects = []
+        for i, obj in enumerate(s.get("objects", [])):
+            values = dict(obj.get("values", {}))
+            owner_key = f"owner_{i}"
+            owner_token = None
+            if obj.get("object_query") and self.stack_target:
+                rows = Stack(ctx).sql(obj["object_query"])
+                if rows:
+                    parts = rows[0].split("|")
+                    values.update(dict(zip(obj.get("value_names", []), parts[1:])))
+                    values["owner"] = parts[0]
+                    owner_token = self.owner_login("bola", parts[0])
+            else:
+                owner_token = self.token_for("bola", obj, "owner")
+            if not owner_token:
+                ctx.note(f"bola/{obj.get('name', i)}", "dilewati", "pemilik objek tidak ditemukan atau gagal login")
+                continue
+            env[f"SAK_TOKEN_B{i}_OWNER"] = "Bearer " + owner_token
+            users[owner_key] = bearer_auth(f"SAK_TOKEN_B{i}_OWNER")
+            intruders = []
+            names = [str(u) for u in obj.get("intruder_users", [])]
+            if obj.get("intruder_query") and self.stack_target:
+                names += [r.split("|")[0] for r in Stack(ctx).sql(fill(obj["intruder_query"], values))]
+            for j, name in enumerate(names[: int(obj.get("max_intruders", 3))]):
+                token = self.owner_login("bola", name)
+                if token:
+                    env[f"SAK_TOKEN_B{i}_I{j}"] = "Bearer " + token
+                    users[f"intruder_{i}_{j}"] = bearer_auth(f"SAK_TOKEN_B{i}_I{j}")
+                    intruders.append(f"intruder_{i}_{j}")
+            for role in obj.get("intruder_roles", []):
+                token = ctx.token(role) if role in ctx.accounts else None
+                if token:
+                    env[f"SAK_TOKEN_B{i}_R_{env_name('', role)}"] = "Bearer " + token
+                    users[f"intruder_{i}_{role}"] = bearer_auth(f"SAK_TOKEN_B{i}_R_{env_name('', role)}")
+                    intruders.append(f"intruder_{i}_{role}")
+            if not intruders:
+                ctx.note(f"bola/{obj.get('name', i)}", "dilewati", "tidak ada akun penyusup yang dapat dipakai")
+                continue
+            objects.append({"name": obj.get("name", f"objek {i}"), "owner": owner_key, "intruders": intruders,
+                            "values": values, "probes": obj.get("probes", [])})
+        if not objects:
+            ctx.note("bola", "dilewati", "tidak ada objek yang dapat diuji")
+            return
+        cleaner = self.ctx.user_role("strong")
+        cleaner_token = ctx.token(cleaner) if cleaner else None
+        if cleaner_token:
+            env["SAK_TOKEN_CLEANUP"] = "Bearer " + cleaner_token
+            users["cleanup"] = bearer_auth("SAK_TOKEN_CLEANUP")
+            for obj in objects:
+                for probe in obj["probes"]:
+                    if probe.get("cleanup") and "as" not in probe["cleanup"]:
+                        probe["cleanup"] = dict(probe["cleanup"], **{"as": "cleanup"})
+        cfg = {"base_url": "${TARGET_BASE_URL}", "users": users, "objects": objects}
+        self.finish("bola", *self.run_module("bola", ["bola"], {"tests/bola/bola.yml": cfg}, env))
+
+    def do_llm_injection(self) -> None:
+        ctx = self.ctx
+        s = self.settings("llm-injection")
+        kind = s.get("user", "low")
+        if kind in ctx.accounts:                       # an account key such as a role code
+            token = ctx.token(kind)
+            env = {"SAK_TOKEN_LLM": "Bearer " + token} if token else {}
+            auth = bearer_auth("SAK_TOKEN_LLM")
+        else:                                          # "low" or "strong"
+            env, auth = self.token_env(kind), self.auth_for(kind)
+        if not env:
+            ctx.note("llm-injection", "dilewati", "tidak ada akun untuk memanggil endpoint")
+            return
+        cfg = {"base_url": "${TARGET_BASE_URL}", "auth": auth, "attempts": s.get("attempts", 1),
+               "endpoints": s.get("endpoints", []), "payloads": s.get("payloads", [])}
+        self.finish("llm-injection", *self.run_module("llm-injection", ["llm-injection"],
+                                                       {"tests/llm-injection/llm_injection.yml": cfg}, env))
+
     def do_ssrf(self) -> None:
         ctx = self.ctx
         s = self.settings("ssrf")
@@ -1380,7 +1531,17 @@ class Modules:
         s = self.settings("ratelimit")
         cfg = {"base_url": "${TARGET_BASE_URL}", "burst": s.get("burst", []), "pause_after_burst_seconds": 0,
                "lockout": {"enabled": False}}
-        self.finish("ratelimit", *self.run_module("ratelimit", ["ratelimit"], {"tests/ratelimit/ratelimit.yml": cfg}))
+        env: dict[str, str] = {}
+        if s.get("lockout") and s.get("fixture"):      # lockout runs on a throwaway account made through the admin API
+            env = self.token_env("strong")
+            if env:
+                cfg["lockout"] = s["lockout"]
+                cfg["fixture"] = dict(Stack(self.ctx).expand(s["fixture"]) if self.stack_target else s["fixture"],
+                                      admin_auth=self.auth_for("strong"))
+                cfg["pause_after_burst_seconds"] = s.get("pause_after_burst_seconds", 0)
+            else:
+                self.ctx.note("ratelimit/lockout", "dilewati", "butuh akun berhak tinggi untuk membuat akun uji")
+        self.finish("ratelimit", *self.run_module("ratelimit", ["ratelimit"], {"tests/ratelimit/ratelimit.yml": cfg}, env))
 
 
 # ── session checks for bearer authentication ────────────────────────────────
@@ -1605,6 +1766,7 @@ HANDLERS = {
     "injection": "do_injection", "clientleak": "do_clientleak", "openapi-coverage": "do_openapi_coverage",
     "open-redirect": "do_open_redirect", "jwt": "do_jwt", "upload": "do_upload", "mass-assignment": "do_mass_assignment",
     "ssrf": "do_ssrf", "session": "do_session", "auth-policy": "do_auth_policy", "zap": "do_zap", "ratelimit": "do_ratelimit",
+    "role-escalation": "do_role_escalation", "bola": "do_bola", "llm-injection": "do_llm_injection",
 }
 # Modules that need logged-in sessions before they run.
 NEEDS_SESSION = {"authz", "cors", "response-leak", "injection", "clientleak", "open-redirect", "jwt", "upload",
