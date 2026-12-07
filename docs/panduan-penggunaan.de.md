@@ -157,7 +157,7 @@ python audit.py all
 | `ssrf` | SSRF über einen lokalen Canary-Listener | Laufendes Ziel, Konfiguration |
 | `role-escalation` | Vergabe von Rollen oberhalb der Befugnis des Akteurs durch Anlegen und Ändern von Konten; Testkonten werden gelöscht | Laufendes Ziel, Konfiguration |
 | `bola` | Zugriff auf Objekte eines anderen Mandanten durch ein Konto eines anderen Mandanten | Laufendes Ziel, Konfiguration |
-| `llm-injection` | Prompt Injection an LLM-basierten Endpoints (Canary-Token, System-Prompt-Marker) | Laufendes Ziel, Konfiguration |
+| `llm-injection` | Prompt Injection an LLM-basierten Endpoints oder direkt am Modell (Canary-Token, System-Prompt-Marker, Payloads, die Eingabefilter umgehen) | Laufendes Ziel, Konfiguration |
 | `recon` | Subdomain-OSINT; aktive Phasen (Portscan, nuclei) nur wenn aktiviert | Recon-Tools installiert, optionale Konfiguration |
 | `report` | Erstellt den Bericht aus den Ergebnissen in `reports/` | Scan-Ergebnisse |
 | `rollback` | Stellt destruktive Aktionen aus dem Journal wieder her | Rollback-Journal |

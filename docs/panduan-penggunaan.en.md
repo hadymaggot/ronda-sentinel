@@ -157,7 +157,7 @@ python audit.py all
 | `ssrf` | SSRF via a local canary listener | Live target, config |
 | `role-escalation` | Granting roles above the actor's authority by creating and updating accounts; test accounts are deleted | Live target, config |
 | `bola` | Access to objects of another tenant by an account of a different tenant | Live target, config |
-| `llm-injection` | Prompt injection on LLM-based endpoints (canary token, system prompt markers) | Live target, config |
+| `llm-injection` | Prompt injection on LLM-based endpoints or directly on the model (canary token, system prompt markers, payloads that evade input filters) | Live target, config |
 | `recon` | Subdomain OSINT; active phases (port scan, nuclei) only when enabled | Recon tools installed, optional config |
 | `report` | Builds the report from the results in `reports/` | Scan results |
 | `rollback` | Restores destructive actions from the journal | Rollback journal |

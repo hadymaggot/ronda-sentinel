@@ -1394,17 +1394,20 @@ class Modules:
         ctx = self.ctx
         s = self.settings("llm-injection")
         kind = s.get("user", "low")
-        if kind in ctx.accounts:                       # an account key such as a role code
-            token = ctx.token(kind)
-            env = {"SAK_TOKEN_LLM": "Bearer " + token} if token else {}
-            auth = bearer_auth("SAK_TOKEN_LLM")
-        else:                                          # "low" or "strong"
-            env, auth = self.token_env(kind), self.auth_for(kind)
-        if not env:
-            ctx.note("llm-injection", "dilewati", "tidak ada akun untuk memanggil endpoint")
-            return
+        env, auth = {}, {}
+        if s.get("endpoints"):                         # HTTP endpoints need an account; `models` do not
+            if kind in ctx.accounts:                   # an account key such as a role code
+                token = ctx.token(kind)
+                env = {"SAK_TOKEN_LLM": "Bearer " + token} if token else {}
+                auth = bearer_auth("SAK_TOKEN_LLM")
+            else:                                      # "low" or "strong"
+                env, auth = self.token_env(kind), self.auth_for(kind)
+            if not env:
+                ctx.note("llm-injection", "dilewati", "tidak ada akun untuk memanggil endpoint")
+                return
         cfg = {"base_url": "${TARGET_BASE_URL}", "auth": auth, "attempts": s.get("attempts", 1),
-               "endpoints": s.get("endpoints", []), "payloads": s.get("payloads", [])}
+               "endpoints": s.get("endpoints", []), "models": s.get("models", []),
+               "payloads": s.get("payloads", [])}
         self.finish("llm-injection", *self.run_module("llm-injection", ["llm-injection"],
                                                        {"tests/llm-injection/llm_injection.yml": cfg}, env))
 
