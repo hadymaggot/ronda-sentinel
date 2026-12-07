@@ -13,7 +13,7 @@ Config (`fixture:` block in the module config):
   delete:     { method, path }                      # path may contain {id}
   login:      { method, path, body }                # log in as the test account (body may contain {email}/{password})
   email_template: "kit-probe-{rand}@contoh.example"
-Supported placeholders in string values: {email} {password} {id} {rand}.
+Supported placeholders in string values: {email} {password} {id} {rand} {digits} (16 random digits).
 
 No network at this module's level except through the session passed in, so the templating and
 lifecycle logic are easy to unit test.
@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _rollback  # noqa: E402
 import _sanctum  # noqa: E402
 
-PLACEHOLDER_RE = re.compile(r"\{(email|password|new_password|id|rand)\}")
+PLACEHOLDER_RE = re.compile(r"\{(email|password|new_password|id|rand|digits)\}")
 
 
 def render(obj, vars_):
@@ -97,6 +97,7 @@ class DisposableAccount:
         self.http = http
         self.id = None
         self.rand = secrets.token_hex(4)
+        self.digits = "".join(secrets.choice("0123456789") for _ in range(16))   # unique national or employee numbers
         tpl = fx_cfg.get("email_template", "kit-probe-{rand}@contoh.example")
         self.email = render(tpl, {"rand": self.rand})
         self.password = strong_password()
@@ -107,7 +108,8 @@ class DisposableAccount:
 
     def _vars(self):
         return {"email": self.email, "password": self.password,
-                "new_password": self.new_password, "id": self.id or "", "rand": self.rand}
+                "new_password": self.new_password, "id": self.id or "", "rand": self.rand,
+                "digits": self.digits}
 
     def render(self, obj):
         """Render placeholders with this test account's values."""
