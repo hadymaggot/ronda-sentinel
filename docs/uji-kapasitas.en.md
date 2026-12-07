@@ -1,0 +1,89 @@
+# Capacity Test Guide (module `load`)
+
+[Bahasa Indonesia](uji-kapasitas.md) · [Deutsch](uji-kapasitas.de.md)
+
+The `load` module raises the load stage by stage until the system reaches its limit, confirms the maximum capacity with repeated runs, and writes a report laid out as a test completion report (ISO/IEC/IEEE 29119-3). This guide describes the procedure consultants commonly follow: rules of engagement, where the load generator runs, how to proceed with or without an agreed capacity, preparation, execution, aborting, and reading the report.
+
+## When to use this module
+
+- Find the maximum capacity of the system and the point where performance starts to degrade (baseline test).
+- Verify that the system meets agreed non-functional requirements (NFR) or an SLA (verification test).
+- Check resilience under sustained load (soak) and recovery after a spike.
+- Compare the capacity before and after an architecture change, a major dependency upgrade or an infrastructure change.
+
+A capacity test is a controlled Denial of Service (DoS). The module is therefore not run by `audit.py all` nor by the default runner pipeline, it is disabled in bounty mode, and it refuses any non-loopback target while `plan.approval` is empty.
+
+## Rules of engagement
+
+Before the test, agree in writing with the system owner:
+
+| Item | Content | Configuration key |
+|---|---|---|
+| Approval | Letter, ticket or email reference of the system owner's approval | `plan.approval` |
+| Time window | Date and time of the test, preferably outside peak hours | `plan.window` |
+| Load ceiling | Highest load allowed; no phase goes above it | `plan.max_load` |
+| Scope | Endpoints tested and excluded; read-only requests only | `endpoints`, `plan.scope`, `plan.out_of_scope` |
+| Acceptance criteria | Throughput target, p95 limit and error limit, if any | `acceptance` |
+| Stop criteria | Error and latency limits that stop the test automatically | `max_error_rate`, `max_p95_ms` |
+| Contacts | People responsible for the application, the infrastructure and the NOC/SOC during the test | recorded in the sign-off |
+| Roles | Tester, reviewer and approver | `plan.tester`, `plan.reviewer`, `plan.approver` |
+
+## Topology: where to run the test from
+
+Where the load generator sits decides whether the measured figure is the capacity of the system or a limit of the test path.
+
+| Topology (`plan.topology`) | Assessment | When to use |
+|---|---|---|
+| `same-network` | **Recommended** for a formal test | A separate machine (VM) in the same network or data center as the system, with enough resources (for example 4 vCPUs or more), hitting the same entry point as the users (domain and reverse proxy) |
+| `remote-internet` | Complementary | Measures the user experience from outside, including CDN and WAF; run it with a lower load ceiling and coordinate with the CDN or WAF provider |
+| `remote-vpn` | Limited | When the system is reachable only through a VPN or tunnel; the VPN often saturates before the system |
+| `same-host` | **Not recommended** | Only to try the module or diagnose a component; the generator competes with the application for CPU and memory and skips the user network path, so the report marks the result as biased |
+
+The common pattern: one formal run from `same-network` for the application capacity, then if needed one run from `remote-internet` at a lower load for the end-to-end path. A tester laptop on Wi-Fi, VPN or WARP only suits small trials, because the laptop uplink saturates first. The report checks for this (Little's law and scheduling lag) and warns when the load generator was probably the bottleneck.
+
+## With or without an agreed capacity
+
+**Agreement in place (verification test).** Fill `acceptance` (throughput target, p95 limit, error limit) and, when the system owner limits the load, `plan.max_load`. The report judges each criterion (met or not), computes the headroom (capacity divided by target), and turns any criterion that is not met into a finding. When `plan.max_load` is reached before the system saturates, the test stops with the reason "agreed load ceiling reached" and the report states the capacity as "at least this figure", not as the limit of the system. To learn the real limit, agree a higher ceiling or test on a production-like staging environment.
+
+**No agreement (baseline test).** Leave `acceptance` out. The written approval and a safety limit (`max_rps`, or `plan.max_load` when given) remain mandatory, because a test without a limit is an attack. The result is informational, and the report proposes acceptance criteria from the measurement: a target of about 70% of the capacity, a p95 limit of 1.5 times the value measured at that load, and an error limit of 1%. Discuss the proposal with the system owner and use it as `acceptance` in the next verification test.
+
+## Preparation
+
+1. Obtain the written approval and record its reference in `plan.approval`.
+2. Choose the environment. Prefer a production-like staging environment. Test production only with explicit approval, outside peak hours and with an agreed load ceiling.
+3. Inform the NOC/SOC, the hosting provider and the WAF or CDN operator so the test traffic is not treated as an attack. To measure the application behind a rate limiter, ask for an exemption of the generator IP address in the test environment. Without it, what is measured is the rate limiter.
+4. Install server monitoring, for example node_exporter, and fill `monitor.sources` so the saturation point can be tied to CPU, memory or another resource.
+5. Choose read-only endpoints, with weights that reflect the real access pattern.
+6. Prepare a load generator with enough resources and keep its CPU use below about 70% during the test.
+7. Start from a low load (`start_rps`) as a smoke test before the full ramp.
+
+```
+python audit.py --project my-app init load
+```
+
+The command above copies the example configuration to `tests/load/load.yml` in the project folder. Complete the `plan` and `endpoints` blocks and, where available, `acceptance` and `monitor`.
+
+## Running the test
+
+```
+python audit.py --project my-app load
+python audit.py --project my-app report
+```
+
+While running, each stage prints the load, RPS, p95 and error rate. The phases are: warm-up, the ramp until the first limit is met, capacity confirmation, soak and spike when enabled, then the recovery check. The reports `reports/laporan.html` and `reports/laporan.md` contain the capacity test chapter with SVG charts.
+
+## Aborting the test
+
+- The test stops automatically at the first limit it meets: errors, p95 latency, the system falling behind the offered rate, flat throughput, HTTP 429, or the load ceiling.
+- Press Ctrl+C once to stop at once. Requests not started yet are cancelled, the completed stages are still written to the report with the reason "aborted manually", and service recovery is checked. Press Ctrl+C again to skip the recovery check.
+- Stop the test at once when the operations contact asks for it or monitoring shows an impact outside the scope.
+
+## Reading the report
+
+The capacity test chapter contains: the executive summary, objective and approach (including the engagement type, the agreed load ceiling and the topology), environment and parameters, acceptance criteria (or the proposal), ramp results with charts, capacity confirmation, soak and spike, server resource use, per endpoint figures, analysis, recommendations, risks and limitations, references to standards, a glossary and the sign-off sheet. The glossary explains every technical term used, such as throughput, percentile, Apdex, open model, coordinated omission, headroom, soak and spike.
+
+## Limitations
+
+- The capacity applies only to the environment, endpoint mix and topology that were tested.
+- One Python-based generator suits hundreds of requests per second. For much higher loads, use several generator machines or a dedicated tool and compare the results.
+- Without server metrics the cause of saturation is inferred from external behaviour only.

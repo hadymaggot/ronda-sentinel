@@ -1,0 +1,89 @@
+# Leitfaden Kapazitätstest (Modul `load`)
+
+[Bahasa Indonesia](uji-kapasitas.md) · [English](uji-kapasitas.en.md)
+
+Das Modul `load` steigert die Last schrittweise, bis das System seine Grenze erreicht, bestätigt die maximale Kapazität durch Wiederholungen und erstellt einen Bericht im Aufbau eines Testabschlussberichts (ISO/IEC/IEEE 29119-3). Dieser Leitfaden beschreibt das in der Beratung übliche Vorgehen: Einsatzregeln, Standort des Lastgenerators, Vorgehen mit oder ohne vereinbarte Kapazität, Vorbereitung, Durchführung, Abbruch und das Lesen des Berichts.
+
+## Wann dieses Modul eingesetzt wird
+
+- Ermittlung der maximalen Kapazität und des Punkts, ab dem die Leistung nachlässt (Basistest).
+- Nachweis, dass das System vereinbarte nichtfunktionale Anforderungen (NFR) oder ein SLA erfüllt (Verifikationstest).
+- Prüfung der Belastbarkeit bei Dauerlast (Soak) und der Erholung nach einer Lastspitze (Spike).
+- Vergleich der Kapazität vor und nach Architektur-, größeren Dependency- oder Infrastrukturänderungen.
+
+Ein Kapazitätstest ist ein kontrollierter Denial of Service (DoS). Das Modul wird daher weder von `audit.py all` noch von der Standard-Pipeline des Runners ausgeführt, ist im Bounty-Modus deaktiviert und verweigert jedes Ziel außer Loopback, solange `plan.approval` leer ist.
+
+## Einsatzregeln (Rules of Engagement)
+
+Vereinbaren Sie vor dem Test schriftlich mit dem Systemeigentümer:
+
+| Punkt | Inhalt | Konfigurationsschlüssel |
+|---|---|---|
+| Freigabe | Referenz des Schreibens, Tickets oder der E-Mail mit der Freigabe | `plan.approval` |
+| Zeitfenster | Datum und Uhrzeit des Tests, möglichst außerhalb der Spitzenzeiten | `plan.window` |
+| Lastobergrenze | Höchste erlaubte Last; keine Phase überschreitet sie | `plan.max_load` |
+| Umfang | Getestete und ausgenommene Endpoints; nur lesende Requests | `endpoints`, `plan.scope`, `plan.out_of_scope` |
+| Abnahmekriterien | Durchsatzziel, p95- und Fehlergrenze, falls vorhanden | `acceptance` |
+| Abbruchkriterien | Fehler- und Latenzgrenzen, die den Test automatisch beenden | `max_error_rate`, `max_p95_ms` |
+| Kontakte | Verantwortliche für Anwendung, Infrastruktur und NOC/SOC während des Tests | in der Freigabe erfasst |
+| Rollen | Tester, Prüfer und Freigeber | `plan.tester`, `plan.reviewer`, `plan.approver` |
+
+## Topologie: von wo der Test läuft
+
+Der Standort des Lastgenerators entscheidet, ob der Messwert die Kapazität des Systems oder eine Grenze des Testpfads ist.
+
+| Topologie (`plan.topology`) | Bewertung | Einsatz |
+|---|---|---|
+| `same-network` | **Empfohlen** für formale Tests | Separate Maschine (VM) im selben Netz oder Rechenzentrum wie das System, ausreichend dimensioniert (z. B. 4 vCPUs oder mehr), die denselben Einstiegspunkt wie die Nutzer verwendet (Domain und Reverse Proxy) |
+| `remote-internet` | Ergänzend | Misst die Nutzererfahrung von außen, inklusive CDN und WAF; mit niedrigerer Lastobergrenze und in Abstimmung mit dem CDN- oder WAF-Anbieter |
+| `remote-vpn` | Eingeschränkt | Wenn das System nur über VPN oder Tunnel erreichbar ist; das VPN sättigt oft vor dem System |
+| `same-host` | **Nicht empfohlen** | Nur zum Ausprobieren des Moduls oder zur Diagnose einer Komponente; der Generator konkurriert mit der Anwendung um CPU und Speicher und umgeht den Netzpfad der Nutzer, der Bericht markiert das Ergebnis als verzerrt |
+
+Übliches Muster: ein formaler Lauf aus `same-network` für die Anwendungskapazität, bei Bedarf ein weiterer Lauf aus `remote-internet` mit niedrigerer Last für den End-to-End-Pfad. Ein Tester-Laptop über WLAN, VPN oder WARP eignet sich nur für kleine Versuche, da dessen Uplink zuerst sättigt. Der Bericht prüft dies (Little'sches Gesetz und Planungsverzug) und warnt, wenn der Lastgenerator vermutlich der Engpass war.
+
+## Mit oder ohne vereinbarte Kapazität
+
+**Vereinbarung vorhanden (Verifikationstest).** Füllen Sie `acceptance` (Durchsatzziel, p95- und Fehlergrenze) und, falls der Systemeigentümer die Last begrenzt, `plan.max_load`. Der Bericht bewertet jedes Kriterium (erfüllt oder nicht), berechnet die Reserve (Kapazität geteilt durch Ziel) und macht nicht erfüllte Kriterien zu Befunden. Wird `plan.max_load` vor der Sättigung erreicht, endet der Test mit dem Grund „vereinbarte Lastobergrenze erreicht" und der Bericht nennt die Kapazität „mindestens diesen Wert", nicht die Systemgrenze. Um die echte Grenze zu kennen, vereinbaren Sie eine höhere Obergrenze oder testen Sie in einer produktionsnahen Staging-Umgebung.
+
+**Keine Vereinbarung (Basistest).** Lassen Sie `acceptance` weg. Schriftliche Freigabe und eine Sicherheitsgrenze (`max_rps` oder, falls angegeben, `plan.max_load`) bleiben Pflicht, denn ein Test ohne Grenze ist ein Angriff. Das Ergebnis ist informativ, und der Bericht schlägt Abnahmekriterien aus der Messung vor: ein Ziel von etwa 70 % der Kapazität, eine p95-Grenze vom 1,5-Fachen des dort gemessenen Werts und eine Fehlergrenze von 1 %. Besprechen Sie den Vorschlag mit dem Systemeigentümer und verwenden Sie ihn im nächsten Verifikationstest als `acceptance`.
+
+## Vorbereitung
+
+1. Holen Sie die schriftliche Freigabe ein und tragen Sie die Referenz in `plan.approval` ein.
+2. Wählen Sie die Umgebung. Bevorzugt eine produktionsnahe Staging-Umgebung. Produktion nur mit ausdrücklicher Freigabe, außerhalb der Spitzenzeiten und mit vereinbarter Lastobergrenze.
+3. Informieren Sie NOC/SOC, Hosting-Anbieter sowie WAF- oder CDN-Betreiber, damit der Testverkehr nicht als Angriff gilt. Um die Anwendung hinter einem Rate Limiter zu messen, lassen Sie die IP-Adresse des Generators in der Testumgebung ausnehmen. Ohne diese Ausnahme wird der Rate Limiter gemessen.
+4. Richten Sie Server-Monitoring ein, z. B. node_exporter, und füllen Sie `monitor.sources`, damit sich der Sättigungspunkt CPU, Speicher oder einer anderen Ressource zuordnen lässt.
+5. Wählen Sie lesende Endpoints mit Gewichten, die dem realen Zugriffsmuster entsprechen.
+6. Stellen Sie einen ausreichend dimensionierten Lastgenerator bereit und halten Sie dessen CPU-Auslastung während des Tests unter etwa 70 %.
+7. Beginnen Sie mit niedriger Last (`start_rps`) als Smoke-Test vor der vollen Rampe.
+
+```
+python audit.py --project my-app init load
+```
+
+Der Befehl kopiert die Beispielkonfiguration nach `tests/load/load.yml` im Projektordner. Ergänzen Sie die Blöcke `plan` und `endpoints` sowie, falls vorhanden, `acceptance` und `monitor`.
+
+## Test ausführen
+
+```
+python audit.py --project my-app load
+python audit.py --project my-app report
+```
+
+Während des Laufs gibt jede Stufe Last, RPS, p95 und Fehlerrate aus. Die Phasen: Aufwärmen, Rampe bis zur ersten erreichten Grenze, Kapazitätsbestätigung, Soak und Spike falls aktiviert, danach die Erholungsprüfung. Die Berichte `reports/laporan.html` und `reports/laporan.md` enthalten das Kapitel zum Kapazitätstest mit SVG-Diagrammen.
+
+## Test abbrechen
+
+- Der Test endet automatisch an der ersten erreichten Grenze: Fehler, p95-Latenz, das System fällt hinter die angebotene Rate zurück, flacher Durchsatz, HTTP 429 oder die Lastobergrenze.
+- Einmal Strg+C beendet sofort. Noch nicht gestartete Requests werden verworfen, abgeschlossene Stufen werden mit dem Grund „manuell abgebrochen" in den Bericht geschrieben, danach wird die Erholung geprüft. Ein zweites Strg+C überspringt die Erholungsprüfung.
+- Brechen Sie sofort ab, wenn der Betriebskontakt es verlangt oder das Monitoring Auswirkungen außerhalb des Umfangs zeigt.
+
+## Den Bericht lesen
+
+Das Kapitel zum Kapazitätstest enthält: Management-Zusammenfassung, Ziel und Vorgehen (einschließlich Art des Auftrags, vereinbarter Lastobergrenze und Topologie), Umgebung und Parameter, Abnahmekriterien (oder den Vorschlag), Ergebnisse der Rampe mit Diagrammen, Kapazitätsbestätigung, Soak und Spike, Ressourcennutzung des Servers, Werte je Endpoint, Analyse, Empfehlungen, Risiken und Einschränkungen, Referenzen auf Standards, ein Glossar und das Freigabeblatt. Das Glossar erläutert jeden verwendeten Fachbegriff, etwa Durchsatz, Perzentil, Apdex, offenes Lastmodell, Coordinated Omission, Reserve, Soak und Spike.
+
+## Einschränkungen
+
+- Die Kapazität gilt nur für die getestete Umgebung, den Endpoint-Mix und die Topologie.
+- Ein Python-basierter Generator eignet sich für einige hundert Requests pro Sekunde. Für deutlich höhere Lasten nutzen Sie mehrere Generatoren oder ein spezialisiertes Werkzeug und vergleichen die Ergebnisse.
+- Ohne Servermetriken wird die Ursache der Sättigung nur aus dem externen Verhalten abgeleitet.

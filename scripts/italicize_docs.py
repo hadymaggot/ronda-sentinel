@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 import glossary  # noqa: E402
 
 FILES = ["README.md", "CONTRIBUTING.md", "docs/panduan-penggunaan.md", "docs/metodologi.md",
-         "docs/temuan-to-test-mapping.md", "docs/glosarium.md"]
+         "docs/temuan-to-test-mapping.md", "docs/glosarium.md", "docs/uji-kapasitas.md"]
 
 
 def main(argv: list[str]) -> int:

@@ -16,6 +16,7 @@ FAMILIES = {
     "methodology": [f"docs/metodologi{s}.md" for s in ("", ".en", ".de")],
     "finding-to-test-mapping": [f"docs/temuan-to-test-mapping{s}.md" for s in ("", ".en", ".de")],
     "glossary": [f"docs/glosarium{s}.md" for s in ("", ".en", ".de")],
+    "capacity-test": [f"docs/uji-kapasitas{s}.md" for s in ("", ".en", ".de")],
 }
 ALL_DOCS = [p for fam in FAMILIES.values() for p in fam] + ["docs/contoh-laporan.md", "worker/README.md"]
 FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.S | re.M)
@@ -94,7 +95,7 @@ def test_documented_audit_commands_exist():
 
 
 @pytest.mark.parametrize("rel", ["README.md", "CONTRIBUTING.md", "docs/panduan-penggunaan.md", "docs/metodologi.md",
-                                 "docs/temuan-to-test-mapping.md", "docs/glosarium.md"])
+                                 "docs/temuan-to-test-mapping.md", "docs/glosarium.md", "docs/uji-kapasitas.md"])
 def test_indonesian_docs_italicize_technical_terms(rel):
     """Run `python scripts/italicize_docs.py` if this fails."""
     spec = importlib.util.spec_from_file_location("glossary_docs_t", ROOT / "glossary.py")

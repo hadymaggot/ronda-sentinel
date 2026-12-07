@@ -1,0 +1,89 @@
+# Panduan Uji Kapasitas (modul `load`)
+
+[English](uji-kapasitas.en.md) · [Deutsch](uji-kapasitas.de.md)
+
+Modul `load` menaikkan beban secara bertahap sampai sistem mencapai batasnya, mengonfirmasi kapasitas maksimum dengan pengulangan, lalu menyusun laporan dengan struktur laporan penyelesaian uji (ISO/IEC/IEEE 29119-3). Panduan ini menjelaskan tata cara pelaksanaan yang lazim dipakai konsultan: aturan keterlibatan, letak generator beban, perlakuan dengan atau tanpa kesepakatan kapasitas, persiapan, pelaksanaan, penghentian, dan cara membaca laporan.
+
+## Kapan modul ini dipakai
+
+- Menentukan kapasitas maksimum sistem dan titik saat kinerja mulai menurun (uji garis dasar).
+- Memverifikasi bahwa sistem memenuhi kebutuhan non-fungsional (NFR) atau SLA yang disepakati (uji verifikasi).
+- Memeriksa ketahanan pada beban berkelanjutan (soak) dan pemulihan setelah lonjakan (spike).
+- Membandingkan kapasitas sebelum dan sesudah perubahan arsitektur, *dependency* besar, atau infrastruktur.
+
+Uji kapasitas adalah serangan *Denial of Service* (DoS) terkontrol. Karena itu modul ini tidak ikut dijalankan oleh `audit.py all` maupun pipeline *runner* bawaan, dinonaktifkan di mode *bounty*, dan menolak target selain *loopback* bila `plan.approval` kosong.
+
+## Aturan keterlibatan (*rules of engagement*)
+
+Sebelum pengujian, sepakati secara tertulis dengan pemilik sistem:
+
+| Butir | Isi | Kunci konfigurasi |
+|---|---|---|
+| Persetujuan | Nomor surat, tiket, atau email persetujuan pemilik sistem | `plan.approval` |
+| Jendela waktu | Tanggal dan jam pelaksanaan, sebaiknya di luar jam sibuk | `plan.window` |
+| Batas beban | Beban tertinggi yang diizinkan; tidak ada fase yang melewatinya | `plan.max_load` |
+| Ruang lingkup | *Endpoint* yang diuji dan yang dikecualikan; hanya *request* baca | `endpoints`, `plan.scope`, `plan.out_of_scope` |
+| Kriteria penerimaan | Target *throughput*, batas p95, dan batas *error*, bila ada | `acceptance` |
+| Kriteria penghentian | Batas *error* dan *latency* yang menghentikan uji otomatis | `max_error_rate`, `max_p95_ms` |
+| Kontak | Penanggung jawab aplikasi, infrastruktur, dan NOC/SOC selama uji | dicatat di laporan pengesahan |
+| Peran | Penguji, peninjau, dan pemberi persetujuan | `plan.tester`, `plan.reviewer`, `plan.approver` |
+
+## Topologi: dari mana uji dijalankan
+
+Letak generator beban menentukan apakah angka yang terukur adalah kapasitas sistem atau keterbatasan jalur pengujian.
+
+| Topologi (`plan.topology`) | Penilaian | Kapan dipakai |
+|---|---|---|
+| `same-network` | **Direkomendasikan** untuk uji formal | Mesin terpisah (VM) di jaringan atau *data center* yang sama dengan sistem, dengan spesifikasi cukup (mis. 4 vCPU atau lebih), yang memukul *entry point* yang sama dengan pengguna (domain dan *reverse proxy*) |
+| `remote-internet` | Pelengkap | Mengukur pengalaman pengguna dari luar, termasuk CDN dan WAF; jalankan dengan batas beban yang lebih rendah dan koordinasikan dengan penyedia CDN atau WAF |
+| `remote-vpn` | Terbatas | Bila sistem hanya dapat diakses lewat VPN atau *tunnel*; VPN sering menjadi *bottleneck* lebih dulu daripada sistem |
+| `same-host` | **Tidak direkomendasikan** | Hanya untuk mencoba modul atau mendiagnosis komponen; generator berebut CPU dan memori dengan aplikasi dan melewati jalur jaringan pengguna, sehingga laporan menandai hasilnya bias |
+
+Pola yang lazim: satu putaran formal dari `same-network` untuk kapasitas aplikasi, lalu bila perlu satu putaran dari `remote-internet` dengan beban lebih rendah untuk jalur *end-to-end*. Laptop penguji yang terhubung lewat Wi-Fi, VPN, atau WARP hanya cocok untuk uji coba kecil, karena *uplink* laptop akan jenuh lebih dulu. Laporan memeriksa gejala ini (hukum Little dan jeda penjadwalan) dan memberi peringatan bila generator beban kemungkinan menjadi *bottleneck*.
+
+## Dengan atau tanpa kesepakatan kapasitas
+
+**Ada kesepakatan (uji verifikasi).** Isi `acceptance` (target *throughput*, batas p95, batas *error*) dan, bila pemilik sistem membatasi beban, `plan.max_load`. Laporan menilai setiap kriteria (terpenuhi atau tidak), menghitung *headroom* (kapasitas dibagi target), dan menjadikan kriteria yang tidak terpenuhi sebagai temuan. Bila `plan.max_load` tercapai sebelum sistem jenuh, pengujian berhenti dengan alasan "batas beban yang disepakati tercapai" dan laporan menyatakan kapasitas sebagai "minimal sebesar angka ini", bukan batas sistem. Untuk mengetahui batas sebenarnya, sepakati batas yang lebih tinggi atau uji di *staging* yang setara produksi.
+
+**Tidak ada kesepakatan (uji garis dasar).** Kosongkan `acceptance`. Persetujuan tertulis dan batas pengaman (`max_rps`, atau `plan.max_load` bila ada) tetap wajib, karena uji tanpa batas sama dengan serangan. Hasilnya bersifat informatif, dan laporan menyertakan usulan kriteria penerimaan dari hasil ukur: target sekitar 70% kapasitas, batas p95 1,5 kali nilai terukur pada beban itu, dan batas *error* 1%. Usulan ini dibahas bersama pemilik sistem, lalu dipakai sebagai `acceptance` pada uji verifikasi berikutnya.
+
+## Persiapan
+
+1. Dapatkan persetujuan tertulis dan catat referensinya di `plan.approval`.
+2. Pilih lingkungan. Utamakan *staging* yang setara produksi. Uji di produksi hanya dengan persetujuan eksplisit, di luar jam sibuk, dan dengan batas beban yang disepakati.
+3. Beri tahu NOC/SOC, penyedia *hosting*, serta pengelola WAF atau CDN agar trafik uji tidak dianggap serangan. Untuk mengukur kapasitas aplikasi di balik *rate limiter*, minta pengecualian alamat IP generator di lingkungan uji. Tanpa pengecualian itu, yang terukur adalah *rate limiter*.
+4. Pasang pemantauan server, mis. node_exporter, lalu isi `monitor.sources` agar titik jenuh dapat dikaitkan dengan CPU, memori, atau sumber daya lain.
+5. Pilih *endpoint* yang hanya membaca data, dengan bobot yang mencerminkan pola akses nyata.
+6. Siapkan mesin generator dengan spesifikasi cukup dan pastikan pemakaian CPU-nya tetap di bawah sekitar 70% selama uji.
+7. Mulai dari beban rendah (`start_rps`) sebagai *smoke test* sebelum ramp penuh.
+
+```
+python audit.py --project my-app init load
+```
+
+Perintah di atas menyalin contoh konfigurasi ke `tests/load/load.yml` pada folder project. Lengkapi blok `plan`, `endpoints`, dan bila ada, `acceptance` serta `monitor`.
+
+## Menjalankan uji
+
+```
+python audit.py --project my-app load
+python audit.py --project my-app report
+```
+
+Selama berjalan, setiap tahap mencetak beban, RPS, p95, dan tingkat *error*. Urutan fasenya: pemanasan, ramp sampai batas pertama tercapai, konfirmasi kapasitas, soak dan spike bila diaktifkan, lalu pemeriksaan pemulihan. Laporan `reports/laporan.html` dan `reports/laporan.md` memuat bab uji kapasitas beserta grafik SVG.
+
+## Menghentikan uji (*abort*)
+
+- Pengujian berhenti otomatis pada batas pertama yang tercapai: *error*, *latency* p95, sistem tertinggal dari laju yang ditawarkan, *throughput* mendatar, HTTP 429, atau batas beban.
+- Tekan Ctrl+C satu kali untuk menghentikan segera. *Request* yang belum berjalan dibatalkan, tahap yang sudah selesai tetap ditulis ke laporan dengan alasan "dihentikan manual", lalu pemulihan layanan diperiksa. Tekan Ctrl+C sekali lagi untuk melewati pemeriksaan pemulihan.
+- Hentikan uji segera bila kontak operasional memintanya atau pemantauan menunjukkan dampak di luar ruang lingkup.
+
+## Membaca laporan
+
+Bab uji kapasitas berisi: ringkasan eksekutif, tujuan dan pendekatan (termasuk jenis keterlibatan, batas beban yang disepakati, dan topologi), lingkungan dan parameter, kriteria penerimaan (atau usulannya), hasil ramp dengan grafik, konfirmasi kapasitas, soak dan spike, pemakaian sumber daya server, rincian per *endpoint*, analisis, rekomendasi, risiko dan keterbatasan, acuan standar, daftar istilah, serta lembar pengesahan. Daftar istilah menjelaskan setiap istilah teknis yang dipakai, seperti *throughput*, persentil, Apdex, *open model*, *coordinated omission*, *headroom*, soak, dan spike.
+
+## Batasan
+
+- Kapasitas hanya berlaku untuk lingkungan, campuran *endpoint*, dan topologi yang diuji.
+- Satu generator berbasis Python cocok untuk ratusan *request* per detik. Untuk beban yang jauh lebih besar, gunakan beberapa mesin generator atau *tool* khusus, lalu bandingkan hasilnya.
+- Tanpa metrik server, penyebab jenuh hanya disimpulkan dari perilaku eksternal.
