@@ -1,0 +1,335 @@
+"""Unit tests for the load module (capacity test), its SVG charts and the capacity report section."""
+import importlib.util
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT))
+
+
+def _load(name, rel):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+LD = _load("run_load_t", "tests/load/run_load.py")
+import capacity_report as CAP  # noqa: E402
+import charts as CH  # noqa: E402
+import remediation  # noqa: E402
+
+
+def sample(status=200, latency=10.0, name="Home", intended=1.0, done=None, service=None):
+    return (status, latency, name, intended, intended + latency / 1000.0 if done is None else done,
+            latency if service is None else service)
+
+
+def stage(level, rps, p95=50.0, error_rate=0.0, limited_rate=0.0, offered=None, **extra):
+    base = {"level": level, "offered_rps": level if offered is None else offered, "rps": rps, "p95": p95,
+            "p50": p95 / 2, "p90": p95 * 0.9, "p99": p95 * 1.2, "max": p95 * 1.5, "mean": p95 / 2,
+            "error_rate": error_rate, "limited_rate": limited_rate, "apdex": 0.95, "requests": int(rps * 10),
+            "service_p95": p95, "lag_p95": 0.0, "effective_concurrency": 1.0,
+            "classes": {"2xx": int(rps * 10), "3xx": 0, "4xx": 0, "429": 0, "5xx": 0, "timeout": 0},
+            "endpoints": [{"name": "Home", "requests": 10, "rps": rps, "p50": 10.0, "p95": p95, "error_rate": 0.0}]}
+    base.update(extra)
+    return base
+
+
+# ── statistics ──────────────────────────────────────────────────────────────
+def test_percentile_uses_nearest_rank():
+    assert LD.percentile([], 95) == 0.0
+    assert LD.percentile(list(range(1, 101)), 95) == 95.0
+    assert LD.percentile([5.0], 99) == 5.0
+
+
+def test_apdex_counts_tolerating_as_half():
+    assert LD.apdex([100, 100, 1000, 5000], 500) == pytest.approx((2 + 0.5) / 4, abs=0.001)
+
+
+def test_summarize_skips_settle_and_counts_completions_in_window():
+    samples = [sample(intended=0.5, latency=10),               # inside the settle window: not measured
+               sample(intended=1.5, latency=20),
+               sample(intended=2.0, latency=30, status=503),
+               sample(intended=2.5, latency=40, status=429),
+               sample(intended=3.5, latency=900, done=4.4)]   # completed after the stage: not in throughput
+    s = LD.summarize(samples, total_seconds=4.0, level=2.0, t_ms=500, offered=2.0, settle=1.0)
+    assert s["requests"] == 4
+    assert s["rps"] == pytest.approx(3 / 3.0, abs=0.01)
+    assert s["error_rate"] == 0.25 and s["limited_rate"] == 0.25
+    assert s["classes"]["5xx"] == 1 and s["classes"]["429"] == 1
+    assert s["offered_rps"] == 2.0
+
+
+def test_open_model_latency_includes_queueing_lag():
+    s = LD.summarize([sample(latency=800, service=50)], 2.0, 1.0)
+    assert s["p95"] == 800 and s["service_p95"] == 50 and s["lag_p95"] == 750
+
+
+@pytest.mark.parametrize("history,cfg,reason", [
+    ([stage(5, 5, error_rate=0.2)], {}, "errors"),
+    ([stage(5, 5, p95=9000)], {}, "latency"),
+    ([stage(50, 30)], {}, "behind"),
+    ([stage(5, 5, limited_rate=0.9)], {}, "limited"),
+    ([stage(5, 5), stage(7.5, 5.1, offered=5.1), stage(11.2, 5.2, offered=5.2)], {}, "plateau"),
+    ([stage(500, 500)], {}, "cap"),
+    ([stage(100, 100)], {"plan": {"max_load": 100}}, "agreed_cap"),
+    ([stage(5, 5)], {}, None),
+])
+def test_decide_stop(history, cfg, reason):
+    assert LD.decide_stop(history, cfg) == reason
+
+
+def test_agreed_ceiling_lowers_the_cap_and_never_raises_it():
+    assert LD.effective_cap({"plan": {"max_load": 80}}) == 80
+    assert LD.effective_cap({"max_rps": 50, "plan": {"max_load": 80}}) == 50
+    assert not LD.agreed_cap_binding({"max_rps": 50, "plan": {"max_load": 80}})
+    assert LD.effective_cap({"model": "closed", "plan": {"max_load": 10}}) == 10
+
+
+def test_best_stage_ignores_stages_over_a_limit_or_behind():
+    hist = [stage(5, 5), stage(10, 10), stage(20, 12), stage(30, 30, error_rate=0.5)]
+    assert LD.best_stage(hist, {})["level"] == 10
+    assert LD.best_stage([stage(5, 5, error_rate=0.5)], {}) is None
+
+
+def test_confirm_summary_reports_median_and_spread():
+    c = LD.confirm_summary([stage(10, 9.0), stage(10, 10.0), stage(10, 11.0)])
+    assert c["median_rps"] == 10.0 and c["min_rps"] == 9.0 and c["max_rps"] == 11.0
+    assert c["cv"] == pytest.approx(0.082, abs=0.001)
+    assert LD.confirm_summary([]) is None
+
+
+def test_soak_drift_and_spike_recovery():
+    flat = [{"p95": 50.0}] * 8
+    growing = [{"p95": 50.0}] * 2 + [{"p95": 70.0}] * 4 + [{"p95": 100.0}] * 2
+    assert LD.soak_drift(flat) == 0.0 and LD.soak_drift(growing) == 1.0
+    assert LD.soak_drift(flat[:3]) == 0.0
+    after = [{"end": 5, "p95": 400, "error_rate": 0}, {"end": 10, "p95": 55, "error_rate": 0}]
+    assert LD.spike_recovery(after, 50.0) == 10
+    assert LD.spike_recovery(after[:1], 50.0) is None
+
+
+def test_acceptance_and_proposal():
+    hist = [stage(10, 10, p95=40), stage(20, 20, p95=80), stage(40, 30, p95=900)]
+    rows = LD.evaluate_acceptance({"acceptance": {"target_rps": 20, "p95_ms": 100, "error_rate": 0.01}},
+                                  hist, hist[1], None)
+    assert [(r["criterion"], r["ok"]) for r in rows] == [("capacity", True), ("p95", True), ("error", True)]
+    assert LD.evaluate_acceptance({}, hist, hist[1], None) == []
+    assert LD.engagement({}) == "baseline" and LD.engagement({"acceptance": {"target_rps": 5}}) == "verification"
+    prop = LD.propose_acceptance(hist, 20.0)
+    assert prop == {"target_rps": 14.0, "p95_ms": 100, "error_rate": 0.01}
+    assert LD.propose_acceptance(hist, None) is None
+
+
+def test_topology_detects_a_loopback_target():
+    assert LD.topology({"base_url": "http://127.0.0.1:8080"}) == "same-host"
+    assert LD.topology({"base_url": "http://localhost"}) == "same-host"
+    assert LD.topology({"base_url": "https://example.test"}) == "unrecorded"
+    assert LD.topology({"base_url": "https://example.test", "plan": {"topology": "same-network"}}) == "same-network"
+
+
+# ── server metrics ──────────────────────────────────────────────────────────
+PROM_1 = """# HELP node_cpu_seconds_total x
+node_cpu_seconds_total{cpu="0",mode="idle"} 100
+node_cpu_seconds_total{cpu="0",mode="user"} 50
+node_memory_MemAvailable_bytes 2.5e+09
+node_memory_MemTotal_bytes 1e+10
+node_load1 1.5
+"""
+PROM_2 = PROM_1.replace('mode="idle"} 100', 'mode="idle"} 110').replace('mode="user"} 50', 'mode="user"} 80')
+
+
+def test_prometheus_parsing_and_derived_metrics():
+    first, second = LD.parse_prometheus(PROM_1), LD.parse_prometheus(PROM_2)
+    assert ("node_load1", {}, 1.5) in first
+    assert LD.derive({"kind": "cpu_utilization"}, second, None) is None
+    assert LD.derive({"kind": "cpu_utilization"}, second, first) == 75.0   # 30 busy of 40 seconds
+    assert LD.derive({"kind": "memory_used_ratio"}, first, None) == 75.0
+    assert LD.derive({"metric": "node_load1", "scale": 2}, first, None) == 3.0
+    assert LD.derive({"metric": "missing"}, first, None) is None
+
+
+def test_monitor_window_aggregates_points():
+    m = LD.Monitor({"monitor": {"sources": [{"name": "s", "url": "u", "metrics": [{"key": "cpu", "unit": "%"}]}]}},
+                   lambda: None)
+    m.points = [(1.0, "s", "cpu", 10.0), (2.0, "s", "cpu", 30.0), (9.0, "s", "cpu", 99.0)]
+    assert m.window(0.5, 2.5) == {"cpu": {"source": "s", "mean": 20.0, "max": 30.0, "unit": "%"}}
+
+
+# ── load generation with a fake sender ─────────────────────────────────────
+def fake_sender(capacity_rps):
+    """A server that answers fast below `capacity_rps` per stage and slowly above it."""
+    def send(sess, base, ep, timeout):
+        return (404 if ep["path"] == "/missing" else 200), 1.0
+    return send
+
+
+def test_open_stage_offers_the_scheduled_number_of_requests():
+    samples, _ = LD.run_open_stage(lambda: None, "http://t", [{"path": "/", "weight": 2}, {"path": "/missing"}],
+                                   rate=200, seconds=0.25, timeout=1, max_workers=8, sender=fake_sender(0))
+    assert len(samples) == 50
+    assert sum(1 for s in samples if s[0] == 404) == pytest.approx(50 / 3, abs=1)
+
+
+def quick_cfg(**extra):
+    cfg = {"base_url": "http://127.0.0.1:1", "endpoints": [{"name": "Home", "path": "/"}], "start_rps": 50,
+           "growth": 2, "max_rps": 200, "step_seconds": 0.3, "settle_seconds": 0.05, "warmup_seconds": 0,
+           "confirm_runs": 2, "confirm_seconds": 0.2, "cooldown_seconds": 0, "recovery_seconds": 0}
+    cfg.update(extra)
+    return cfg
+
+
+def test_run_all_reaches_the_cap_and_builds_the_summary():
+    rows, history, reason, summary = LD.run_all(quick_cfg(), "http://t", lambda: None, fake_sender(0),
+                                                probe=lambda *a: True)
+    assert reason == "cap" and [s["level"] for s in history] == [50, 100, 200]
+    assert summary["confirmed"]["runs"] and summary["engagement"] == "baseline"
+    assert summary["proposed_acceptance"]["target_rps"] > 0
+    assert summary["topology"] == "same-host"
+    assert rows[-1]["kind"] == "load-unrecovered" and rows[-1]["ok"]
+
+
+def test_agreed_ceiling_is_respected_by_every_phase():
+    cfg = quick_cfg(plan={"max_load": 100}, soak={"enabled": True, "seconds": 0.4, "window_seconds": 0.2},
+                    spike={"enabled": True, "seconds": 0.2, "baseline_seconds": 0.2, "multiplier": 3,
+                           "recovery_window_seconds": 0.2})
+    seen = []
+    original = LD.run_open_stage
+
+    def spy(make_session, base, endpoints, rate, *args, **kwargs):
+        seen.append(rate)
+        return original(make_session, base, endpoints, rate, *args, **kwargs)
+
+    LD.run_open_stage = spy
+    try:
+        _, history, reason, summary = LD.run_all(cfg, "http://t", lambda: None, fake_sender(0), probe=lambda *a: True)
+    finally:
+        LD.run_open_stage = original
+    assert reason == "agreed_cap" and max(seen) <= 100
+    assert summary["agreed_max_load"] == 100 and summary["spike"]["peak_level"] <= 100
+
+
+def test_ctrl_c_keeps_the_measured_stages():
+    def progress(s):
+        if s["level"] >= 100:
+            raise KeyboardInterrupt
+
+    rows, history, reason, summary = LD.run_all(quick_cfg(), "http://t", lambda: None, fake_sender(0),
+                                                probe=lambda *a: True, progress=progress)
+    assert reason == "aborted" and len(history) == 2 and summary["confirmed"] is None
+
+
+def test_rows_map_to_the_right_kinds():
+    hist = [stage(10, 10)]
+    rows = LD.build_rows(hist, "latency", {}, False, "u",
+                         soak={"level": 7.0, "seconds": 60.0, "windows": [], "drift": 0.9, "max_drift": 0.5,
+                               "error_rate": 0.0},
+                         spike={"peak_level": 15.0, "recovery_seconds": None, "recovery_window": 60.0},
+                         acceptance=[{"criterion": "capacity", "limit": 50.0, "value": 10.0, "ok": False}])
+    failed = {r["check"]: r["kind"] for r in rows if not r["ok"]}
+    assert failed == {"beban: kriteria penerimaan, kapasitas": "load-below-target",
+                      "beban: ketahanan beban berkelanjutan (soak)": "load-degradation",
+                      "beban: pemulihan setelah lonjakan": "load-unrecovered",
+                      "beban: pemulihan setelah beban maksimum": "load-unrecovered"}
+    for check, kind in failed.items():
+        assert remediation.classify("load", check) == kind
+
+
+def test_main_refuses_a_remote_target_without_approval(tmp_path, capsys):
+    cfg = tmp_path / "load.yml"
+    cfg.write_text("base_url: https://example.test\nendpoints:\n  - { path: / }\n", encoding="utf-8")
+    assert LD.main(["--config", str(cfg)]) == 2
+    assert "plan.approval" in capsys.readouterr().err
+
+
+# ── charts and report ───────────────────────────────────────────────────────
+def report_data(**capacity):
+    stages = [stage(10, 10, p95=40, resources={"cpu": {"source": "s", "mean": 30.0, "max": 40.0, "unit": "%"}}),
+              stage(20, 20, p95=45, resources={"cpu": {"source": "s", "mean": 60.0, "max": 70.0, "unit": "%"}}),
+              stage(40, 28, p95=900, resources={"cpu": {"source": "s", "mean": 97.0, "max": 99.0, "unit": "%"}})]
+    cfg = {"acceptance": capacity.pop("acceptance_cfg", None)} if "acceptance_cfg" in capacity else {}
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    conf = LD.confirm_summary([stages[1], stages[1]])
+    soak = {"level": 14.0, "seconds": 60.0, "drift": 0.02, "max_drift": 0.5, "error_rate": 0.0,
+            "windows": [{"end": 30.0, "p95": 40.0, "rps": 14, "error_rate": 0}, {"end": 60.0, "p95": 41.0, "rps": 14,
+                                                                                 "error_rate": 0}]}
+    spike = {"baseline_level": 10.0, "peak_level": 30.0, "baseline_p95": 40.0, "recovery_seconds": 10.0,
+             "recovery_window": 60.0, "peak": {"rps": 28, "p95": 700, "p99": 800, "error_rate": 0.0, "limited_rate": 0},
+             "before": [{"end": 5.0, "p95": 40.0}], "after": [{"end": 5.0, "p95": 200.0}, {"end": 10.0, "p95": 42.0}]}
+    full = dict({"base_url": "http://127.0.0.1:1", "endpoints": [{"path": "/"}]}, **cfg)
+    acceptance = LD.evaluate_acceptance(full, stages, stages[1], conf)
+    summary = LD.capacity_summary(full, stages, "behind", now, now, conf, soak, spike, acceptance, True)
+    summary.update(capacity)
+    return {"stages": stages, "capacity": summary, "results": []}
+
+
+def _svg_ok(svg):
+    root = ET.fromstring(svg)
+    assert root.get("viewBox") and root.find("{http://www.w3.org/2000/svg}title") is not None
+
+
+@pytest.mark.parametrize("lang", ["id", "en", "de"])
+def test_report_section_in_every_language(lang, monkeypatch):
+    monkeypatch.setattr(CAP.i18n, "language", lambda: lang)
+    data = report_data()
+    charts = CAP.build_charts(data)
+    assert set(charts) == set(CAP.CHART_FILES)
+    for svg in charts.values():
+        _svg_ok(svg)
+    md = "\n".join(CAP.capacity_md(data, 6, charts))
+    html = CAP.capacity_html(data, 6, charts)
+    for n in range(1, 16):
+        assert f"### 6.{n} " in md and f"<h3>6.{n} " in html
+    term = {"id": "Persentil (p50, p90, p95, p99)", "en": "Percentile (p50, p90, p95, p99)",
+            "de": "Perzentil (p50, p90, p95, p99)"}[lang]
+    assert term in md and "Apdex" in md
+    assert md.count("|") > 100 and "<svg" in html
+
+
+def test_baseline_report_proposes_criteria_and_verification_shows_headroom(monkeypatch):
+    monkeypatch.setattr(CAP.i18n, "language", lambda: "en")
+    base = "\n".join(CAP.capacity_md(report_data(), 6))
+    assert "Proposed acceptance criteria" in base and "Capacity baseline" in base
+    ver = "\n".join(CAP.capacity_md(report_data(acceptance_cfg={"target_rps": 10, "p95_ms": 100}), 6))
+    assert "Headroom over the target" in ver and "Verification against agreed" in ver
+    assert "Proposed acceptance criteria" not in ver
+
+
+def test_report_warns_about_a_generator_on_the_target_host(monkeypatch):
+    monkeypatch.setattr(CAP.i18n, "language", lambda: "en")
+    md = "\n".join(CAP.capacity_md(report_data(), 6))
+    assert "same host as the system under test" in md
+    md = "\n".join(CAP.capacity_md(report_data(topology="same-network"), 6))
+    assert "same host as the system under test" not in md
+
+
+def test_report_without_optional_phases(monkeypatch):
+    monkeypatch.setattr(CAP.i18n, "language", lambda: "en")
+    data = report_data(confirmed=None, soak=None, spike=None, recovered=None)
+    for s in data["stages"]:
+        s.pop("resources")
+    charts = CAP.build_charts(data)
+    assert set(charts) == {"rps", "lat", "err", "cls", "apdex"}
+    md = "\n".join(CAP.capacity_md(data, 6, charts))
+    assert "The soak test was not run" in md and "Server metrics were not monitored" in md
+    assert "not measured (test aborted)" in md
+
+
+def test_load_capacity_reads_only_complete_results(tmp_path):
+    assert CAP.load_capacity(tmp_path) is None
+    (tmp_path / "load.json").write_text('{"stages": [], "capacity": {}}', encoding="utf-8")
+    assert CAP.load_capacity(tmp_path) is None
+
+
+def test_nice_ceiling_and_threshold_lines_do_not_stretch_the_axis():
+    assert CH.nice_ceiling(0) == 1.0 and CH.nice_ceiling(87) == 100.0 and CH.nice_ceiling(130) == 200.0
+    svg = CH.line_chart("t", "d", ["1", "2"], [{"name": "a", "values": [10, 20], "color": "#000"}], "x", "y",
+                        hlines=[{"value": 5000, "label": "far limit", "color": "#111"}])
+    _svg_ok(svg)
+    assert "far limit" not in svg
