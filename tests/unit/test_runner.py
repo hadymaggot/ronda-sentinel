@@ -617,3 +617,18 @@ def test_expand_keeps_a_whole_numeric_sql_value_as_a_number():
     st.ctx = SimpleNamespace(base="http://t", repo=Path("."), work=Path("."), stack_env={})
     st.sql = lambda query: ["7"]
     assert st.expand({"role": "${sql:select id from roles}", "mixed": "id-${sql:select 1}"}) == {"role": 7, "mixed": "id-7"}
+
+
+def test_source_settings_point_scanners_at_the_app_repo_for_every_target_kind(tmp_path):
+    class Cfg:
+        def module(self, name, target):
+            return {"semgrep": {"paths": ["src"], "exclude": ["dist"]}}
+
+    for stack in (True, False):
+        m = RN.Modules.__new__(RN.Modules)
+        m.ctx = SimpleNamespace(repo=tmp_path, cfg=Cfg(), target_name="remote")
+        m.stack_target = stack
+        out = m.source_settings()
+        assert out["code_path"] == tmp_path.as_posix()
+        assert out["semgrep_paths"] == ["src"] and out["semgrep_exclude"] == ["dist"]
+        assert out["semgrep_timeout_minutes"] == 25
