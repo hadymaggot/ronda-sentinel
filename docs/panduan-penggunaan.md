@@ -157,7 +157,7 @@ python audit.py all
 | `ssrf` | SSRF lewat listener canary lokal | Target hidup, config |
 | `role-escalation` | Pemberian *role* di atas kewenangan aktor lewat buat dan ubah akun; akun uji dihapus | Target hidup, config |
 | `bola` | Akses objek milik *tenant* lain oleh akun *tenant* berbeda | Target hidup, config |
-| `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM (*token* canary, penanda *system prompt*) | Target hidup, config |
+| `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM atau langsung pada model (*token* canary, penanda *system prompt*, *payload* yang menghindari filter masukan) | Target hidup, config |
 | `recon` | OSINT *subdomain*; fase aktif (port scan, nuclei) hanya bila diaktifkan | Tool recon terpasang, config opsional |
 | `report` | Merangkai hasil di `reports/` menjadi laporan | Hasil scan |
 | `rollback` | Memulihkan aksi destruktif dari jurnal | Jurnal *rollback* |
