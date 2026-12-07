@@ -58,6 +58,7 @@ Run with `python audit.py --project my-app <module>`. `all` runs every module th
 | `role-escalation` | A limited admin account must not grant roles above its own authority (create and update accounts); test accounts are deleted | Optional |
 | `bola` | Access to objects of another tenant (read, list, download, upload) by an account of a different tenant | Optional |
 | `llm-injection` | Prompt injection on LLM-based endpoints or directly on the model (canary token, system prompt markers, payloads that evade input filters) | Optional |
+| `load` | Capacity test up to the maximum: open workload model, confirmation, soak, spike, server metrics, acceptance criteria; run explicitly and only with written approval ([guide](docs/uji-kapasitas.en.md)) | Optional |
 | `mass-assignment` | Forbidden fields (`role`, `is_admin`) on your own objects; restored automatically | Yes |
 | `ratelimit` | Rate limit, account lockout, and account enumeration on a disposable test account | Yes |
 | `session-mgmt` | Sessions revoked after logout and password change | Yes |

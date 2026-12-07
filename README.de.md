@@ -58,6 +58,7 @@ Aufruf mit `python audit.py --project my-app <modul>`. `all` führt jedes Modul 
 | `role-escalation` | Ein eingeschränktes Admin-Konto darf keine Rollen oberhalb seiner Befugnis vergeben (Konten anlegen und ändern); Testkonten werden gelöscht | Optional |
 | `bola` | Zugriff auf Objekte eines anderen Mandanten (lesen, auflisten, herunterladen, hochladen) durch ein Konto eines anderen Mandanten | Optional |
 | `llm-injection` | Prompt Injection an LLM-basierten Endpoints oder direkt am Modell (Canary-Token, System-Prompt-Marker, Payloads, die Eingabefilter umgehen) | Optional |
+| `load` | Kapazitätstest bis zur Höchstlast: offenes Lastmodell, Bestätigung, Soak, Spike, Servermetriken, Abnahmekriterien; nur explizit und mit schriftlicher Freigabe ([Leitfaden](docs/uji-kapasitas.de.md)) | Optional |
 | `mass-assignment` | Verbotene Felder (`role`, `is_admin`) an eigenen Objekten; automatisch wiederhergestellt | Ja |
 | `ratelimit` | Rate Limit, Account-Lockout und Account-Enumeration an einem Einweg-Testkonto | Ja |
 | `session-mgmt` | Sessions werden nach Logout und Passwortwechsel widerrufen | Ja |

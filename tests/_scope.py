@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 # `zap-api`, `zap-full` and `recon-active` (port scan, nuclei, crawl, fuzz).
 ACTIVE_NAMES = frozenset({
     "injection", "ratelimit", "session-mgmt", "mass-assignment", "upload", "ssrf", "auth-policy", "jwt",
-    "role-escalation", "bola", "llm-injection", "zap-api", "zap-full", "recon-active",
+    "role-escalation", "bola", "llm-injection", "load", "zap-api", "zap-full", "recon-active",
 })
 DEFAULT_MAX_RPS = 5.0
 

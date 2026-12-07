@@ -58,6 +58,7 @@ Jalankan dengan `python audit.py --project my-app <modul>`. `all` menjalankan se
 | `role-escalation` | Akun admin terbatas tidak boleh memberi *role* di atas kewenangannya (buat dan ubah akun); akun uji dihapus | Opsional |
 | `bola` | Akses objek milik *tenant* lain (baca, daftar, unduh, unggah) oleh akun *tenant* berbeda | Opsional |
 | `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM atau langsung pada model (*token* canary, penanda *system prompt*, *payload* yang menghindari filter masukan) | Opsional |
+| `load` | Uji kapasitas sampai batas maksimum: model beban terbuka, konfirmasi, soak, spike, metrik server, kriteria penerimaan; hanya dijalankan eksplisit dengan persetujuan tertulis ([panduan](docs/uji-kapasitas.md)) | Opsional |
 | `mass-assignment` | Field terlarang (`role`, `is_admin`) pada objek sendiri; dipulihkan otomatis | Ya |
 | `ratelimit` | *Rate limit*, *lockout* akun, dan enumerasi akun pada akun uji sekali pakai | Ya |
 | `session-mgmt` | Sesi dicabut setelah *logout* dan ganti *password* | Ya |

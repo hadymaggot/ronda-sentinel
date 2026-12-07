@@ -49,7 +49,7 @@ EXAMPLE_CONFIG = KIT / "config" / "runner.example.yml"
 KNOWN_MODULES = [
     "deps", "headers", "tls", "webstack", "cookie-flags", "authz", "cors", "response-leak", "injection",
     "clientleak", "openapi-coverage", "open-redirect", "jwt", "upload", "mass-assignment", "ssrf", "session",
-    "auth-policy", "zap", "ratelimit", "role-escalation", "bola", "llm-injection",
+    "auth-policy", "zap", "ratelimit", "role-escalation", "bola", "llm-injection", "load",
 ]
 REPORT_LANGUAGES = ("id", "en", "de")
 DEFAULT_LANGUAGE = "id"
@@ -109,6 +109,9 @@ DATA_README_ROWS = [
     ("llm_injection.json", "llm-injection",
      {"id": "Prompt injection pada endpoint berbasis LLM", "en": "Prompt injection on LLM-based endpoints",
       "de": "Prompt Injection an LLM-basierten Endpoints"}),
+    ("load.json", "load",
+     {"id": "Uji kapasitas sampai batas maksimum sistem", "en": "Capacity test up to the maximum of the system",
+      "de": "Kapazitätstest bis zur maximalen Last des Systems"}),
     ("session_mgmt.json", "session",
      {"id": "Pencabutan sesi, ganti password, dan rotasi refresh token",
       "en": "Session revocation, password change, and refresh token rotation",
@@ -1411,6 +1414,24 @@ class Modules:
         self.finish("llm-injection", *self.run_module("llm-injection", ["llm-injection"],
                                                        {"tests/llm-injection/llm_injection.yml": cfg}, env))
 
+    def do_load(self) -> None:
+        # A capacity test is a controlled DoS: it only runs when the pipeline lists it, and run_load.py refuses a
+        # non-loopback target without plan.approval (the written approval of the system owner).
+        ctx = self.ctx
+        s = dict(self.settings("load"))
+        if not s.get("endpoints"):
+            ctx.note("load", "dilewati", "tidak ada endpoint yang dikonfigurasi")
+            return
+        kind = s.pop("user", None)
+        env, auth = {}, {}
+        if kind:
+            env, auth = self.token_env(kind), self.auth_for(kind)
+            if not env:
+                ctx.note("load", "dilewati", f"tidak ada akun {kind} untuk memanggil endpoint")
+                return
+        cfg = dict(s, base_url="${TARGET_BASE_URL}", auth=auth)
+        self.finish("load", *self.run_module("load", ["load"], {"tests/load/load.yml": cfg}, env, timeout=6 * 3600))
+
     def do_ssrf(self) -> None:
         ctx = self.ctx
         s = self.settings("ssrf")
@@ -1770,6 +1791,7 @@ HANDLERS = {
     "open-redirect": "do_open_redirect", "jwt": "do_jwt", "upload": "do_upload", "mass-assignment": "do_mass_assignment",
     "ssrf": "do_ssrf", "session": "do_session", "auth-policy": "do_auth_policy", "zap": "do_zap", "ratelimit": "do_ratelimit",
     "role-escalation": "do_role_escalation", "bola": "do_bola", "llm-injection": "do_llm_injection",
+    "load": "do_load",
 }
 # Modules that need logged-in sessions before they run.
 NEEDS_SESSION = {"authz", "cors", "response-leak", "injection", "clientleak", "open-redirect", "jwt", "upload",

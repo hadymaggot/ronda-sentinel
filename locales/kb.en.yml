@@ -177,6 +177,31 @@ kb:
       - "Reject input that contains commands addressed to the system before the model is called, as an additional layer and not the only defense."
       - "Validate the model output against the expected format and purpose before showing it; do not place secrets or internal context in the prompt."
       - "Limit what the model may do (no tools or data access it does not need) and log rejected input."
+  load-unrecovered:
+    description: "The service did not answer normally again after the maximum load stopped, so a traffic spike can cause an availability outage that lasts until someone intervenes manually."
+    impact: "A single load spike, deliberate or not, can take the service down until it is restored manually; availability for all users is affected."
+    severity_basis: "Medium likelihood (traffic spikes happen) x High impact (the service stays unavailable until restored manually)."
+    recommendation:
+      - "Limit resource use per request: timeouts, database connection pool size and queue length, so excess load is refused quickly (HTTP 503) instead of piling up until the service falls over."
+      - "Apply rate limiting and load shedding at the gateway or reverse proxy in front of the application."
+      - "Add health checks and an automatic restart policy (for example a container restart policy or systemd) plus memory limits so a crashed process recovers by itself."
+      - "Repeat the capacity test after the fix and confirm that recovery needs no manual intervention."
+  load-below-target:
+    description: "The capacity test result does not meet the acceptance criteria set for the system: the capacity is below the throughput target, or the p95 latency or error rate at the target load is above its limit."
+    impact: "The system can not serve the expected load, so performance drops or the service is disrupted at peak hours."
+    severity_basis: "Medium likelihood (peak load is expected) x Low impact (a performance drop, not a data leak)."
+    recommendation:
+      - "Profile the saturation point (CPU, database queries, I/O, connection pool) and optimize the most limiting part, for example database indexes, caching and repeated queries."
+      - "Add capacity (scale up or scale out) if optimization is not enough."
+      - "Repeat the capacity test in an environment equivalent to production to confirm that the target is met."
+  load-degradation:
+    description: "Performance degrades under sustained load below the maximum capacity: the p95 latency rises gradually or errors appear although the load stays constant."
+    impact: "A service that is healthy at the start of the day can slow down or fail after some hours of normal operation, usually because of a resource leak; the outage comes without any traffic spike."
+    severity_basis: "Medium likelihood (sustained load is the normal operating condition) x Medium impact (gradual performance loss up to an outage if left unattended)."
+    recommendation:
+      - "Look for resource leaks: process memory, database connections not returned to the pool, files or sockets left open, and caches without a size limit."
+      - "Monitor the trend of memory, connection count and latency during the soak test to find the resource that keeps growing."
+      - "Repeat the soak test with the same duration after the fix and confirm that latency and errors stay flat."
   rate-limit-spoof:
     description: "Rate limiting uses a client-supplied IP address (for example the X-Real-IP or X-Forwarded-For header) as the source identity, so the quota can be reset just by changing the header value."
     impact: "An attacker can run unlimited online password guessing from a single source, which raises the risk of account takeover."

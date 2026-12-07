@@ -31,6 +31,9 @@ text:
   Server-Side Request Forgery (server menembak URL yang dikendalikan penyerang): Server-Side Request Forgery (der Server ruft eine vom Angreifer kontrollierte URL auf)
   Eskalasi role (akun dapat memberikan role di atas kewenangannya): Rollen-Eskalation (ein Konto kann Rollen oberhalb seiner eigenen Befugnis vergeben)
   Prompt injection pada fitur berbasis LLM: Prompt Injection in LLM-basierten Funktionen
+  Layanan tidak pulih setelah beban maksimum: Der Dienst erholte sich nach der Maximallast nicht
+  Hasil uji kapasitas tidak memenuhi kriteria penerimaan: Das Ergebnis des Kapazitätstests erfüllt die Abnahmekriterien nicht
+  Kinerja menurun pada beban berkelanjutan: Die Leistung verschlechtert sich bei Dauerlast
   Pembatasan laju dapat dilewati dengan header IP palsu: Rate Limiting lässt sich mit gefälschten IP-Headern umgehen
   Server menerima JWT yang dipalsukan: Server akzeptiert ein gefälschtes JWT
   Secret JWT lemah dapat ditebak: Schwaches JWT-Secret ist erratbar

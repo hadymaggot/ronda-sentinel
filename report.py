@@ -23,6 +23,7 @@ import re
 import sys
 from pathlib import Path
 
+import capacity_report as CAP
 import glossary
 import i18n
 import remediation as R
@@ -109,6 +110,7 @@ def collect(d: Path):
                         ("role_escalation.json", "role-escalation"),
                         ("bola.json", "bola"),
                         ("llm_injection.json", "llm-injection"),
+                        ("load.json", "load"),
                         ("headers.json", "headers")):
         data = load(d / name)
         if not data:
@@ -126,7 +128,7 @@ def collect(d: Path):
             if module == "client-leak":
                 hint = CLIENT_LEAK_KIND.get(r.get("kind"))
             elif module in ("response-leak", "openapi-coverage", "ratelimit", "session-mgmt",
-                           "captcha", "jwt", "ssrf", "role-escalation", "bola", "llm-injection"):
+                           "captcha", "jwt", "ssrf", "role-escalation", "bola", "llm-injection", "load"):
                 hint = r.get("kind")
             elif module == "headers":
                 hint = "missing-header"
@@ -292,6 +294,9 @@ KIND_LABEL = {
     "ssrf": "Server-Side Request Forgery (server menembak URL yang dikendalikan penyerang)",
     "role-escalation": "Eskalasi role (akun dapat memberikan role di atas kewenangannya)",
     "llm-injection": "Prompt injection pada fitur berbasis LLM",
+    "load-unrecovered": "Layanan tidak pulih setelah beban maksimum",
+    "load-below-target": "Hasil uji kapasitas tidak memenuhi kriteria penerimaan",
+    "load-degradation": "Kinerja menurun pada beban berkelanjutan",
     "rate-limit-spoof": "Pembatasan laju dapat dilewati dengan header IP palsu",
     "jwt-forgery": "Server menerima JWT yang dipalsukan",
     "jwt-weak-secret": "Secret JWT lemah dapat ditebak",
@@ -386,6 +391,9 @@ KIND_CVSS = {
     "ssrf": (8.5, "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:L/A:N"),
     "role-escalation": (8.8, "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"),
     "llm-injection": (5.4, "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"),
+    "load-unrecovered": (7.5, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"),
+    "load-below-target": (3.7, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L"),
+    "load-degradation": (5.9, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"),
     "rate-limit-spoof": (4.8, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"),
     "jwt-forgery": (9.8, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"),
     "jwt-weak-secret": (9.8, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"),
@@ -507,7 +515,7 @@ def exec_summary(alerts, counts):
              ).format(total=total, per=per, kinds=len(alerts), top=top, priority=priority)
 
 
-def write_md(path, findings, counts, when, cves):
+def write_md(path, findings, counts, when, cves, capacity=None):
     I = glossary.italic_md  # technical terms in *italics*; see glosarium.yml
     failed = [f for f in findings if not f["passed"]]
     alerts = group_alerts(failed)
@@ -603,8 +611,12 @@ def write_md(path, findings, counts, when, cves):
         for c in cves:
             L.append(f"| {c['id']} | {c['where']} | {SEV_EMOJI.get(c['sev'], '')} {c['sev'].upper()} |")
         L.append("")
+    n_app = 6
+    if capacity:  # the capacity test chapter comes before the appendix
+        L += CAP.capacity_md(capacity, 6)
+        n_app = 7
     L += [
-        "## 6. " + T("Lampiran"), "",
+        f"## {n_app}. " + T("Lampiran"), "",
         f"**{T('Tooling & acuan')}.** " + "; ".join(T(x) for x in TOOLS) + ". " + T(REFERENCE_NOTE), "",
         f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), "",
         f"**{T('Batasan & pertanggungjawaban')}.** " + I(T(LIMITATIONS)), "",
@@ -613,7 +625,7 @@ def write_md(path, findings, counts, when, cves):
     path.write_text("\n".join(L), encoding="utf-8")
 
 
-def write_html(path, findings, counts, when, cves):
+def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
     def esc(x):
         return html.escape(str(x))
 
@@ -622,6 +634,8 @@ def write_html(path, findings, counts, when, cves):
 
     failed = [f for f in findings if not f["passed"]]
     alerts = group_alerts(failed)
+    capacity_block = CAP.capacity_html(capacity, 6, charts) if capacity and charts else ""
+    n_app = 7 if capacity_block else 6
 
     cards = "".join(
         f"<div class='card{' zero' if not counts[s] else ''}'>"
@@ -765,7 +779,8 @@ def write_html(path, findings, counts, when, cves):
 {passed_section}
 <h2>5. {esc(T('Daftar CVE'))}</h2>
 <table><thead><tr><th>CVE</th><th>{esc(T('Paket/Lokasi'))}</th><th>Severity</th></tr></thead><tbody>{cve_rows}</tbody></table>
-<h2>6. {esc(T('Lampiran'))}</h2>
+{capacity_block}
+<h2>{n_app}. {esc(T('Lampiran'))}</h2>
 <div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
 <p><b>{esc(T('Catatan CVSS'))}.</b> {esc(T(CVSS_NOTE))}</p>
 <p><b>{esc(T('Batasan & pertanggungjawaban'))}.</b> {glossary.italic_html(html.escape(T(LIMITATIONS)))}</p></div>
@@ -893,8 +908,12 @@ def main():
                 seen.add(c)
                 cves.append({"id": c, "where": f["title"], "sev": f["severity"]})
 
-    write_md(d / "laporan.md", findings, counts, when, cves)
-    write_html(d / "laporan.html", findings, counts, when, cves)
+    capacity = CAP.load_capacity(d)
+    charts = CAP.build_charts(capacity) if capacity else None
+    if charts:
+        CAP.write_chart_files(d, charts)
+    write_md(d / "laporan.md", findings, counts, when, cves, capacity)
+    write_html(d / "laporan.html", findings, counts, when, cves, capacity, charts)
     write_slides(d / "laporan-slides.html", findings, counts, when, cves)
 
     failed = sum(1 for f in findings if not f["passed"])

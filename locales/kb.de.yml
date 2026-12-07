@@ -177,6 +177,31 @@ kb:
       - "Weisen Sie Eingaben mit Befehlen an das System ab, bevor das Modell aufgerufen wird, als zusätzliche Schicht und nicht als einzige Verteidigung."
       - "Prüfen Sie die Modellausgabe vor der Anzeige auf erwartetes Format und Zweck; legen Sie keine Secrets oder internen Kontext im Prompt ab."
       - "Begrenzen Sie, was das Modell darf (keine nicht benötigten Tools oder Datenzugriffe), und protokollieren Sie abgewiesene Eingaben."
+  load-unrecovered:
+    description: "Der Dienst antwortete nach dem Ende der Maximallast nicht wieder normal, sodass eine Lastspitze einen Verfügbarkeitsausfall verursachen kann, der bis zu einem manuellen Eingriff anhält."
+    impact: "Eine einzelne Lastspitze, absichtlich oder nicht, kann den Dienst bis zur manuellen Wiederherstellung lahmlegen; die Verfügbarkeit für alle Nutzer ist beeinträchtigt."
+    severity_basis: "Likelihood mittel (Lastspitzen kommen vor) x Impact hoch (der Dienst bleibt bis zur manuellen Wiederherstellung nicht verfügbar)."
+    recommendation:
+      - "Begrenzen Sie die Ressourcennutzung pro Request: Timeouts, Größe des Datenbank-Connection-Pools und Warteschlangenlänge, damit Überlast schnell abgewiesen wird (HTTP 503), statt sich anzustauen, bis der Dienst ausfällt."
+      - "Setzen Sie Rate Limiting und Load Shedding am Gateway oder Reverse Proxy vor der Anwendung ein."
+      - "Richten Sie Health Checks und eine automatische Neustartrichtlinie ein (zum Beispiel Container-Restart-Policy oder systemd) sowie Speicherlimits, damit ein abgestürzter Prozess sich selbst erholt."
+      - "Wiederholen Sie den Kapazitätstest nach der Korrektur und bestätigen Sie, dass die Erholung ohne manuellen Eingriff erfolgt."
+  load-below-target:
+    description: "Das Ergebnis des Kapazitätstests erfüllt die für das System festgelegten Abnahmekriterien nicht: Die Kapazität liegt unter dem Durchsatzziel, oder p95-Latenz bzw. Fehlerrate bei der Ziellast liegen über ihrer Grenze."
+    impact: "Das System kann die erwartete Last nicht bedienen, sodass die Leistung sinkt oder der Dienst zu Spitzenzeiten gestört ist."
+    severity_basis: "Likelihood mittel (Spitzenlast wird erwartet) x Impact niedrig (Leistungsabfall, kein Datenabfluss)."
+    recommendation:
+      - "Profilieren Sie den Sättigungspunkt (CPU, Datenbankabfragen, I/O, Connection Pool) und optimieren Sie den begrenzendsten Teil, zum Beispiel Datenbankindizes, Caching und wiederholte Abfragen."
+      - "Fügen Sie Kapazität hinzu (Scale-up oder Scale-out), wenn die Optimierung nicht reicht."
+      - "Wiederholen Sie den Kapazitätstest in einer produktionsäquivalenten Umgebung, um das Erreichen des Ziels zu bestätigen."
+  load-degradation:
+    description: "Die Leistung verschlechtert sich bei Dauerlast unterhalb der maximalen Kapazität: Die p95-Latenz steigt allmählich oder Fehler treten auf, obwohl die Last konstant bleibt."
+    impact: "Ein zu Tagesbeginn gesunder Dienst kann nach einigen Stunden Normalbetrieb langsam werden oder ausfallen, meist wegen eines Ressourcenlecks; die Störung entsteht ohne Lastspitze."
+    severity_basis: "Likelihood mittel (Dauerlast ist der normale Betriebszustand) x Impact mittel (schleichender Leistungsverlust bis zum Ausfall, wenn nicht behoben)."
+    recommendation:
+      - "Suchen Sie nach Ressourcenlecks: Prozessspeicher, nicht an den Pool zurückgegebene Datenbankverbindungen, offen gelassene Dateien oder Sockets und Caches ohne Größenlimit."
+      - "Beobachten Sie während des Dauertests den Verlauf von Speicher, Verbindungsanzahl und Latenz, um die stetig wachsende Ressource zu finden."
+      - "Wiederholen Sie den Dauertest nach der Korrektur mit gleicher Dauer und bestätigen Sie, dass Latenz und Fehler flach bleiben."
   rate-limit-spoof:
     description: "Das Rate Limiting verwendet eine vom Client gelieferte IP-Adresse (zum Beispiel den Header X-Real-IP oder X-Forwarded-For) als Quellidentität, sodass sich das Kontingent allein durch Ändern des Header-Werts zurücksetzen lässt."
     impact: "Ein Angreifer kann von einer einzigen Quelle aus unbegrenzt Online-Passwörter erraten, was das Risiko einer Kontoübernahme erhöht."
