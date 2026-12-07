@@ -699,9 +699,12 @@ PY_MODULES = {
     "role-escalation": ("role-escalation", "run_role_escalation.py", "role_escalation.yml", "role_escalation.json"),
     "bola": ("bola", "run_bola.py", "bola.yml", "bola.json"),
     "llm-injection": ("llm-injection", "run_llm_injection.py", "llm_injection.yml", "llm_injection.json"),
+    "load": ("load", "run_load.py", "load.yml", "load.json"),
     "mass-assignment": ("mass-assignment", "run_mass_assignment.py", "mass_assignment.yml",
                         "mass_assignment.json"),
 }
+# A capacity test is a controlled DoS: `all` never runs it, even when its config exists.
+EXPLICIT_ONLY = {"load"}
 # Modules that create/modify data: roll back afterwards (cleans leftovers if interrupted).
 ROLLBACK_AFTER = {"ratelimit", "session-mgmt", "mass-assignment"}
 
@@ -829,9 +832,14 @@ def main(argv=None):
         rc |= mod_headers(tgt)
         rc |= mod_deps(tgt)
         rc |= mod_zap(tgt, "baseline")
-        # Test modules run only when their config exists in the project.
+        # Test modules run only when their config exists in the project. Explicit-only modules never run here.
         for name in PY_MODULES:
             script, cfg, jn = py_module_paths(name)
+            if name in EXPLICIT_ONLY:
+                if cfg.exists():
+                    print(f"[{name}] dilewati oleh `all`: jalankan eksplisit dengan `audit.py {name}` "
+                          "setelah ada persetujuan tertulis.")
+                continue
             if cfg.exists():
                 reason = py_module_block(name, cfg)
                 if reason:                      # bounty mode: skip, keep going with the rest

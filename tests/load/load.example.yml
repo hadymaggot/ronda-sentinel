@@ -1,0 +1,76 @@
+# Copy to load.yml. Capacity test: the load goes up stage by stage until the system reaches its limit, the maximum
+# is confirmed by repeated runs, and the report follows a test completion report (ISO/IEC/IEEE 29119-3).
+# This is a controlled denial of service. Run it only with the written approval of the system owner, in an agreed
+# window, never inside a bug bounty scope (the module refuses to run there). A non-loopback target is refused
+# while plan.approval is empty. See docs/uji-kapasitas.en.md for the procedure.
+base_url: "${TARGET_BASE_URL}"
+# auth: { header: Authorization, value: "Bearer ${USER_TOKEN}" }   # only when the endpoints need a login
+
+# Rules of engagement and test plan. They appear in the report (scope, authorization, sign-off).
+plan:
+  objective: "Determine the maximum capacity of the public portal"
+  approval: ""              # REQUIRED for a non-loopback target: approval letter, ticket or email reference
+  window: ""                # agreed time window, for example "2026-12-12 22:00-24:00 WIB"
+  # max_load: 200           # agreed ceiling (requests/second, or users in the closed model); no phase goes above it
+  topology: same-network    # same-host, same-network (recommended), remote-vpn or remote-internet
+  generator_location: ""    # for example "load generator VM in the same data center, separate host"
+  system: ""                # specification of the system under test (CPU, memory, database, replicas)
+  # scope: "..."            # default: the endpoint list below
+  # out_of_scope: "..."
+  tester: ""
+  reviewer: ""
+  approver: ""
+
+# Read only requests: the test must not change data. `weight` sets the share of each endpoint in the mix.
+endpoints:
+  - { name: "Home page", method: GET, path: "/", weight: 2 }
+  - { name: "Health", method: GET, path: "/api/health", weight: 1 }
+
+# Workload model. open (default): requests arrive at a fixed rate, latency measured from the scheduled start.
+# closed: parallel users loop with a think time (use start_concurrency, max_concurrency, think_time_ms instead).
+model: open
+start_rps: 5              # offered requests per second in the first stage
+growth: 1.5               # each stage multiplies the load by this factor
+max_rps: 300              # safety limit of the tool
+max_workers: 256          # threads of the load generator (open model)
+step_seconds: 60          # duration of each stage
+settle_seconds: 5         # first seconds of a stage that are not measured
+warmup_seconds: 30        # unmeasured warm-up before the first stage
+request_timeout: 15       # seconds; a request without an answer counts as an error
+
+# Where the ramp stops (the first limit met).
+max_error_rate: 0.01      # share of 5xx, timeouts and refused connections
+max_p95_ms: 3000          # p95 latency limit
+behind_ratio: 0.9         # open model: the system completes less than 90% of the offered rate
+max_limited_rate: 0.5     # share of HTTP 429 (a rate limiter answers: capacity behind it is not measured)
+plateau_gain: 0.05        # two stages in a row below this gain mean saturation
+
+# Confirmation of the maximum: the best stage is repeated; a coefficient of variation above stable_cv is unstable.
+confirm_runs: 3
+confirm_seconds: 60
+stable_cv: 0.10
+
+# Acceptance criteria agreed with the owner (verification). Leave them out for a baseline test: the report then
+# proposes criteria from the measurement.
+# acceptance: { target_rps: 50, p95_ms: 1000, error_rate: 0.01 }
+
+# Optional phases after the ramp, at a share of the confirmed capacity.
+soak: { enabled: false, seconds: 1800, rate_share: 0.7, window_seconds: 60, max_drift: 0.5 }
+spike: { enabled: false, multiplier: 1.5, seconds: 30, baseline_share: 0.5, baseline_seconds: 60, recovery_window_seconds: 120 }
+
+# After the load the service must answer normally again within this time.
+cooldown_seconds: 10
+recovery_seconds: 60
+
+apdex_t_ms: 500           # Apdex satisfied threshold T
+
+# Optional server metrics (Prometheus text format, for example node_exporter on the server under test).
+# monitor:
+#   interval_seconds: 5
+#   sources:
+#     - name: app-server
+#       url: http://10.0.0.10:9100/metrics
+#       metrics:
+#         - { key: cpu, kind: cpu_utilization, unit: "%" }
+#         - { key: memory, kind: memory_used_ratio, unit: "%" }
+#         - { key: load1, metric: node_load1 }

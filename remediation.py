@@ -412,6 +412,66 @@ KB = {
                        "OWASP LLM Prompt Injection Prevention Cheat Sheet",
                        "BSSN Perban No.4/2021 Pasal 26 huruf d (validasi input)"],
     },
+    "load-unrecovered": {
+        "description": "Layanan tidak kembali menjawab normal setelah beban maksimum dihentikan, sehingga "
+                       "lonjakan trafik dapat menyebabkan gangguan ketersediaan yang bertahan sampai ada "
+                       "intervensi manual.",
+        "impact": "Satu lonjakan beban, disengaja maupun tidak, dapat menjatuhkan layanan sampai dipulihkan "
+                  "secara manual; ketersediaan bagi seluruh pengguna terganggu.",
+        "severity": "High",
+        "severity_basis": "Likelihood sedang (lonjakan trafik wajar terjadi) x Impact tinggi (layanan tidak "
+                          "tersedia sampai dipulihkan manual).",
+        "recommendation": [
+            "Batasi pemakaian sumber daya per request: timeout, ukuran pool koneksi database, dan panjang "
+            "antrean, agar beban berlebih ditolak cepat (HTTP 503) dan bukan menumpuk sampai layanan jatuh.",
+            "Terapkan rate limiting dan load shedding pada gateway atau reverse proxy di depan aplikasi.",
+            "Pasang health check dan kebijakan restart otomatis (mis. restart policy kontainer atau systemd) "
+            "serta batas memori agar proses yang jatuh pulih sendiri.",
+            "Ulangi uji kapasitas setelah perbaikan dan pastikan pemulihan terjadi tanpa intervensi manual.",
+        ],
+        "references": ["OWASP API Security Top 10 2023 API4 Unrestricted Resource Consumption", "CWE-400",
+                       "NIST SP 800-53 Rev. 5 SC-5 Denial-of-Service Protection",
+                       "ISO/IEC 25010:2011 efisiensi kinerja dan keandalan (kemampuan pulih)"],
+    },
+    "load-below-target": {
+        "description": "Hasil uji kapasitas tidak memenuhi kriteria penerimaan yang ditetapkan untuk sistem: "
+                       "kapasitas di bawah target throughput, atau latency p95 maupun tingkat error pada beban "
+                       "target melewati batas.",
+        "impact": "Sistem tidak sanggup melayani beban yang diharapkan, sehingga kinerja menurun atau layanan "
+                  "terganggu pada jam sibuk.",
+        "severity": "Low",
+        "severity_basis": "Likelihood sedang (beban puncak diperkirakan terjadi) x Impact rendah (penurunan "
+                          "kinerja, bukan exposure data).",
+        "recommendation": [
+            "Profilkan titik jenuh (CPU, query database, I/O, pool koneksi) lalu optimalkan bagian yang paling "
+            "membatasi, mis. indeks database, cache, dan query yang berulang.",
+            "Tambah kapasitas (scale up atau scale out) bila optimasi belum cukup.",
+            "Ulangi uji kapasitas pada lingkungan yang setara produksi untuk memastikan target tercapai.",
+        ],
+        "references": ["OWASP API Security Top 10 2023 API4 Unrestricted Resource Consumption", "CWE-400",
+                       "ISO/IEC 25010:2011 efisiensi kinerja (kapasitas)"],
+    },
+    "load-degradation": {
+        "description": "Kinerja menurun selama beban berkelanjutan di bawah kapasitas maksimum: latency p95 naik "
+                       "bertahap atau error muncul walaupun beban tetap.",
+        "impact": "Layanan yang sehat di awal hari dapat melambat atau gagal setelah beberapa jam operasi normal, "
+                  "biasanya karena resource leak; gangguan muncul tanpa lonjakan trafik.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood sedang (beban berkelanjutan adalah kondisi operasi normal) x Impact sedang "
+                          "(penurunan kinerja bertahap sampai gangguan bila tidak ditangani).",
+        "recommendation": [
+            "Telusuri resource leak: memori proses, koneksi database yang tidak dikembalikan ke pool, "
+            "file atau socket yang tidak ditutup, dan cache tanpa batas ukuran.",
+            "Pantau tren memori, jumlah koneksi, dan latency selama uji ketahanan untuk menemukan sumber yang "
+            "tumbuh terus.",
+            "Ulangi uji ketahanan dengan durasi yang sama setelah perbaikan dan pastikan latency serta error tetap "
+            "datar.",
+        ],
+        "references": ["OWASP API Security Top 10 2023 API4 Unrestricted Resource Consumption",
+                       "CWE-401 Missing Release of Memory after Effective Lifetime",
+                       "CWE-772 Missing Release of Resource after Effective Lifetime",
+                       "ISO/IEC 25010:2011 efisiensi kinerja dan keandalan (kematangan)"],
+    },
     "rate-limit-spoof": {
         "description": "Pembatasan laju memakai alamat IP yang dikirim klien (mis. header X-Real-IP atau "
                        "X-Forwarded-For) sebagai identitas sumber, sehingga kuota dapat dikembalikan "
@@ -887,6 +947,12 @@ def classify(module: str, title: str) -> str:
         return "role-escalation"
     if module == "llm-injection":
         return "llm-injection"
+    if module == "load":
+        if "pemulihan" in j:
+            return "load-unrecovered"
+        if "ketahanan" in j:
+            return "load-degradation"
+        return "load-below-target"
     if module == "bola":
         return "idor"
     if module == "jwt":
