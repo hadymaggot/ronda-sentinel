@@ -34,6 +34,7 @@ text:
   Layanan tidak pulih setelah beban maksimum: Der Dienst erholte sich nach der Maximallast nicht
   Hasil uji kapasitas tidak memenuhi kriteria penerimaan: Das Ergebnis des Kapazitätstests erfüllt die Abnahmekriterien nicht
   Kinerja menurun pada beban berkelanjutan: Die Leistung verschlechtert sich bei Dauerlast
+  Rate limiter tidak efektif menahan banjir request: Der Rate Limiter hält eine Flut von Requests nicht wirksam zurück
   Pembatasan laju dapat dilewati dengan header IP palsu: Rate Limiting lässt sich mit gefälschten IP-Headern umgehen
   Server menerima JWT yang dipalsukan: Server akzeptiert ein gefälschtes JWT
   Secret JWT lemah dapat ditebak: Schwaches JWT-Secret ist erratbar

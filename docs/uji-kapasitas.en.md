@@ -47,6 +47,31 @@ The common pattern: one formal run from `same-network` for the application capac
 
 **No agreement (baseline test).** Leave `acceptance` out. The written approval and a safety limit (`max_rps`, or `plan.max_load` when given) remain mandatory, because a test without a limit is an attack. The result is informational, and the report proposes acceptance criteria from the measurement: a target of about 70% of the capacity, a p95 limit of 1.5 times the value measured at that load, and an error limit of 1%. Discuss the proposal with the system owner and use it as `acceptance` in the next verification test.
 
+## Rate limiter and allowlist conditions
+
+A rate limiter holds back a flood of requests from one source. Because the load generator is one source, the rate limiter condition decides what is measured. The module supports three scenarios (`rate_limit.scenario`):
+
+| Scenario | Condition | What it proves |
+|---|---|---|
+| `without-allowlist` (default) | The generator goes through the rate limiter like any client | The rate limiter holds with HTTP 429 (the first limited request is recorded) and the service stays healthy without a rise in 5xx or timeouts |
+| `with-allowlist` | The generator address is exempt from the rate limiter during the test window | The real capacity of the application behind the rate limiter |
+| `both` | `with-allowlist` first, then the allowlist is switched off and `without-allowlist` runs | Both, plus proof that the rate limiter is active again after the test |
+
+The scenario can be changed per run with the `SAK_LOAD_SCENARIO` environment variable. A run of one condition is merged with a run of the other condition against the same target, so the report still compares both when they run separately. Set `expected: true` when the target must have a rate limiter: a limiter that never holds becomes a finding. Without it, the result is informational.
+
+In the `both` scenario, `allowlist_on` and `allowlist_off` run on the generator machine to change the allowlist on the target, for example a script that fills the allowlist variable of the application and restarts the service. When both are empty, the module asks the operator to change it by hand. The allowlist is always switched off at the end, also when the test is aborted with Ctrl+C.
+
+```
+rate_limit:
+  scenario: both
+  expected: true
+  expected_requests: 300
+  allowlist_on: "./allowlist.sh on"
+  allowlist_off: "./allowlist.sh off"
+```
+
+The allowlist holds only the generator address, applies only during the agreed window, and is recorded in `rate_limit.note` so it appears in the report. Rate limiters for login and anti-spam should not be exempted.
+
 ## Preparation
 
 1. Obtain the written approval and record its reference in `plan.approval`.
@@ -80,7 +105,7 @@ While running, each stage prints the load, RPS, p95 and error rate. The phases a
 
 ## Reading the report
 
-The capacity test chapter contains: the executive summary, objective and approach (including the engagement type, the agreed load ceiling and the topology), environment and parameters, acceptance criteria (or the proposal), ramp results with charts, capacity confirmation, soak and spike, server resource use, per endpoint figures, analysis, recommendations, risks and limitations, references to standards, a glossary and the sign-off sheet. The glossary explains every technical term used, such as throughput, percentile, Apdex, open model, coordinated omission, headroom, soak and spike.
+The capacity test chapter contains: the executive summary, objective and approach (including the engagement type, the agreed load ceiling and the topology), environment and parameters, acceptance criteria (or the proposal), ramp results with charts, capacity confirmation, soak and spike, rate limiter and allowlist conditions, server resource use, per endpoint figures, analysis, recommendations, risks and limitations, references to standards, a glossary and the sign-off sheet. The glossary explains every technical term used, such as throughput, percentile, Apdex, open model, coordinated omission, headroom, soak and spike.
 
 ## Limitations
 

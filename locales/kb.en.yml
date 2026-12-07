@@ -202,6 +202,15 @@ kb:
       - "Look for resource leaks: process memory, database connections not returned to the pool, files or sockets left open, and caches without a size limit."
       - "Monitor the trend of memory, connection count and latency during the soak test to find the resource that keeps growing."
       - "Repeat the soak test with the same duration after the fix and confirm that latency and errors stay flat."
+  load-no-ratelimit:
+    description: "The rate limiter does not hold back a flood of requests from one client under load, or the service becomes unhealthy (5xx errors or timeouts) while the rate limiter holds."
+    impact: "A single source can use up the capacity of the service for every user, and expensive endpoints can be called without limit."
+    severity_basis: "Medium likelihood (a flood of requests from one source is easy to send) x Medium impact (availability is disrupted, no data exposure)."
+    recommendation:
+      - "Apply rate limiting per source (IP address, account or token) at the gateway, reverse proxy or application, with a limit that fits the normal access pattern."
+      - "Make the rate limiter refuse quickly with HTTP 429 and a Retry-After header before the request reaches the database or other services, so refusing does not load the system."
+      - "Use a trusted client address (a correct trust proxy configuration) and never use a header the client can forge as the source identity."
+      - "Repeat the capacity test without allowlist after the fix and confirm that HTTP 429 appears before 5xx errors or timeouts."
   rate-limit-spoof:
     description: "Rate limiting uses a client-supplied IP address (for example the X-Real-IP or X-Forwarded-For header) as the source identity, so the quota can be reset just by changing the header value."
     impact: "An attacker can run unlimited online password guessing from a single source, which raises the risk of account takeover."

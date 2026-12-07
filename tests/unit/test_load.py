@@ -191,7 +191,10 @@ def test_run_all_reaches_the_cap_and_builds_the_summary():
     assert summary["confirmed"]["runs"] and summary["engagement"] == "baseline"
     assert summary["proposed_acceptance"]["target_rps"] > 0
     assert summary["topology"] == "same-host"
-    assert rows[-1]["kind"] == "load-unrecovered" and rows[-1]["ok"]
+    recovery = next(r for r in rows if r["check"] == "beban: pemulihan setelah beban maksimum")
+    assert recovery["kind"] == "load-unrecovered" and recovery["ok"]
+    assert rows[-1]["kind"] == "load-no-ratelimit" and rows[-1]["ok"]   # no limiter expected: informational
+    assert {r["condition"] for r in rows} == {"without-allowlist"}
 
 
 def test_agreed_ceiling_is_respected_by_every_phase():
@@ -279,12 +282,12 @@ def test_report_section_in_every_language(lang, monkeypatch):
     monkeypatch.setattr(CAP.i18n, "language", lambda: lang)
     data = report_data()
     charts = CAP.build_charts(data)
-    assert set(charts) == set(CAP.CHART_FILES)
+    assert set(charts) == set(CAP.CHART_FILES) - {"lim"}   # the limiter chart needs both conditions
     for svg in charts.values():
         _svg_ok(svg)
     md = "\n".join(CAP.capacity_md(data, 6, charts))
     html = CAP.capacity_html(data, 6, charts)
-    for n in range(1, 16):
+    for n in range(1, 17):
         assert f"### 6.{n} " in md and f"<h3>6.{n} " in html
     term = {"id": "Persentil (p50, p90, p95, p99)", "en": "Percentile (p50, p90, p95, p99)",
             "de": "Perzentil (p50, p90, p95, p99)"}[lang]
@@ -333,3 +336,182 @@ def test_nice_ceiling_and_threshold_lines_do_not_stretch_the_axis():
                         hlines=[{"value": 5000, "label": "far limit", "color": "#111"}])
     _svg_ok(svg)
     assert "far limit" not in svg
+
+
+# ── rate limiter conditions (allowlist active or not) ──────────────────────
+def limiting_sender(allowed):
+    """A server whose rate limiter answers 429 after `allowed` requests."""
+    count = {"n": 0}
+    lock = __import__("threading").Lock()
+
+    def send(sess, base, ep, timeout):
+        with lock:
+            count["n"] += 1
+            n = count["n"]
+        return (200 if n <= allowed else 429), 1.0
+    return send
+
+
+def test_scenario_precedence_and_default(monkeypatch):
+    monkeypatch.delenv("SAK_LOAD_SCENARIO", raising=False)
+    assert LD.scenario({}) == "without-allowlist"
+    assert LD.scenario({"rate_limit": {"scenario": "both"}}) == "both"
+    monkeypatch.setenv("SAK_LOAD_SCENARIO", "with-allowlist")
+    assert LD.scenario({"rate_limit": {"scenario": "both"}}) == "with-allowlist"
+    assert LD.scenario({}, "both") == "both"
+    with pytest.raises(ValueError):
+        LD.scenario({}, "sometimes")
+    assert LD.conditions_of("both") == ["with-allowlist", "without-allowlist"]
+
+
+def test_without_allowlist_records_the_first_limited_request_and_skips_confirmation():
+    cfg = quick_cfg(start_rps=100, growth=2, max_rps=400)
+    rows, history, reason, summary = LD.run_all(cfg, "http://t", lambda: None, limiting_sender(25),
+                                                probe=lambda *a: True)
+    state = summary["rate_limit"]
+    assert reason == "limited" and state["engaged"] and state["healthy"]
+    assert state["first_limited"]["request"] == 26
+    assert summary["confirmed"] is None and summary["condition"] == "without-allowlist"
+    row = rows[-1]
+    assert row["kind"] == "load-no-ratelimit" and row["ok"] and "request ke-26" in row["note"]
+
+
+@pytest.mark.parametrize("expected,ok", [(True, False), (False, True)])
+def test_a_missing_rate_limiter_is_a_finding_only_when_expected(expected, ok):
+    cfg = quick_cfg(rate_limit={"expected": expected}, confirm_runs=0)
+    rows, *_ = LD.run_all(cfg, "http://t", lambda: None, fake_sender(0), probe=lambda *a: True)
+    row = next(r for r in rows if r["kind"] == "load-no-ratelimit")
+    assert row["ok"] is ok and "Tidak ada HTTP 429" in row["note"]
+    assert remediation.classify("load", row["check"]) == "load-no-ratelimit"
+
+
+def test_an_unhealthy_service_behind_the_limiter_is_a_finding():
+    runner = LD.Runner(quick_cfg(), "http://t", lambda: None)
+    runner.first_limited, runner.sent = {"request": 301, "level": 7.5}, 900
+    hist = [stage(5, 5), stage(7.5, 3, error_rate=0.2, limited_rate=0.6)]
+    st = LD.limiter_status(quick_cfg(), runner, hist, "limited")
+    row = LD.limiter_row(st, hist, "limited", quick_cfg(), "u")
+    assert not row["ok"] and "tetapi error 5xx" in row["note"]
+
+
+def test_with_allowlist_has_no_limiter_row():
+    rows, *_ = LD.run_all(quick_cfg(confirm_runs=0), "http://t", lambda: None, fake_sender(0),
+                          probe=lambda *a: True, condition="with-allowlist")
+    assert all(r["kind"] != "load-no-ratelimit" for r in rows)
+    assert {r["condition"] for r in rows} == {"with-allowlist"}
+
+
+def _run(condition, rows, reason="cap", target="http://t"):
+    return {"condition": condition, "stop_reason": reason, "stages": [stage(10, 10)], "results": rows,
+            "capacity": {"environment": {"target": target}, "stop_reason": reason, "condition": condition}}
+
+
+def test_compose_output_prefers_the_allowlisted_run_and_keeps_the_limiter_verdict():
+    limiter = {"check": "beban: rate limiter (allowlist tidak aktif)", "ok": False, "kind": "load-no-ratelimit"}
+    stage_row = {"check": "beban: tahap 1, 10 request/detik", "ok": True, "kind": "load"}
+    out = LD.compose_output({"without-allowlist": _run("without-allowlist", [stage_row, limiter], "limited"),
+                             "with-allowlist": _run("with-allowlist", [stage_row])})
+    assert out["primary"] == "with-allowlist" and out["stop_reason"] == "cap"
+    assert out["results"] == [stage_row, limiter] and out["failures"] == 1
+    only = LD.compose_output({"without-allowlist": _run("without-allowlist", [stage_row, limiter], "limited")})
+    assert only["primary"] == "without-allowlist" and only["failures"] == 1
+
+
+def test_single_condition_runs_add_up_for_the_same_target(tmp_path):
+    out = tmp_path / "load.json"
+    import json
+    out.write_text(json.dumps(LD.compose_output({"with-allowlist": _run("with-allowlist", [])})), encoding="utf-8")
+    assert set(LD.previous_runs(out, "http://t")) == {"with-allowlist"}
+    assert LD.previous_runs(out, "http://other") == {}
+    assert LD.previous_runs(tmp_path / "missing.json", "http://t") == {}
+
+
+def test_switch_allowlist_runs_the_command_or_asks_the_operator():
+    calls = []
+
+    class Done:
+        returncode = 0
+
+    cfg = {"rate_limit": {"allowlist_on": "turn-on", "allowlist_off": "turn-off", "switch_wait_seconds": 0}}
+    LD.switch_allowlist(cfg, True, run=lambda cmd, **kw: calls.append(cmd) or Done(), sleep=lambda s: None)
+    LD.switch_allowlist(cfg, False, run=lambda cmd, **kw: calls.append(cmd) or Done(), sleep=lambda s: None)
+    assert calls == ["turn-on", "turn-off"]
+    asked = []
+    LD.switch_allowlist({"rate_limit": {"switch_wait_seconds": 0}}, True, ask=asked.append, sleep=lambda s: None)
+    assert asked and "mengaktifkan" in asked[0]
+
+    class Failed:
+        returncode = 3
+
+    with pytest.raises(RuntimeError):
+        LD.switch_allowlist(cfg, True, run=lambda cmd, **kw: Failed(), sleep=lambda s: None)
+    assert LD.can_switch(cfg, False) and not LD.can_switch({}, False) and LD.can_switch({}, True)
+
+
+def _main_cfg(tmp_path, extra=""):
+    cfg = tmp_path / "load.yml"
+    cfg.write_text("base_url: http://127.0.0.1:1\nendpoints:\n  - { path: / }\n" + extra, encoding="utf-8")
+    return cfg
+
+
+def test_main_both_needs_switch_commands_without_a_terminal(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(LD.sys.stdin, "isatty", lambda: False, raising=False)
+    assert LD.main(["--config", str(_main_cfg(tmp_path)), "--scenario", "both"]) == 2
+    assert "allowlist_on" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("abort", [False, True])
+def test_main_both_always_switches_the_allowlist_off(tmp_path, monkeypatch, abort):
+    switches = []
+    monkeypatch.setattr(LD, "switch_allowlist", lambda cfg, on, **kw: switches.append(on))
+
+    def fake_run_all(cfg, base, make_session, condition="without-allowlist", **kw):
+        reason = "aborted" if abort and condition == "with-allowlist" else "cap"
+        row = {"check": "beban: kapasitas maksimum", "ok": True, "note": "n", "kind": "load", "condition": condition}
+        return [row], [stage(10, 10)], reason, {"environment": {"target": base}, "stop_reason": reason,
+                                                  "condition": condition}
+
+    monkeypatch.setattr(LD, "run_all", fake_run_all)
+    cfg = _main_cfg(tmp_path, "rate_limit: { allowlist_on: 'on', allowlist_off: 'off' }\n")
+    out = tmp_path / "load.json"
+    assert LD.main(["--config", str(cfg), "--scenario", "both", "--json", str(out)]) == 0
+    assert switches == [True, False]
+    import json
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert set(data["runs"]) == ({"with-allowlist"} if abort else {"with-allowlist", "without-allowlist"})
+    assert data["primary"] == "with-allowlist"
+
+
+@pytest.mark.parametrize("lang", ["id", "en", "de"])
+def test_report_compares_both_conditions(lang, monkeypatch):
+    monkeypatch.setattr(CAP.i18n, "language", lambda: lang)
+    data = report_data()
+    data["capacity"]["condition"] = "with-allowlist"
+    data["capacity"]["rate_limit"] = {"engaged": False, "healthy": True, "first_limited": None, "max_error_rate": 0.0,
+                                      "expected": False, "note": "generator address on the allowlist"}
+    limited = [stage(5, 5), stage(7.5, 3, limited_rate=0.7, classes={"2xx": 10, "3xx": 0, "4xx": 0, "429": 30,
+                                                                     "5xx": 0, "timeout": 0})]
+    without = {"stages": limited, "stop_reason": "limited",
+               "capacity": dict(data["capacity"], condition="without-allowlist", stop_reason="limited",
+                                rate_limit={"engaged": True, "healthy": True, "max_error_rate": 0.0, "expected": True,
+                                            "first_limited": {"request": 301, "level": 7.5}, "requests_sent": 400})}
+    data["runs"] = {"with-allowlist": {"stages": data["stages"], "capacity": data["capacity"], "stop_reason": "behind"},
+                    "without-allowlist": without}
+    data["primary"] = "with-allowlist"
+    charts = CAP.build_charts(data)
+    assert "lim" in charts
+    _svg_ok(charts["lim"])
+    md = "\n".join(CAP.capacity_md(data, 6, charts))
+    html = CAP.capacity_html(data, 6, charts)
+    assert "### 6.8 " in md and "<h3>6.8 " in html and "### 6.16 " in md
+    assert "301" in md and "Allowlist" in md
+    if lang == "en":
+        assert "The rate limiter held back a single client with HTTP 429 from request 301" in md
+        assert "Make sure the load generator allowlist is emptied" in md
+
+
+def test_report_flags_a_missing_run_without_allowlist(monkeypatch):
+    monkeypatch.setattr(CAP.i18n, "language", lambda: "en")
+    data = report_data(condition="with-allowlist")
+    md = "\n".join(CAP.capacity_md(data, 6))
+    assert "The run without allowlist was not done" in md and "scenario without-allowlist or both" in md

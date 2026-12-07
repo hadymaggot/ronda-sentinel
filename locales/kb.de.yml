@@ -202,6 +202,15 @@ kb:
       - "Suchen Sie nach Ressourcenlecks: Prozessspeicher, nicht an den Pool zurückgegebene Datenbankverbindungen, offen gelassene Dateien oder Sockets und Caches ohne Größenlimit."
       - "Beobachten Sie während des Dauertests den Verlauf von Speicher, Verbindungsanzahl und Latenz, um die stetig wachsende Ressource zu finden."
       - "Wiederholen Sie den Dauertest nach der Korrektur mit gleicher Dauer und bestätigen Sie, dass Latenz und Fehler flach bleiben."
+  load-no-ratelimit:
+    description: "Der Rate Limiter hält eine Flut von Requests eines Clients unter Last nicht zurück, oder der Dienst wird ungesund (5xx-Fehler oder Timeouts), während der Rate Limiter greift."
+    impact: "Eine einzige Quelle kann die Kapazität des Dienstes für alle Nutzer aufbrauchen, und teure Endpoints lassen sich unbegrenzt aufrufen."
+    severity_basis: "Likelihood mittel (eine Flut von Requests aus einer Quelle ist leicht zu erzeugen) x Impact mittel (Verfügbarkeit gestört, keine Datenpreisgabe)."
+    recommendation:
+      - "Setzen Sie Rate Limiting pro Quelle (IP-Adresse, Konto oder Token) am Gateway, Reverse Proxy oder in der Anwendung um, mit einer Grenze, die zum normalen Zugriffsmuster passt."
+      - "Lassen Sie den Rate Limiter schnell mit HTTP 429 und einem Retry-After-Header ablehnen, bevor der Request die Datenbank oder andere Dienste erreicht, damit die Ablehnung das System nicht belastet."
+      - "Verwenden Sie eine vertrauenswürdige Client-Adresse (korrekte Trust-Proxy-Konfiguration) und nie einen vom Client fälschbaren Header als Quellidentität."
+      - "Wiederholen Sie den Kapazitätstest ohne Allowlist nach der Korrektur und bestätigen Sie, dass HTTP 429 vor 5xx-Fehlern oder Timeouts erscheint."
   rate-limit-spoof:
     description: "Das Rate Limiting verwendet eine vom Client gelieferte IP-Adresse (zum Beispiel den Header X-Real-IP oder X-Forwarded-For) als Quellidentität, sodass sich das Kontingent allein durch Ändern des Header-Werts zurücksetzen lässt."
     impact: "Ein Angreifer kann von einer einzigen Quelle aus unbegrenzt Online-Passwörter erraten, was das Risiko einer Kontoübernahme erhöht."

@@ -27,6 +27,17 @@ Method (performance testing practice, ISTQB and ISO/IEC/IEEE 29119):
   * TOPOLOGY: `plan.topology` records where the load generator ran (same-host, same-network, remote-vpn,
     remote-internet); a generator on the target host itself is detected and reported as a bias.
   * ABORT: Ctrl+C stops the test at once; the stages measured so far are still written to the report.
+  * RATE LIMITER CONDITION (`rate_limit.scenario`, `--scenario` or SAK_LOAD_SCENARIO):
+        without-allowlist (default): the generator goes through the rate limiter like any client. The report judges
+                         whether the limiter holds (HTTP 429, first limited request) and whether the service stays
+                         healthy while it does. With `rate_limit.expected: true` a limiter that never holds is a finding.
+        with-allowlist : the generator address is exempt on the target for the agreed window, so the capacity behind
+                         the limiter is measured.
+        both           : with-allowlist first, then the allowlist is switched off and without-allowlist runs, which
+                         also proves the limiter is back. The switch runs `rate_limit.allowlist_on` and
+                         `rate_limit.allowlist_off`, or asks the operator when they are empty. The allowlist is always
+                         switched off at the end, also on abort.
+    Runs of single conditions are merged into the existing JSON output, so the report can compare both.
 
 This is a denial of service by design. Run it only against an environment you own, with written approval and in a
 maintenance window, never in a bug bounty scope (the module is disabled there) and never unannounced on production.
@@ -43,6 +54,7 @@ import os
 import platform
 import re
 import statistics
+import subprocess
 import sys
 import threading
 import time
@@ -74,6 +86,10 @@ SPIKE_DEFAULTS = {"enabled": False, "multiplier": 1.5, "seconds": 30, "baseline_
 SAFE_LOAD_SHARE = 0.7  # common rule of thumb: plan to run at about 70% of the measured maximum
 TOPOLOGIES = ("same-host", "same-network", "remote-vpn", "remote-internet")
 LOCAL_HOSTS = {"localhost", "::1", "0.0.0.0"}
+CONDITIONS = ("with-allowlist", "without-allowlist")   # run order of the `both` scenario
+SCENARIOS = ("without-allowlist", "with-allowlist", "both")
+RATE_LIMIT_DEFAULTS = {"scenario": "without-allowlist", "expected": False, "expected_requests": None,
+                       "allowlist_on": "", "allowlist_off": "", "switch_wait_seconds": 15, "note": ""}
 
 
 def expand(v):
@@ -133,6 +149,22 @@ def engagement(cfg):
     """`verification` when an acceptance target was agreed, otherwise `baseline`."""
     acc = cfg.get("acceptance") or {}
     return "verification" if acc.get("target_rps", cfg.get("min_rps")) is not None else "baseline"
+
+
+def rate_limit_settings(cfg):
+    return block(cfg, "rate_limit", RATE_LIMIT_DEFAULTS)
+
+
+def scenario(cfg, override=None):
+    """Rate limiter condition to run: the CLI value, then SAK_LOAD_SCENARIO, then `rate_limit.scenario`."""
+    value = override or os.environ.get("SAK_LOAD_SCENARIO") or rate_limit_settings(cfg)["scenario"]
+    if value not in SCENARIOS:
+        raise ValueError(f"scenario tidak dikenal: {value} (pilih {', '.join(SCENARIOS)})")
+    return value
+
+
+def conditions_of(name):
+    return list(CONDITIONS) if name == "both" else [name]
 
 
 # ── statistics (pure) ───────────────────────────────────────────────────────
@@ -571,6 +603,16 @@ class Runner:
         self.model = setting(cfg, "model")
         self.monitor = monitor
         self.history = []
+        self.sent = 0               # requests sent so far, warm-up included (they count against a rate limiter)
+        self.first_limited = None   # {"request": n, "level": load} of the first HTTP 429
+
+    def track_limited(self, samples, level):
+        if self.first_limited is None:
+            ordered = sorted(samples, key=lambda s: s[3])
+            hit = next((i for i, s in enumerate(ordered) if s[0] == 429), None)
+            if hit is not None:
+                self.first_limited = {"request": self.sent + hit + 1, "level": level}
+        self.sent += len(samples)
 
     def stage(self, level, seconds, settle):
         """Run one stage at `level` (requests per second or users) and return its statistics."""
@@ -585,6 +627,7 @@ class Runner:
             samples, _ = run_closed_stage(self.make_session, self.base, self.endpoints, int(level), seconds, timeout,
                                           float(setting(self.cfg, "think_time_ms")), self.sender)
             stats = summarize(samples, seconds, level, t_ms, None, settle)
+        self.track_limited(samples, level)
         stats["t_start"], stats["t_end"] = started, time.time()
         if self.monitor:
             stats["resources"] = self.monitor.window(started + settle, stats["t_end"])
@@ -764,24 +807,62 @@ def capacity_summary(cfg, history, reason, started, finished, confirmed=None, so
     }
 
 
-def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress=None):
-    """The whole test. Returns (rows, history, reason, capacity summary)."""
+def limiter_status(cfg, runner, history, reason):
+    """How the rate limiter behaved during one run: it holds when the ramp stopped on HTTP 429."""
+    rl = rate_limit_settings(cfg)
+    max_error = max((s["error_rate"] for s in history), default=0.0)
+    return {"engaged": reason == "limited", "healthy": max_error <= float(setting(cfg, "max_error_rate")),
+            "first_limited": runner.first_limited, "requests_sent": runner.sent, "max_error_rate": max_error,
+            "expected": bool(rl["expected"]), "expected_requests": rl["expected_requests"], "note": rl["note"]}
+
+
+def limiter_row(status, history, reason, cfg, url):
+    """The verdict row of a run without allowlist: does the limiter hold, and does the service stay healthy."""
+    unit = level_unit(setting(cfg, "model"))
+    first = status["first_limited"]
+    top = history[-1]["level"] if history else 0
+    err = f"{status['max_error_rate'] * 100:.1f}"
+    expected = (f" Batas yang diharapkan {status['expected_requests']} request per jendela."
+                if status.get("expected_requests") else "")
+    if status["engaged"] and first:
+        held = (f"Rate limiter menahan klien tunggal dengan HTTP 429 mulai request ke-{first['request']} pada beban "
+                f"{first['level']:g} {unit}")
+        if status["healthy"]:
+            ok, note = True, f"{held}; error 5xx dan timeout maksimum {err}%.{expected}"
+        else:
+            limit = f"{float(setting(cfg, 'max_error_rate')) * 100:g}"
+            ok, note = False, f"{held}, tetapi error 5xx dan timeout mencapai {err}% (batas {limit}%).{expected}"
+    else:
+        ok = not status["expected"]
+        note = (f"Tidak ada HTTP 429 yang dominan sampai beban {top:g} {unit} ({status['requests_sent']} request). "
+                f"Pengujian berhenti karena {REASON_TEXT.get(reason, reason)}.")
+        note += (" Rate limiter yang diharapkan tidak menahan banjir request dari satu klien." if status["expected"]
+                 else " Target tidak dinyatakan memakai rate limiter.")
+    return {"check": "beban: rate limiter (allowlist tidak aktif)", "status": None, "ok": ok, "note": note,
+            "url": url, "kind": "load-no-ratelimit"}
+
+
+def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress=None,
+            condition="without-allowlist"):
+    """One run under one rate limiter condition. Returns (rows, history, reason, capacity summary)."""
     monitor = Monitor(cfg, make_session)
     monitor.start()
     started = datetime.now(timezone.utc)
+    runner = Runner(cfg, base, make_session, sender, monitor)
     try:
-        runner = Runner(cfg, base, make_session, sender, monitor)
         confirmed = soak = spike = None
         try:
             history, reason = runner.ramp(progress)
             best = best_stage(history, cfg)
-            confirmed = runner.confirm(best)
-            if best is None:
+            # Behind a rate limiter, repeating the load would only measure the limiter again.
+            measured = None if reason == "limited" else best
+            confirmed = runner.confirm(measured)
+            if measured is None:
                 level_capacity = None
             elif runner.model == "open":
-                level_capacity = confirmed["median_rps"] if confirmed else best["rps"]
+                level_capacity = confirmed["median_rps"] if confirmed else measured["rps"]
             else:
-                level_capacity = best["level"]
+                level_capacity = measured["level"]
             soak = runner.soak(level_capacity)
             spike = runner.spike(level_capacity)
         except KeyboardInterrupt:
@@ -798,13 +879,71 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
     url = f"{base} ({len(cfg.get('endpoints') or [])} endpoint)"
     rows = build_rows(history, reason, cfg, recovered, url, confirmed, soak, spike, acceptance)
     summary = capacity_summary(cfg, history, reason, started, finished, confirmed, soak, spike, acceptance, recovered)
+    status = limiter_status(cfg, runner, history, reason)
+    summary["condition"], summary["rate_limit"] = condition, status
+    if condition == "without-allowlist":
+        rows.append(limiter_row(status, history, reason, cfg, url))
+    for row in rows:
+        row["condition"] = condition
     return rows, history, reason, summary
+
+
+def switch_allowlist(cfg, on, run=subprocess.run, ask=input, sleep=time.sleep):
+    """Turn the generator allowlist on the target on or off: the configured command, else the operator."""
+    rl = rate_limit_settings(cfg)
+    key = "allowlist_on" if on else "allowlist_off"
+    action = "mengaktifkan" if on else "menonaktifkan"
+    if rl[key]:
+        print(f"Allowlist: {action} lewat rate_limit.{key}", flush=True)
+        result = run(rl[key], shell=True, timeout=600)
+        if result.returncode != 0:
+            raise RuntimeError(f"Perintah rate_limit.{key} gagal (kode keluar {result.returncode}).")
+    else:
+        ask(f"Silakan {action} allowlist generator beban pada target, lalu tekan Enter untuk melanjutkan... ")
+    sleep(float(rl["switch_wait_seconds"]))
+
+
+def can_switch(cfg, interactive):
+    rl = rate_limit_settings(cfg)
+    return interactive or bool(rl["allowlist_on"] and rl["allowlist_off"])
+
+
+def compose_output(runs):
+    """The JSON output: the primary run at the top level (with-allowlist when present), every run under `runs`.
+
+    The results hold the rows of the primary run plus the rate limiter verdict of the run without allowlist, so a
+    finding in either condition reaches the report.
+    """
+    primary = "with-allowlist" if "with-allowlist" in runs else "without-allowlist"
+    main_run = runs[primary]
+    results = list(main_run["results"])
+    other = runs.get("without-allowlist") if primary == "with-allowlist" else None
+    if other:
+        results += [r for r in other["results"] if r.get("kind") == "load-no-ratelimit"]
+    failures = sum(1 for r in results if not r["ok"])
+    return {"module": "load", "failures": failures, "primary": primary, "stop_reason": main_run["stop_reason"],
+            "stages": main_run["stages"], "results": results, "capacity": main_run["capacity"], "runs": runs}
+
+
+def previous_runs(path, base):
+    """Runs of an earlier output against the same target, so single-condition runs add up in one report."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    runs = data.get("runs") if data.get("module") == "load" else None
+    if not isinstance(runs, dict):
+        return {}
+    return {k: v for k, v in runs.items()
+            if k in CONDITIONS and (v.get("capacity") or {}).get("environment", {}).get("target", "").rstrip("/") == base}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Uji kapasitas: naikkan beban sampai batas maksimum sistem.")
     ap.add_argument("--config", default=str(Path(__file__).with_name("load.yml")))
     ap.add_argument("--json", dest="json_out")
+    ap.add_argument("--scenario", choices=SCENARIOS,
+                    help="kondisi rate limiter: without-allowlist (bawaan), with-allowlist, atau both")
     args = ap.parse_args(argv)
     if not Path(args.config).exists():
         print(f"Config tidak ditemukan: {args.config}", file=sys.stderr)
@@ -816,10 +955,19 @@ def main(argv=None):
     if not cfg.get("base_url") or not cfg.get("endpoints"):
         print("base_url dan endpoints wajib diisi di config.", file=sys.stderr)
         return 2
+    try:
+        chosen = scenario(cfg, args.scenario)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     if topology(cfg) != "same-host" and not (cfg.get("plan") or {}).get("approval"):
         print("Ditolak: target bukan loopback dan plan.approval kosong. Uji kapasitas adalah DoS terkontrol; isi "
               "plan.approval dengan referensi persetujuan tertulis pemilik sistem (nomor surat, tiket, atau email).",
               file=sys.stderr)
+        return 2
+    if chosen == "both" and not can_switch(cfg, sys.stdin.isatty()):
+        print("Skenario both butuh rate_limit.allowlist_on dan rate_limit.allowlist_off, atau terminal interaktif "
+              "agar operator dapat mengubah allowlist di antara kedua run.", file=sys.stderr)
         return 2
     base = cfg["base_url"].rstrip("/")
     if topology(cfg) == "same-host":
@@ -829,20 +977,37 @@ def main(argv=None):
         print("CATATAN: kriteria penerimaan belum disepakati (acceptance.target_rps); ini uji garis dasar dan laporan "
               "akan mengusulkan kriteria.", file=sys.stderr)
     auth, insecure = cfg.get("auth") or {}, os.environ.get("SAK_INSECURE_TLS") == "1"
-    rows, history, reason, summary = run_all(
-        cfg, base, lambda: _session(auth, insecure),
-        progress=lambda s: print(f"  tahap {s['level']:g}: {s['rps']} RPS, p95 {s['p95']:g} ms, "
-                                 f"error {s['error_rate'] * 100:.1f}%", flush=True))
-    failures = sum(1 for r in rows if not r["ok"])
-    for r in rows:
+    runs, allowlist_on = {}, False
+    try:
+        for condition in conditions_of(chosen):
+            if chosen == "both":
+                switch_allowlist(cfg, condition == "with-allowlist")
+                allowlist_on = condition == "with-allowlist"
+            label = "allowlist aktif" if condition == "with-allowlist" else "allowlist tidak aktif"
+            print(f"Kondisi: {label}", flush=True)
+            rows, history, reason, summary = run_all(
+                cfg, base, lambda: _session(auth, insecure), condition=condition,
+                progress=lambda s: print(f"  tahap {s['level']:g}: {s['rps']} RPS, p95 {s['p95']:g} ms, "
+                                         f"error {s['error_rate'] * 100:.1f}%, 429 {s['limited_rate'] * 100:.1f}%",
+                                         flush=True))
+            runs[condition] = {"condition": condition, "stop_reason": reason, "stages": history, "results": rows,
+                               "capacity": summary}
+            if reason == "aborted":
+                break
+    finally:
+        if allowlist_on:
+            switch_allowlist(cfg, False)
+    if not runs:
+        return 2
+    merged = {**previous_runs(args.json_out, base), **runs} if args.json_out else runs
+    out = compose_output(merged)
+    for r in out["results"]:
         print(f"[{C.tag('PASS' if r['ok'] else 'FAIL')}] {r['check']} — {r['note']}")
-    print(f"\n{len(rows)} cek, {failures} temuan.")
+    print(f"\n{len(out['results'])} cek, {out['failures']} temuan.")
     if args.json_out:
         Path(args.json_out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.json_out).write_text(
-            json.dumps({"module": "load", "failures": failures, "stop_reason": reason, "stages": history,
-                        "results": rows, "capacity": summary}, indent=2, ensure_ascii=False), encoding="utf-8")
-    return 1 if failures else 0
+        Path(args.json_out).write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    return 1 if out["failures"] else 0
 
 
 if __name__ == "__main__":

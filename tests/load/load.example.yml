@@ -54,6 +54,21 @@ stable_cv: 0.10
 # proposes criteria from the measurement.
 # acceptance: { target_rps: 50, p95_ms: 1000, error_rate: 0.01 }
 
+# Rate limiter condition. without-allowlist (default): the generator goes through the rate limiter like any client;
+# the report judges whether the limiter holds (HTTP 429) and the service stays healthy. with-allowlist: the generator
+# address is exempt on the target during the agreed window, so the capacity behind the limiter is measured.
+# both: with-allowlist first, then the allowlist is switched off and without-allowlist runs (also proves the limiter
+# is back). Override per run with --scenario or SAK_LOAD_SCENARIO. Single runs add up in one report.
+rate_limit:
+  scenario: without-allowlist
+  expected: false           # true: a limiter that never holds is a finding
+  # expected_requests: 300  # requests per window the limiter should allow one client, shown in the report
+  # note: "generator IP on the API allowlist, emptied after the window"   # how the allowlist was applied
+  # Commands for `both` (empty: the operator is asked at the switch). They run on the generator machine.
+  # allowlist_on: "./allowlist.sh on"
+  # allowlist_off: "./allowlist.sh off"
+  switch_wait_seconds: 15   # pause after a switch, for example while the service restarts
+
 # Optional phases after the ramp, at a share of the confirmed capacity.
 soak: { enabled: false, seconds: 1800, rate_share: 0.7, window_seconds: 60, max_drift: 0.5 }
 spike: { enabled: false, multiplier: 1.5, seconds: 30, baseline_share: 0.5, baseline_seconds: 60, recovery_window_seconds: 120 }
