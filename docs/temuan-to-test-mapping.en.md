@@ -17,6 +17,10 @@ Lock in a finding from a pentest report (for example from BSSN/Gov-CSIRT) so it 
 | Stored/Reflected XSS | `zap` + `upload` | Scan; if the XSS is via upload use the upload module |
 | Dangerous upload (JS in PDF, polyglot, double extension, oversize) | `upload` | Already covered; adjust `allow_only`/`max_bytes`, use `endpoint.data` for required fields, and fill in `cleanup` so accepted test files are deleted automatically |
 | Mass assignment / privilege escalation (BOPLA) | `mass-assignment` | Fill in `targets` (get/update/inject/fields). DESTRUCTIVE but reversible: every write is recorded to the journal & restored automatically after the report (`audit.py rollback` for a manual replay) |
+| Role escalation through role assignment (BFLA) | `role-escalation` | Fill in `actors` (`create`, `update`, `delete`, `forbidden_roles`, `allowed_roles`). The actor creates an account with every forbidden role; whatever gets created is deleted again with the `cleanup_auth` credential |
+| BOLA / IDOR across tenants | `bola` | Fill in `objects` (`owner`, `intruders`, `values`, `probes`). Every probe is sent as the owner (control) and as an account of another tenant; for list endpoints fill in `leak_markers` |
+| Prompt injection in LLM features | `llm-injection` | Fill in `endpoints` (`body` with `{payload}`, `response_path`, `system_prompt_markers`). The canary token is assembled by the model from two words, so an echo of the input is not a finding; HTTP 5xx or a timeout is reported as skip |
+| Rate limit bypassed with forged IP headers (`X-Real-IP`, `X-Forwarded-For`) | `ratelimit` | Fill in `spoof_headers` on a `burst`; after the real client is blocked, requests with a rotating header value must still be blocked. In `lockout`, `spoof_headers` rotates the source IP on every attempt |
 | Weak Password Policy | `auth-policy` | Fill in `register` or `password_checks` + `weak_passwords`; add `strong_password` as a control. Only a 422 on the password field counts as rejected |
 | Improper Captcha | `auth-policy` | Fill in the `captcha` block |
 | CORS misconfiguration | `cors` | Fill in `paths`; check reflected ACAO / wildcard+creds / null origin |

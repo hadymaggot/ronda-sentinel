@@ -64,7 +64,7 @@ modules:
 - **`stack`:** runner menyalakan stack lalu menguji. Akun dibaca dari database lewat kueri pada `accounts.stack`.
 - **`remote`:** menguji host yang sudah ada. URL, tingkat, dan akun dibaca dari berkas env target: `APP_USER_<ROLE>` dan `APP_PASS_<ROLE>`.
 - **Tingkat `prod`:** hanya modul pasif yang berjalan (`safety.passive_modules`). Gunakan `--force-active` hanya bila Anda pemilik sistem dan memiliki izin tertulis.
-- **Modul yang menulis data:** `upload`, `mass-assignment`, `ssrf`, `session`, `auth-policy`, dan `zap` hanya dijalankan pada target yang Anda aktifkan sendiri di config, dan umumnya hanya pada `stack`.
+- **Modul yang menulis data:** `upload`, `mass-assignment`, `ssrf`, `role-escalation`, `bola`, `session`, `auth-policy`, dan `zap` hanya dijalankan pada target yang Anda aktifkan sendiri di config, dan umumnya hanya pada `stack`.
 
 ## Nama dan lokasi report
 

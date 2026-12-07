@@ -159,6 +159,32 @@ kb:
       - "Lösen Sie DNS selbst auf, validieren Sie die aufgelöste IP und kontaktieren Sie anschließend direkt diese IP (Schutz vor DNS Rebinding); deaktivieren Sie Redirects oder validieren Sie diese erneut."
       - "Beispiel (Pseudocode): ip = resolve(host); if (is_private(ip)) reject(); client.get(url, allow_redirects=False)"
       - "Betreiben Sie den Fetcher in einem isolierten Netzwerk ohne Zugriff auf interne Dienste/Metadaten; erzwingen Sie in der Cloud IMDSv2."
+  role-escalation:
+    description: "Ein Konto mit eingeschränkten Administratorrechten kann Konten mit Rollen oberhalb seiner eigenen Befugnis anlegen oder ändern, darunter Amtsträger- oder zentrale Administratorrollen."
+    impact: "Ein Angreifer oder unbefugter Insider kann sich selbst oder ein anderes Konto zu einer Rolle mit hoher Befugnis befördern und anschließend Funktionen und Daten missbrauchen, die ihm verschlossen sein sollten (vertikale Privilege Escalation)."
+    severity_basis: "Likelihood hoch (ein einziger Request eines eingeschränkten Admins genügt) x Impact hoch (Amtsträger- oder zentrale Administratorbefugnis wird ohne Genehmigung erlangt)."
+    recommendation:
+      - "Prüfen Sie SERVERSEITIG, dass die vergebene Rolle im Befugnisbereich des Vergebenden liegt, an jedem Endpoint, der Konten anlegt oder ändert."
+      - "Beispiel (Pseudocode): if (!actor.grantableRoles.includes(request.role)) return deny(403);"
+      - "Wenden Sie Least Privilege an: Legen Sie ausdrücklich fest, welche Rollen jede vergebende Rolle zuweisen darf, statt dies aus einer allgemeinen Permission abzuleiten."
+      - "Verhindern Sie, dass Benutzer die Rolle ihres eigenen Kontos erhöhen; die Änderung einer Amtsträgerrolle erfordert die Genehmigung der zuständigen Stelle und wird im Audit-Log festgehalten."
+  llm-injection:
+    description: "Eine Funktion auf Basis eines Sprachmodells trennt Systemanweisungen nicht vom Text des Benutzers oder vom Inhalt des analysierten Dokuments, sodass darin eingeschleuste Anweisungen vom Modell befolgt werden (Prompt Injection)."
+    impact: "Analyseergebnisse können manipuliert, Systemanweisungen und interner Kontext offengelegt werden, und die Modellausgabe entspricht nicht mehr dem Zweck der Anfrage."
+    severity_basis: "Likelihood mittel (ein zur Nutzung berechtigtes Konto ist erforderlich) x Impact mittel (Integrität der Analyse und Offenlegung internen Kontexts)."
+    recommendation:
+      - "Trennen Sie Systemanweisungen, Benutzereingaben und Referenzdokumente klar; kapseln Sie die Eingabe in eindeutige Begrenzer und legen Sie fest, dass ihr Inhalt Daten und keine Befehle sind."
+      - "Weisen Sie Eingaben mit Befehlen an das System ab, bevor das Modell aufgerufen wird, als zusätzliche Schicht und nicht als einzige Verteidigung."
+      - "Prüfen Sie die Modellausgabe vor der Anzeige auf erwartetes Format und Zweck; legen Sie keine Secrets oder internen Kontext im Prompt ab."
+      - "Begrenzen Sie, was das Modell darf (keine nicht benötigten Tools oder Datenzugriffe), und protokollieren Sie abgewiesene Eingaben."
+  rate-limit-spoof:
+    description: "Das Rate Limiting verwendet eine vom Client gelieferte IP-Adresse (zum Beispiel den Header X-Real-IP oder X-Forwarded-For) als Quellidentität, sodass sich das Kontingent allein durch Ändern des Header-Werts zurücksetzen lässt."
+    impact: "Ein Angreifer kann von einer einzigen Quelle aus unbegrenzt Online-Passwörter erraten, was das Risiko einer Kontoübernahme erhöht."
+    severity_basis: "Likelihood mittel (Header sind leicht zu fälschen, es wird aber ein Konto mit schwachem Passwort benötigt) x Impact mittel (Kontoübernahme)."
+    recommendation:
+      - "Übernehmen Sie die Client-IP nur von einem vertrauenswürdigen Proxy: Der Reverse Proxy überschreibt den IP-Header mit der tatsächlichen Verbindungsadresse, und die Anwendung vertraut nur bekannten Hops (trust proxy)."
+      - "Beispiel (nginx): set_real_ip_from 10.0.0.0/8; real_ip_header X-Forwarded-For; und verwerfen Sie vom Client gelieferte Header am äußersten Proxy."
+      - "Ergänzen Sie eine Begrenzung pro Konto (Lockout, Exponential Backoff), damit ein IP-Wechsel das Rate-Kontingent nicht zurücksetzt."
   jwt-forgery:
     description: "Der Server akzeptiert gefälschte JWTs: ohne Signatur (alg=none), mit entfernter Signatur oder mit verändertem Payload."
     impact: "Jedermann kann gültige Token für beliebige Identitäten/Rollen erzeugen – Kontoübernahme und vollständige Privilege Escalation."

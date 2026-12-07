@@ -192,3 +192,45 @@ def test_report_includes_ratelimit(tmp_path):
     assert by["laju: login"]["kind"] == "no-rate-limit" and by["laju: login"]["severity"] == "medium"
     assert {"no-rate-limit", "weak-lockout", "lockout-bypass", "user-enumeration"} <= set(RP.KIND_LABEL)
     assert RP.cvss_for("lockout-bypass", "high")[0] == 7.5
+
+
+# header spoofing
+def test_spoof_headers_rotate_per_request():
+    a, b = RL.spoof_headers(["X-Real-IP", "Forwarded"], 0), RL.spoof_headers(["X-Real-IP", "Forwarded"], 1)
+    assert a["X-Real-IP"] != b["X-Real-IP"] and a["Forwarded"].startswith("for=")
+
+
+def test_spoof_bypass_is_a_finding():
+    r = RL.evaluate_spoof("login", URL, [401, 429, 429], [401, 401, 429], {"spoof_headers": ["X-Real-IP"]})
+    assert r["ok"] is False and r["kind"] == "rate-limit-spoof" and "2 dari 3" in r["note"]
+
+
+def test_spoof_ignored_by_the_limiter_passes():
+    r = RL.evaluate_spoof("login", URL, [401, 429], [429, 429, 429], {"spoof_headers": ["X-Real-IP"]})
+    assert r["ok"] is True and "diabaikan" in r["note"]
+
+
+def test_spoof_is_skipped_when_no_limiter_was_seen():
+    r = RL.evaluate_spoof("login", URL, [401] * 5, [401] * 3, {})
+    assert r["ok"] is True and "skip" in r["note"]
+
+
+def test_burst_runs_the_spoof_phase_only_when_configured():
+    class Resp:
+        def __init__(self, code, hdrs):
+            self.status_code, self.headers = code, hdrs
+
+    class Sess:
+        def __init__(self):
+            self.seen = []
+
+        def request(self, method, url, json=None, headers=None, timeout=0, allow_redirects=False):
+            forged = bool(headers and "X-Real-IP" in headers)
+            self.seen.append(forged)
+            return Resp(401 if forged else (429 if len(self.seen) > 3 else 401), {})
+
+    sess = Sess()
+    cfg = {"burst": [{"name": "login", "path": "/l", "count": 5, "spoof_headers": ["X-Real-IP"], "spoof_count": 4}]}
+    rows = RL.run_burst(cfg, "http://t", sess_factory=lambda c: sess, sleep=lambda s: None)
+    assert [r["kind"] for r in rows] == ["no-rate-limit", "rate-limit-spoof"]
+    assert rows[1]["ok"] is False and sess.seen.count(True) == 4

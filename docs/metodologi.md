@@ -38,7 +38,7 @@ Kit ini mengubah alur pentest berbasis OWASP menjadi automated regression test: 
 
 **Laporan:** `python audit.py report` merangkai `reports/laporan.html`, `laporan.md`, dan `laporan-slides.html`. Perintah `audit.py all` memanggil report secara otomatis di akhir.
 
-Modul lain di `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, serta `recon`.
+Modul lain di `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, serta `recon`.
 
 ## Non-destruktif dan *rollback*
 

@@ -38,7 +38,7 @@ Das Kit macht aus einem OWASP-basierten Pentest-Ablauf automatisierte Regression
 
 **Bericht:** `python audit.py report` baut `reports/laporan.html`, `laporan.md` und `laporan-slides.html` zusammen. `audit.py all` ruft report am Ende automatisch auf.
 
-Weitere Module in `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf` sowie `recon`.
+Weitere Module in `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection` sowie `recon`.
 
 ## Nicht-destruktiv und Rollback
 

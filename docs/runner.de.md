@@ -64,7 +64,7 @@ modules:
 - **`stack`:** Der Runner startet den Stack und testet ihn. Konten werden über die Abfrage in `accounts.stack` aus der Datenbank gelesen.
 - **`remote`:** testet einen bestehenden Host. URL, Stufe und Konten werden aus der Env-Datei des Ziels gelesen: `APP_USER_<ROLE>` und `APP_PASS_<ROLE>`.
 - **Stufe `prod`:** Es laufen nur passive Module (`safety.passive_modules`). Verwenden Sie `--force-active` nur, wenn Sie das System besitzen und eine schriftliche Genehmigung haben.
-- **Module, die Daten schreiben:** `upload`, `mass-assignment`, `ssrf`, `session`, `auth-policy` und `zap` laufen nur auf Zielen, die Sie in der Config selbst aktivieren, und meist nur auf `stack`.
+- **Module, die Daten schreiben:** `upload`, `mass-assignment`, `ssrf`, `role-escalation`, `bola`, `session`, `auth-policy` und `zap` laufen nur auf Zielen, die Sie in der Config selbst aktivieren, und meist nur auf `stack`.
 
 ## Reportnamen und Ablageort
 

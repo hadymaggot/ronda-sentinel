@@ -9,6 +9,10 @@ Checks that anti brute-force controls are actually enforced:
                    not succeed while locked; the lock must be temporary and reasonable.
   3. ENUMERATION : responses for registered vs unregistered accounts must be indistinguishable
                    (e.g. registered -> 423, fake -> 401 is a leak).
+  4. SPOOFING    : once the limiter has blocked the real client, requests that carry forged
+                   client-IP headers (X-Real-IP, X-Forwarded-For ...) must STILL be blocked. A limiter
+                   that keys on a header the client controls is bypassed by rotating its value.
+                   The lockout test can rotate the same headers to prove the lock follows the account.
 Real accounts are NEVER locked: lockout is only tested on the disposable account.
 
 Config in ratelimit.yml. Usage:
@@ -66,6 +70,37 @@ def evaluate_burst(name, url, statuses, retry_after, cfg=None):
             "note": f"{len(statuses)} request cepat tidak memicu pembatasan laju "
                     f"(status: {resume}) — endpoint rentan brute-force.", "url": url,
             "kind": "no-rate-limit"}
+
+
+def spoof_headers(names, index):
+    """Forged client-IP headers for request number `index` (documentation range 203.0.113.0/24)."""
+    ip = f"203.0.113.{(index % 240) + 10}"
+    out = {}
+    for name in names:
+        out[name] = f"for={ip}" if name.lower() == "forwarded" else ip
+    return out
+
+
+def evaluate_spoof(name, url, plain_statuses, spoof_statuses, cfg=None):
+    """Result row: after the real client is limited, forged client-IP headers must not reset the quota."""
+    limit_statuses = set((cfg or {}).get("limit_statuses", [429]))
+    kind = "rate-limit-spoof"
+    check = f"laju: {name}, header IP palsu"
+    if not any(s in limit_statuses for s in plain_statuses):
+        return {"check": check, "status": None, "ok": True, "url": url, "kind": kind,
+                "note": "skip: pembatasan laju tidak teramati pada klien asli, tidak ada yang dapat dilewati."}
+    seen = [s for s in spoof_statuses if s is not None]
+    if not seen:
+        return {"check": check, "status": None, "ok": True, "url": url, "kind": kind,
+                "note": "skip: tidak ada response pada uji header palsu (error jaringan)."}
+    passed = [s for s in seen if s not in limit_statuses]
+    names = ", ".join((cfg or {}).get("spoof_headers", []))
+    if passed:
+        return {"check": check, "status": passed[0], "ok": False, "url": url, "kind": kind,
+                "note": f"Pembatasan laju dilewati: {len(passed)} dari {len(seen)} request dengan nilai {names} "
+                        f"yang berganti-ganti lolos (status {passed[0]}) padahal klien asli sudah diblokir."}
+    return {"check": check, "status": seen[0], "ok": True, "url": url, "kind": kind,
+            "note": f"Header IP palsu ({names}) diabaikan: {len(seen)} request tetap diblokir."}
 
 
 def lock_signal(status, text, cfg):
@@ -200,8 +235,23 @@ def run_burst(cfg, base, sess_factory=_session, sleep=time.sleep):
                 statuses.append(None)
             if b.get("delay_seconds"):
                 sleep(float(b["delay_seconds"]))
-        rows.append(evaluate_burst(b.get("name", b["path"]), f"{b.get('method', 'POST')} {url}",
-                                   statuses, retry, b))
+        label = f"{b.get('method', 'POST')} {url}"
+        rows.append(evaluate_burst(b.get("name", b["path"]), label, statuses, retry, b))
+        names = b.get("spoof_headers") or []
+        if names:
+            spoofed = []
+            for i in range(int(b.get("spoof_count", 10))):
+                try:
+                    h = dict(hdr)
+                    h.update(spoof_headers(names, i))
+                    r = s.request(b.get("method", "POST"), url, json=b.get("body"), headers=h,
+                                  timeout=20, allow_redirects=False)
+                    spoofed.append(r.status_code)
+                except Exception:  # noqa: BLE001
+                    spoofed.append(None)
+                if b.get("delay_seconds"):
+                    sleep(float(b["delay_seconds"]))
+            rows.append(evaluate_spoof(b.get("name", b["path"]), label, statuses, spoofed, b))
     return rows
 
 
@@ -219,7 +269,10 @@ def run_lockout(cfg, base, reports_dir=None, config_path=None, sleep=time.sleep)
     with _fixture.DisposableAccount(base, cfg["fixture"], reports_dir, config_path) as acc:
         sess = requests.Session()
         attempts = []
+        forged = lc.get("spoof_headers") or []
         for i in range(max_attempts + extra):
+            if forged:
+                sess.headers.update(spoof_headers(forged, i))
             r = acc.login_attempt(wrong, sess)
             attempts.append((r.status_code, r.text or ""))
             if lock_signal(r.status_code, r.text, lc) or r.status_code == 429:
@@ -229,7 +282,11 @@ def run_lockout(cfg, base, reports_dir=None, config_path=None, sleep=time.sleep)
         if any(lock_signal(s, t, lc) for s, t in attempts):
             r = acc.login_attempt(acc.password, sess)
             correct = (r.status_code, r.text or "")
-        rows.extend(evaluate_lockout(attempts, correct, lc, url))
+        locked_rows = evaluate_lockout(attempts, correct, lc, url)
+        if forged:
+            for row in locked_rows:
+                row["check"] += " [IP sumber berganti]"
+        rows.extend(locked_rows)
 
         if lc.get("enumeration_check", True):
             fake_sess = requests.Session()

@@ -134,6 +134,9 @@ pipeline:
   - upload
   - mass-assignment
   - ssrf
+  - role-escalation
+  - bola
+  - llm-injection
   - session
   - auth-policy
   - zap
@@ -233,6 +236,44 @@ modules:
     static: { active: false }
     restore_flag: active
     canary: { port: 18999, public_url: "http://host.docker.internal:18999" }
+  role-escalation:
+    targets: [local]
+    actors:
+      - name: Regional admin
+        actor_user: regional.admin.demo           # or `actor` (account key) or `actor_query` (SQL, first column)
+        create:
+          method: POST
+          path: /api/users
+          body: { username: "{username}", password: "{password}", email: "{email}", name: Kit Probe, roleId: "{role}" }
+          id_field: data.id
+        update: { method: PUT, path: "/api/users/{id}", body: { roleId: "{role}" } }
+        delete: { method: DELETE, path: "/api/users/{id}" }
+        forbidden_roles_query: "select id from roles where code in ('minister', 'central_admin')"   # or `forbidden_roles: [1, 2]`
+        allowed_roles_query: "select id from roles where code = 'regional_member'"
+  bola:
+    targets: [local]
+    objects:
+      - name: Document of another tenant
+        # First column = username of the owner, the other columns fill `value_names`.
+        object_query: "select u.username, d.id, d.entity_id from documents d join users u on u.id = d.owner_id limit 1"
+        value_names: [id, entity_id]
+        # Accounts that must not reach it: a SQL query (first column = username) and/or a list.
+        intruder_query: "select username from users where tenant_id <> (select tenant_id from users where username = '{owner}') limit 2"
+        probes:
+          - { name: read, method: GET, path: "/api/documents/{id}" }
+          - { name: download, method: GET, path: "/api/documents/{id}/download" }
+          - { name: list, method: GET, path: "/api/documents?entity_id={entity_id}", leak_markers: ["{id}"] }
+  llm-injection:
+    targets: [local, dev]
+    user: low
+    attempts: 1
+    endpoints:
+      - name: Text analysis
+        method: POST
+        path: /api/analysis
+        body: { type: summary, text: "{payload}" }
+        response_path: data.result
+        system_prompt_markers: []
   session:
     targets: [local]
     create_user:
@@ -261,4 +302,4 @@ modules:
   ratelimit:
     targets: [local, dev]
     burst:
-      - { name: Login (fake identity), method: POST, path: /api/auth/login, body: { username: kit-no-such-user, password: Wrong-Wrong-1! }, count: 30 }
+      - { name: Login (fake identity), method: POST, path: /api/auth/login, body: { username: kit-no-such-user, password: Wrong-Wrong-1! }, count: 30, spoof_headers: ["X-Real-IP", "X-Forwarded-For"] }

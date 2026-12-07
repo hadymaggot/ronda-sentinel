@@ -10,6 +10,10 @@ burst:
     path: "/api/login"
     body: { email: "kit-tidak-ada@contoh.example", password: "Salah-Salah-1!" }
     count: 20
+    # Once the real client is limited, send `spoof_count` more requests with forged client-IP headers.
+    # They must STILL be limited; a limiter keyed on a client controlled header is bypassed by rotating it.
+    spoof_headers: ["X-Real-IP", "X-Forwarded-For"]
+    spoof_count: 10
     # sanctum: true             # for Sanctum SPA targets (cookie + CSRF)
     # origin: "${TARGET_BASE_URL}"
 
@@ -47,3 +51,4 @@ lockout:
   max_lock_minutes: 60            # reasonable lock duration (a permanent lock is considered excessive)
   wrong_password: "Salah-Salah-1!"
   enumeration_check: true         # compare registered vs fake account responses
+  # spoof_headers: ["X-Real-IP", "X-Forwarded-For"]   # rotate the source IP on every attempt: the lock must follow the account

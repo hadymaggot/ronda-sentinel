@@ -696,6 +696,9 @@ PY_MODULES = {
     "captcha": ("captcha", "run_captcha.py", "captcha.yml", "captcha.json"),
     "jwt": ("jwt", "run_jwt.py", "jwt.yml", "jwt.json"),
     "ssrf": ("ssrf", "run_ssrf.py", "ssrf.yml", "ssrf.json"),
+    "role-escalation": ("role-escalation", "run_role_escalation.py", "role_escalation.yml", "role_escalation.json"),
+    "bola": ("bola", "run_bola.py", "bola.yml", "bola.json"),
+    "llm-injection": ("llm-injection", "run_llm_injection.py", "llm_injection.yml", "llm_injection.json"),
     "mass-assignment": ("mass-assignment", "run_mass_assignment.py", "mass_assignment.yml",
                         "mass_assignment.json"),
 }

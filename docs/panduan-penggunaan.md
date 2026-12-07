@@ -155,6 +155,9 @@ python audit.py all
 | `captcha` | Analisis statis tantangan captcha: apakah *response* membocorkan jawaban | Target hidup, config |
 | `jwt` | Kelemahan JWT: alg none, exp hilang, *secret* lemah, *token* palsu | Target hidup, config |
 | `ssrf` | SSRF lewat listener canary lokal | Target hidup, config |
+| `role-escalation` | Pemberian *role* di atas kewenangan aktor lewat buat dan ubah akun; akun uji dihapus | Target hidup, config |
+| `bola` | Akses objek milik *tenant* lain oleh akun *tenant* berbeda | Target hidup, config |
+| `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM (*token* canary, penanda *system prompt*) | Target hidup, config |
 | `recon` | OSINT *subdomain*; fase aktif (port scan, nuclei) hanya bila diaktifkan | Tool recon terpasang, config opsional |
 | `report` | Merangkai hasil di `reports/` menjadi laporan | Hasil scan |
 | `rollback` | Memulihkan aksi destruktif dari jurnal | Jurnal *rollback* |
@@ -272,7 +275,7 @@ bounty:
 
 - `in_scope` memakai nama host. `*.example.com` hanya cocok untuk *subdomain*, bukan apex; tulis apex secara terpisah. `out_of_scope` selalu menang.
 - Semua modul menolak host di luar scope, termasuk `base_url` pada config modul.
-- Modul yang mengirim trafik aktif ditolak: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `zap api`/`zap full`, serta port scan, nuclei, crawl, dan fuzz di `recon`. Tambahkan namanya ke `allow_active` (`recon-active`, `zap-api`, `zap-full` untuk yang bukan modul Python) hanya jika aturan program mengizinkan.
+- Modul yang mengirim trafik aktif ditolak: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, serta port scan, nuclei, crawl, dan fuzz di `recon`. Tambahkan namanya ke `allow_active` (`recon-active`, `zap-api`, `zap-full` untuk yang bukan modul Python) hanya jika aturan program mengizinkan.
 - `recon` membuang *subdomain* di luar scope sebelum probing dan meneruskan `max_rps` ke httpx (`-rl`).
 - Semua modul Python dibatasi otomatis, tanpa konfigurasi per modul: setiap *request* (termasuk tiap *redirect* dan retry) diperiksa terhadap scope dan dijaga agar total lajunya tidak melebihi `max_rps`, dengan jeda merata tanpa lonjakan. *Redirect* ke host di luar scope diblokir sebelum dikirim. Jika scope tidak dapat dimuat, modul tidak dijalankan sama sekali.
 - Pengecualian: tool Docker (`zap` baseline dan `tls`) hanya dicek scope-nya, karena `max_rps` tidak dapat dipaksakan pada proses di luar Python. Cek *cache* browser di `clientleak` dinonaktifkan di mode bounty karena Chromium tidak dapat dibatasi tanpa mematikan *cache*; screenshot bukti pada `authz` tetap berjalan lewat guard.

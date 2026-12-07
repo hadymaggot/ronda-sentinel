@@ -106,6 +106,9 @@ def collect(d: Path):
                         ("captcha.json", "captcha"),
                         ("jwt.json", "jwt"),
                         ("ssrf.json", "ssrf"),
+                        ("role_escalation.json", "role-escalation"),
+                        ("bola.json", "bola"),
+                        ("llm_injection.json", "llm-injection"),
                         ("headers.json", "headers")):
         data = load(d / name)
         if not data:
@@ -123,7 +126,7 @@ def collect(d: Path):
             if module == "client-leak":
                 hint = CLIENT_LEAK_KIND.get(r.get("kind"))
             elif module in ("response-leak", "openapi-coverage", "ratelimit", "session-mgmt",
-                           "captcha", "jwt", "ssrf"):
+                           "captcha", "jwt", "ssrf", "role-escalation", "bola", "llm-injection"):
                 hint = r.get("kind")
             elif module == "headers":
                 hint = "missing-header"
@@ -287,6 +290,9 @@ KIND_LABEL = {
     "open-redirect": "Open redirect",
     "cookie-flags": "Atribut keamanan cookie tidak lengkap",
     "ssrf": "Server-Side Request Forgery (server menembak URL yang dikendalikan penyerang)",
+    "role-escalation": "Eskalasi role (akun dapat memberikan role di atas kewenangannya)",
+    "llm-injection": "Prompt injection pada fitur berbasis LLM",
+    "rate-limit-spoof": "Pembatasan laju dapat dilewati dengan header IP palsu",
     "jwt-forgery": "Server menerima JWT yang dipalsukan",
     "jwt-weak-secret": "Secret JWT lemah dapat ditebak",
     "jwt-weak-config": "Konfigurasi JWT tidak aman",
@@ -378,6 +384,9 @@ KIND_CVSS = {
     "client-cache": (4.3, "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N"),
     "cookie-flags": (4.2, "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N"),
     "ssrf": (8.5, "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:L/A:N"),
+    "role-escalation": (8.8, "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"),
+    "llm-injection": (5.4, "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"),
+    "rate-limit-spoof": (4.8, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"),
     "jwt-forgery": (9.8, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"),
     "jwt-weak-secret": (9.8, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"),
     "jwt-weak-config": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"),

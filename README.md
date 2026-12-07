@@ -55,6 +55,9 @@ Jalankan dengan `python audit.py --project my-app <modul>`. `all` menjalankan se
 | `injection` | SQL injection error-based, boolean-based, dan time-based (opsional) | Opsional |
 | `jwt` | Algoritma `none`, *secret* lemah, *token* dipalsukan atau tanpa `exp` | Ya |
 | `ssrf` | *Endpoint* yang menerima URL, diuji dengan listener canary lokal | Opsional |
+| `role-escalation` | Akun admin terbatas tidak boleh memberi *role* di atas kewenangannya (buat dan ubah akun); akun uji dihapus | Opsional |
+| `bola` | Akses objek milik *tenant* lain (baca, daftar, unduh, unggah) oleh akun *tenant* berbeda | Opsional |
+| `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM dengan *token* canary dan penanda *system prompt* | Opsional |
 | `mass-assignment` | Field terlarang (`role`, `is_admin`) pada objek sendiri; dipulihkan otomatis | Ya |
 | `ratelimit` | *Rate limit*, *lockout* akun, dan enumerasi akun pada akun uji sekali pakai | Ya |
 | `session-mgmt` | Sesi dicabut setelah *logout* dan ganti *password* | Ya |
