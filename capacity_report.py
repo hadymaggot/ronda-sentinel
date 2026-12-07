@@ -664,6 +664,105 @@ TXT = {
     "role_tester": ("Penguji", "Tester", "Tester"),
     "role_reviewer": ("Peninjau", "Reviewer", "Prüfer"),
     "role_approver": ("Pemberi persetujuan (pemilik sistem)", "Approver (system owner)", "Freigeber (Systemeigentümer)"),
+    "ratelimit": ("Kondisi Rate Limiter dan Allowlist", "Rate Limiter and Allowlist Conditions",
+                  "Rate Limiter und Allowlist"),
+    "rl_intro": (
+        "Pengujian dapat dijalankan dalam dua kondisi. Tanpa allowlist, generator beban melewati rate limiter seperti "
+        "klien biasa; kondisi ini membuktikan rate limiter menahan banjir request dan layanan tetap sehat. Dengan "
+        "allowlist, alamat generator dikecualikan dari rate limiter selama jendela uji yang disepakati, sehingga "
+        "kapasitas aplikasi di baliknya terukur. Analisis utama bab ini memakai kondisi {primary}.",
+        "The test can run under two conditions. Without allowlist, the load generator goes through the rate limiter "
+        "like any client; this proves that the limiter holds back a flood of requests and the service stays healthy. "
+        "With allowlist, the generator address is exempt from the limiter during the agreed window, so the capacity "
+        "of the application behind it is measured. The main analysis of this chapter uses the condition {primary}.",
+        "Der Test kann unter zwei Bedingungen laufen. Ohne Allowlist durchläuft der Lastgenerator den Rate Limiter wie "
+        "jeder Client; das belegt, dass der Limiter eine Flut von Requests zurückhält und der Dienst gesund bleibt. "
+        "Mit Allowlist ist die Generatoradresse im vereinbarten Zeitfenster vom Limiter ausgenommen, sodass die "
+        "Kapazität der Anwendung dahinter gemessen wird. Die Hauptanalyse dieses Kapitels nutzt die Bedingung "
+        "{primary}."),
+    "cond_with": ("allowlist aktif", "allowlist active", "Allowlist aktiv"),
+    "cond_without": ("allowlist tidak aktif", "allowlist inactive", "Allowlist inaktiv"),
+    "h_condition": ("Kondisi", "Condition", "Bedingung"),
+    "h_stop": ("Alasan berhenti", "Stop reason", "Abbruchgrund"),
+    "h_cap": ("Kapasitas (RPS)", "Capacity (RPS)", "Kapazität (RPS)"),
+    "h_first429": ("HTTP 429 pertama", "First HTTP 429", "Erstes HTTP 429"),
+    "h_maxerr": ("Error 5xx/timeout maks.", "Max 5xx/timeout", "Max. 5xx/Timeout"),
+    "h_recovery": ("Pemulihan", "Recovery", "Erholung"),
+    "first429": ("request ke-{n} pada {level}", "request {n} at {level}", "Request {n} bei {level}"),
+    "rl_ok": ("Rate limiter menahan klien tunggal dengan HTTP 429 mulai request ke-{n} pada beban {level}, dan "
+              "layanan tetap sehat (error 5xx dan timeout maksimum {err}%).",
+              "The rate limiter held back a single client with HTTP 429 from request {n} at {level}, and the service "
+              "stayed healthy (5xx errors and timeouts peaked at {err}%).",
+              "Der Rate Limiter hielt einen einzelnen Client ab Request {n} bei {level} mit HTTP 429 zurück, und der "
+              "Dienst blieb gesund (5xx-Fehler und Timeouts höchstens {err} %)."),
+    "rl_unhealthy": ("Rate limiter menahan klien tunggal dengan HTTP 429 mulai request ke-{n} pada beban {level}, "
+                     "tetapi layanan tidak sehat saat menahan: error 5xx dan timeout mencapai {err}%.",
+                     "The rate limiter held back a single client with HTTP 429 from request {n} at {level}, but the "
+                     "service was unhealthy while it did: 5xx errors and timeouts reached {err}%.",
+                     "Der Rate Limiter hielt einen einzelnen Client ab Request {n} bei {level} mit HTTP 429 zurück, "
+                     "doch der Dienst war dabei ungesund: 5xx-Fehler und Timeouts erreichten {err} %."),
+    "rl_absent_expected": ("Rate limiter yang diharapkan tidak menahan: tidak ada HTTP 429 dominan sampai beban {level}.",
+                           "The expected rate limiter did not hold: no dominant HTTP 429 up to {level}.",
+                           "Der erwartete Rate Limiter griff nicht: kein dominantes HTTP 429 bis {level}."),
+    "rl_absent": ("Tidak ada HTTP 429 dominan sampai beban {level}; rate limiter tidak terdeteksi pada jalur yang diuji.",
+                  "No dominant HTTP 429 up to {level}; no rate limiter was detected on the tested path.",
+                  "Kein dominantes HTTP 429 bis {level}; auf dem getesteten Pfad wurde kein Rate Limiter erkannt."),
+    "rl_without_none": ("Kondisi allowlist tidak aktif tidak dijalankan; efektivitas rate limiter di bawah beban tidak "
+                        "diverifikasi.",
+                        "The run without allowlist was not done; the effectiveness of the rate limiter under load was "
+                        "not verified.",
+                        "Der Lauf ohne Allowlist wurde nicht durchgeführt; die Wirksamkeit des Rate Limiters unter Last "
+                        "ist nicht verifiziert."),
+    "rl_with_none": ("Kondisi allowlist aktif tidak dijalankan; bila rate limiter menahan, kapasitas aplikasi di "
+                     "baliknya belum terukur.",
+                     "The run with allowlist was not done; if the rate limiter holds, the capacity of the application "
+                     "behind it is not measured.",
+                     "Der Lauf mit Allowlist wurde nicht durchgeführt; greift der Rate Limiter, ist die Kapazität der "
+                     "Anwendung dahinter nicht gemessen."),
+    "rl_with_limited": ("Pada kondisi allowlist aktif rate limiter masih membalas HTTP 429; periksa apakah alamat "
+                        "generator yang terlihat oleh aplikasi benar-benar tercantum di allowlist.",
+                        "With the allowlist active the rate limiter still answered HTTP 429; check that the generator "
+                        "address seen by the application is really on the allowlist.",
+                        "Mit aktiver Allowlist antwortete der Rate Limiter weiterhin mit HTTP 429; prüfen Sie, ob die "
+                        "von der Anwendung gesehene Generatoradresse wirklich auf der Allowlist steht."),
+    "rl_note": ("Cara allowlist diterapkan: {note}", "How the allowlist was applied: {note}",
+                "Umsetzung der Allowlist: {note}"),
+    "rl_expected": ("Batas yang diharapkan: {n} request per jendela.", "Expected limit: {n} requests per window.",
+                    "Erwartete Grenze: {n} Requests pro Fenster."),
+    "m_limiter": ("Rate limiter (allowlist tidak aktif)", "Rate limiter (allowlist inactive)",
+                  "Rate Limiter (Allowlist inaktiv)"),
+    "v_held": ("menahan, layanan sehat", "holds, service healthy", "greift, Dienst gesund"),
+    "v_unhealthy": ("menahan, layanan tidak sehat", "holds, service unhealthy", "greift, Dienst ungesund"),
+    "v_absent": ("tidak menahan", "does not hold", "greift nicht"),
+    "s_ratelimit": ("Kondisi rate limiter", "Rate limiter condition", "Rate-Limiter-Bedingung"),
+    "s_rl_runs": ("Dijalankan: {runs}; analisis utama: {primary}", "Run: {runs}; main analysis: {primary}",
+                  "Durchgeführt: {runs}; Hauptanalyse: {primary}"),
+    "c_lim": ("Respons per tahap tanpa allowlist", "Responses per stage without allowlist",
+              "Antworten je Stufe ohne Allowlist"),
+    "c_lim_d": ("Porsi jawaban berhasil, HTTP 429, dan error per tahap saat generator melewati rate limiter. HTTP 429 "
+                "yang muncul sebelum error menandakan rate limiter bekerja.",
+                "Share of successful answers, HTTP 429 and errors per stage while the generator goes through the rate "
+                "limiter. HTTP 429 that appears before errors shows the limiter at work.",
+                "Anteil erfolgreicher Antworten, HTTP 429 und Fehler je Stufe, während der Generator den Rate Limiter "
+                "durchläuft. HTTP 429 vor Fehlern zeigt, dass der Limiter wirkt."),
+    "r_nolimit": ("Terapkan atau perbaiki rate limiting per sumber agar banjir request dari satu klien ditolak cepat "
+                  "dengan HTTP 429 sebelum layanan menjadi tidak sehat.",
+                  "Apply or fix rate limiting per source so a flood of requests from one client is refused quickly "
+                  "with HTTP 429 before the service becomes unhealthy.",
+                  "Setzen Sie Rate Limiting pro Quelle um oder korrigieren Sie es, damit eine Flut von Requests eines "
+                  "Clients schnell mit HTTP 429 abgelehnt wird, bevor der Dienst ungesund wird."),
+    "r_run_without": ("Jalankan juga kondisi tanpa allowlist (scenario without-allowlist atau both) untuk membuktikan "
+                      "rate limiter menahan beban dan sudah aktif kembali setelah jendela uji.",
+                      "Also run the condition without allowlist (scenario without-allowlist or both) to prove that "
+                      "the rate limiter holds under load and is active again after the window.",
+                      "Führen Sie auch die Bedingung ohne Allowlist aus (Szenario without-allowlist oder both), um zu "
+                      "belegen, dass der Rate Limiter unter Last greift und nach dem Zeitfenster wieder aktiv ist."),
+    "r_allowlist_clear": ("Pastikan allowlist generator beban dikosongkan setelah jendela uji; allowlist yang "
+                          "tertinggal membuka jalan banjir request dari alamat itu.",
+                          "Make sure the load generator allowlist is emptied after the window; a forgotten allowlist "
+                          "leaves the way open for a flood of requests from that address.",
+                          "Stellen Sie sicher, dass die Allowlist des Lastgenerators nach dem Zeitfenster geleert wird; "
+                          "eine vergessene Allowlist lässt eine Flut von Requests von dieser Adresse zu."),
 }
 
 # (term id, term en, term de, definition id, definition en, definition de)
@@ -704,6 +803,13 @@ GLOSSARY = (
      "measured is the limiter, not the capacity of the application.",
      "Begrenzung der Requests je Quelle. 429 bedeutet, dass der Rate Limiter ablehnte; gemessen wird dann der "
      "Limiter, nicht die Kapazität der Anwendung."),
+    ("Allowlist", "Allowlist", "Allowlist",
+     "Daftar alamat sumber yang dikecualikan dari rate limiter. Dalam uji kapasitas hanya berisi alamat generator "
+     "beban, hanya selama jendela uji yang disepakati, lalu dikosongkan kembali.",
+     "List of source addresses exempt from the rate limiter. In a capacity test it holds only the load generator "
+     "address, only during the agreed window, and is emptied again afterwards.",
+     "Liste von Quelladressen, die vom Rate Limiter ausgenommen sind. Im Kapazitätstest enthält sie nur die Adresse "
+     "des Lastgenerators, nur im vereinbarten Zeitfenster, und wird danach wieder geleert."),
     ("Apdex", "Apdex", "Apdex",
      "Indeks kepuasan pengguna 0 sampai 1 berdasarkan ambang T: request <= T dianggap puas, <= 4T ditoleransi "
      "(dihitung setengah), di atasnya tidak puas. Peringkat: >= 0,94 sangat baik, >= 0,85 baik, >= 0,70 cukup, "
@@ -841,10 +947,12 @@ GLOSSARY = (
 
 CHART_FILES = {"rps": "kapasitas-throughput.svg", "lat": "kapasitas-latency.svg", "err": "kapasitas-error.svg",
                "cls": "kapasitas-respons.svg", "apdex": "kapasitas-apdex.svg", "conf": "kapasitas-konfirmasi.svg",
-               "soak": "kapasitas-soak.svg", "spike": "kapasitas-spike.svg", "res": "kapasitas-sumber-daya.svg"}
+               "soak": "kapasitas-soak.svg", "spike": "kapasitas-spike.svg", "res": "kapasitas-sumber-daya.svg",
+               "lim": "kapasitas-rate-limiter.svg"}
 CHART_TEXT = {"rps": ("c_rps", "c_rps_d"), "lat": ("c_lat", "c_lat_d"), "err": ("c_err", "c_err_d"),
               "cls": ("c_cls", "c_cls_d"), "apdex": ("c_apdex", "c_apdex_d"), "conf": ("c_conf", "c_conf_d"),
-              "soak": ("c_soak", "c_soak_d"), "spike": ("c_spike", "c_spike_d"), "res": ("c_res", "c_res_d")}
+              "soak": ("c_soak", "c_soak_d"), "spike": ("c_spike", "c_spike_d"), "res": ("c_res", "c_res_d"),
+              "lim": ("c_lim", "c_lim_d")}
 LANG_INDEX = {"id": 0, "en": 1, "de": 2}
 SERIES_COLORS = ("blue", "orange", "green", "red", "purple", "sky")
 
@@ -931,6 +1039,66 @@ def _soak_ok(cap):
     soak = cap.get("soak")
     return soak is not None and soak["drift"] <= soak["max_drift"] and \
         soak["error_rate"] <= cap["parameters"].get("max_error_rate", 0.01)
+
+
+def runs_of(data):
+    """Runs per rate limiter condition; an older output without `runs` is one run under its own condition."""
+    runs = data.get("runs")
+    if isinstance(runs, dict) and runs:
+        return runs
+    cap = data["capacity"]
+    return {cap.get("condition", "without-allowlist"): {"stages": data["stages"], "capacity": cap,
+                                                        "stop_reason": cap.get("stop_reason")}}
+
+
+def primary_condition(data):
+    return data.get("primary") or data["capacity"].get("condition", "without-allowlist")
+
+
+def condition_text(condition):
+    return tx("cond_with") if condition == "with-allowlist" else tx("cond_without")
+
+
+def limiter_state(run):
+    """Rate limiter behavior of one run; derived from the stop reason for an older output."""
+    cap = run["capacity"]
+    state = cap.get("rate_limit")
+    if state is None:
+        stages = run.get("stages") or []
+        state = {"engaged": cap.get("stop_reason") == "limited", "healthy": True, "first_limited": None,
+                 "max_error_rate": max((s["error_rate"] for s in stages), default=0.0), "expected": False}
+    return state
+
+
+def limiter_ok(state):
+    """True (holds, healthy), False (finding) or None (no limiter and none expected)."""
+    if state["engaged"]:
+        return bool(state["healthy"])
+    return False if state.get("expected") else None
+
+
+def limiter_line(data, run):
+    state = limiter_state(run)
+    first = state.get("first_limited")
+    err = f"{state['max_error_rate'] * 100:.1f}"
+    stages = run.get("stages") or []
+    top = level_text(data, stages[-1]["level"]) if stages else "-"
+    if state["engaged"]:
+        n = first["request"] if first else "?"
+        level = level_text(data, first["level"]) if first else top
+        line = tx("rl_ok" if state["healthy"] else "rl_unhealthy", n=n, level=level, err=err)
+    else:
+        line = tx("rl_absent_expected" if state.get("expected") else "rl_absent", level=top)
+    if state.get("expected_requests"):
+        line += " " + tx("rl_expected", n=state["expected_requests"])
+    return line
+
+
+def limiter_short(run):
+    state = limiter_state(run)
+    if state["engaged"]:
+        return tx("v_held") if state["healthy"] else tx("v_unhealthy")
+    return tx("v_absent")
 
 
 # ── charts ──────────────────────────────────────────────────────────────────
@@ -1025,6 +1193,21 @@ def build_charts(data):
         all_pct = all(units[k] == "%" for k in keys)
         out["res"] = CH.line_chart(tx("c_res"), tx("c_res_d"), labels, res_series, x,
                                    "%" if all_pct else tx("value"), ymax=100.0 if all_pct else None, markers=markers)
+    without = runs_of(data).get("without-allowlist")
+    if without and primary_condition(data) != "without-allowlist" and without.get("stages"):
+        st = without["stages"]
+        tot = [max(1, s["requests"]) for s in st]
+        out["lim"] = CH.stacked_bar_chart(
+            tx("c_lim"), tx("c_lim_d"), [num(s["level"]) for s in st],
+            [{"name": tx("l_ok"), "values": [round(100.0 * (s["classes"]["2xx"] + s["classes"]["3xx"] + s["classes"]["4xx"])
+                                                   / t, 2) for s, t in zip(st, tot)], "color": CH.PALETTE["green"]},
+             {"name": tx("l_limited"), "values": [round(100.0 * s["classes"]["429"] / t, 2) for s, t in zip(st, tot)],
+              "color": CH.PALETTE["orange"]},
+             {"name": "5xx", "values": [round(100.0 * s["classes"]["5xx"] / t, 2) for s, t in zip(st, tot)],
+              "color": CH.PALETTE["red"]},
+             {"name": tx("l_timeout"), "values": [round(100.0 * s["classes"]["timeout"] / t, 2)
+                                                  for s, t in zip(st, tot)], "color": CH.PALETTE["purple"]}],
+            x, tx("y_pct"), ymax=100.0)
     return out
 
 
@@ -1049,6 +1232,9 @@ def executive_lines(data):
         lines = [tx("exec_none", reason=reason_text(cap["stop_reason"]))]
     verdict = acceptance_verdict(cap)
     lines.append(tx("exec_info") if verdict is None else tx("exec_pass") if verdict else tx("exec_fail"))
+    without = runs_of(data).get("without-allowlist")
+    if without:
+        lines.append(limiter_line(data, without))
     return lines
 
 
@@ -1074,6 +1260,8 @@ def summary_rows(data):
         (tx("m_spike"), tx("not_run") if not spike else tx("not_recovered") if spike["recovery_seconds"] is None
          else tx("recovered_in", s=num(spike["recovery_seconds"]))),
         (tx("m_recov"), recovery_text(cap)),
+        (tx("m_limiter"), limiter_short(runs_of(data)["without-allowlist"])
+         if "without-allowlist" in runs_of(data) else tx("not_run")),
     ]
     return rows
 
@@ -1097,8 +1285,17 @@ def scope_rows(data):
         (tx("s_out"), plan.get("out_of_scope") or tx("s_out_default")),
         (tx("s_ceiling"), ceiling),
         (tx("s_topology"), topology_text(cap)),
+        (tx("s_ratelimit"), ratelimit_scope(data)),
         (tx("s_auth"), auth),
     ]
+
+
+def ratelimit_scope(data):
+    runs = runs_of(data)
+    text = tx("s_rl_runs", runs=", ".join(condition_text(c) for c in ("with-allowlist", "without-allowlist") if c in runs),
+              primary=condition_text(primary_condition(data)))
+    note = ((runs.get("with-allowlist") or {}).get("capacity", {}).get("rate_limit") or {}).get("note")
+    return f"{text}. {tx('rl_note', note=note)}" if note else text
 
 
 def approach_lines(data):
@@ -1247,6 +1444,37 @@ def endpoint_table(data):
     return header, rows
 
 
+def ratelimit_lines(data):
+    runs = runs_of(data)
+    lines = [tx("rl_intro", primary=condition_text(primary_condition(data)))]
+    if "without-allowlist" in runs:
+        lines.append(limiter_line(data, runs["without-allowlist"]))
+    else:
+        lines.append(tx("rl_without_none"))
+    if "with-allowlist" not in runs:
+        lines.append(tx("rl_with_none"))
+    elif runs["with-allowlist"].get("stop_reason") == "limited":
+        lines.append(tx("rl_with_limited"))
+    return lines
+
+
+def ratelimit_table(data):
+    header = [tx("h_condition"), tx("h_stop"), tx("h_cap"), tx("h_first429"), tx("h_maxerr"), tx("h_recovery")]
+    rows = []
+    for condition in ("with-allowlist", "without-allowlist"):
+        run = runs_of(data).get(condition)
+        if not run:
+            continue
+        cap, state = run["capacity"], limiter_state(run)
+        value = capacity_value(cap)
+        first = state.get("first_limited")
+        rows.append([condition_text(condition), reason_text(cap.get("stop_reason") or run.get("stop_reason")),
+                     num(value) if value is not None else "-",
+                     tx("first429", n=first["request"], level=level_text(data, first["level"])) if first else "-",
+                     f"{state['max_error_rate'] * 100:.1f}%", recovery_text(cap)])
+    return header, rows
+
+
 STOP_ANALYSIS = {"errors": "a_errors", "latency": "a_latency", "behind": "a_behind", "plateau": "a_plateau",
                  "limited": "a_limited", "cap": "a_cap_reached", "agreed_cap": "a_agreed_cap", "aborted": "a_aborted"}
 
@@ -1295,6 +1523,13 @@ def recommendation_lines(data):
         lines.append(tx("r_recover"))
     if not resource_keys(data["stages"]):
         lines.append(tx("r_monitor"))
+    runs = runs_of(data)
+    if "without-allowlist" in runs and limiter_ok(limiter_state(runs["without-allowlist"])) is False:
+        lines.append(tx("r_nolimit"))
+    if "with-allowlist" in runs:
+        lines.append(tx("r_allowlist_clear"))
+        if "without-allowlist" not in runs:
+            lines.append(tx("r_run_without"))
     lines.append(tx("r_regress"))
     return lines
 
@@ -1384,7 +1619,15 @@ def capacity_md(data, number, charts=None):
     for key in ("soak", "spike"):
         if key in charts:
             L += _md_fig(next(fig), key)
-    L += [f"### {n}.8 {tx('resources')}", ""]
+    L += [f"### {n}.8 {tx('ratelimit')}", ""]
+    for line in ratelimit_lines(data):
+        L += [line, ""]
+    header, rows = ratelimit_table(data)
+    if rows:
+        L += _md_table(header, rows) + [""]
+    if "lim" in charts:
+        L += _md_fig(next(fig), "lim")
+    L += [f"### {n}.9 {tx('resources')}", ""]
     header, rows = resource_table(data)
     if rows:
         L += _md_table(header, rows) + ["", tx("res_note"), ""]
@@ -1393,15 +1636,15 @@ def capacity_md(data, number, charts=None):
     else:
         L += [tx("res_none"), ""]
     header, rows = endpoint_table(data)
-    L += [f"### {n}.9 {tx('endpoints')}", ""] + _md_table(header, rows) + [""]
-    L += [f"### {n}.10 {tx('analysis')}", ""] + [f"- {x}" for x in analysis_lines(data)] + [""]
-    L += [f"### {n}.11 {tx('recs')}", ""] + [f"{i}. {x}" for i, x in enumerate(recommendation_lines(data), 1)] + [""]
-    L += [f"### {n}.12 {tx('limits')}", ""] + [f"- {x}" for x in limitation_lines(data)] + [""]
-    L += [f"### {n}.13 {tx('refs')}", ""] + [f"- {x}" for x in reference_lines()] + [""]
+    L += [f"### {n}.10 {tx('endpoints')}", ""] + _md_table(header, rows) + [""]
+    L += [f"### {n}.11 {tx('analysis')}", ""] + [f"- {x}" for x in analysis_lines(data)] + [""]
+    L += [f"### {n}.12 {tx('recs')}", ""] + [f"{i}. {x}" for i, x in enumerate(recommendation_lines(data), 1)] + [""]
+    L += [f"### {n}.13 {tx('limits')}", ""] + [f"- {x}" for x in limitation_lines(data)] + [""]
+    L += [f"### {n}.14 {tx('refs')}", ""] + [f"- {x}" for x in reference_lines()] + [""]
     header, rows = glossary_table()
-    L += [f"### {n}.14 {tx('glossary')}", "", tx("glossary_intro"), ""] + _md_table(header, rows) + [""]
+    L += [f"### {n}.15 {tx('glossary')}", "", tx("glossary_intro"), ""] + _md_table(header, rows) + [""]
     header, rows = signoff_table(data)
-    L += [f"### {n}.15 {tx('signoff')}", ""] + _md_table(header, rows) + [""]
+    L += [f"### {n}.16 {tx('signoff')}", ""] + _md_table(header, rows) + [""]
     return L
 
 
@@ -1460,7 +1703,13 @@ def capacity_html(data, number, charts):
         parts.append(figure("conf"))
     parts += [f"<h3>{n}.7 {e(tx('endurance'))}</h3>", _html_list(endurance_lines(data))]
     parts += [figure(k) for k in ("soak", "spike") if k in charts]
-    parts.append(f"<h3>{n}.8 {e(tx('resources'))}</h3>")
+    parts += [f"<h3>{n}.8 {e(tx('ratelimit'))}</h3>"] + [f"<p>{e(x)}</p>" for x in ratelimit_lines(data)]
+    header, rows = ratelimit_table(data)
+    if rows:
+        parts.append(_html_table(header, rows))
+    if "lim" in charts:
+        parts.append(figure("lim"))
+    parts.append(f"<h3>{n}.9 {e(tx('resources'))}</h3>")
     header, rows = resource_table(data)
     if rows:
         parts += [_html_table(header, rows, "cap-table"), f"<p><small>{e(tx('res_note'))}</small></p>"]
@@ -1469,13 +1718,13 @@ def capacity_html(data, number, charts):
     else:
         parts.append(f"<p>{e(tx('res_none'))}</p>")
     header, rows = endpoint_table(data)
-    parts += [f"<h3>{n}.9 {e(tx('endpoints'))}</h3>", _html_table(header, rows)]
-    parts += [f"<h3>{n}.10 {e(tx('analysis'))}</h3>", _html_list(analysis_lines(data)),
-              f"<h3>{n}.11 {e(tx('recs'))}</h3>", _html_list(recommendation_lines(data), ordered=True),
-              f"<h3>{n}.12 {e(tx('limits'))}</h3>", _html_list(limitation_lines(data)),
-              f"<h3>{n}.13 {e(tx('refs'))}</h3>", _html_list(reference_lines())]
+    parts += [f"<h3>{n}.10 {e(tx('endpoints'))}</h3>", _html_table(header, rows)]
+    parts += [f"<h3>{n}.11 {e(tx('analysis'))}</h3>", _html_list(analysis_lines(data)),
+              f"<h3>{n}.12 {e(tx('recs'))}</h3>", _html_list(recommendation_lines(data), ordered=True),
+              f"<h3>{n}.13 {e(tx('limits'))}</h3>", _html_list(limitation_lines(data)),
+              f"<h3>{n}.14 {e(tx('refs'))}</h3>", _html_list(reference_lines())]
     header, rows = glossary_table()
-    parts += [f"<h3>{n}.14 {e(tx('glossary'))}</h3>", f"<p>{e(tx('glossary_intro'))}</p>", _html_table(header, rows)]
+    parts += [f"<h3>{n}.15 {e(tx('glossary'))}</h3>", f"<p>{e(tx('glossary_intro'))}</p>", _html_table(header, rows)]
     header, rows = signoff_table(data)
-    parts += [f"<h3>{n}.15 {e(tx('signoff'))}</h3>", _html_table(header, rows, "cap-sign")]
+    parts += [f"<h3>{n}.16 {e(tx('signoff'))}</h3>", _html_table(header, rows, "cap-sign")]
     return "\n".join(parts)

@@ -472,6 +472,28 @@ KB = {
                        "CWE-772 Missing Release of Resource after Effective Lifetime",
                        "ISO/IEC 25010:2011 efisiensi kinerja dan keandalan (kematangan)"],
     },
+    "load-no-ratelimit": {
+        "description": "Rate limiter tidak menahan banjir request dari satu klien di bawah beban, atau layanan "
+                       "menjadi tidak sehat (error 5xx atau timeout) saat rate limiter menahan.",
+        "impact": "Satu sumber dapat menghabiskan kapasitas layanan bagi seluruh pengguna, dan endpoint yang mahal "
+                  "dapat dipanggil tanpa batas.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood sedang (banjir request dari satu sumber mudah dilakukan) x Impact sedang "
+                          "(ketersediaan layanan terganggu, tanpa exposure data).",
+        "recommendation": [
+            "Terapkan rate limiting per sumber (alamat IP, akun, atau token) pada gateway, reverse proxy, atau "
+            "aplikasi, dengan batas yang sesuai pola akses wajar.",
+            "Pastikan rate limiter menolak cepat dengan HTTP 429 dan header Retry-After sebelum request menyentuh "
+            "database atau layanan lain, agar penolakan tidak ikut membebani sistem.",
+            "Gunakan alamat klien yang tepercaya (konfigurasi trust proxy yang benar) dan jangan memakai header yang "
+            "dapat dipalsukan klien sebagai identitas sumber.",
+            "Ulangi uji kapasitas tanpa allowlist setelah perbaikan dan pastikan HTTP 429 muncul sebelum error 5xx "
+            "atau timeout.",
+        ],
+        "references": ["OWASP API Security Top 10 2023 API4 Unrestricted Resource Consumption",
+                       "CWE-770 Allocation of Resources Without Limits or Throttling",
+                       "NIST SP 800-53 Rev. 5 SC-5 Denial-of-Service Protection"],
+    },
     "rate-limit-spoof": {
         "description": "Pembatasan laju memakai alamat IP yang dikirim klien (mis. header X-Real-IP atau "
                        "X-Forwarded-For) sebagai identitas sumber, sehingga kuota dapat dikembalikan "
@@ -948,6 +970,8 @@ def classify(module: str, title: str) -> str:
     if module == "llm-injection":
         return "llm-injection"
     if module == "load":
+        if "rate limiter" in j:
+            return "load-no-ratelimit"
         if "pemulihan" in j:
             return "load-unrecovered"
         if "ketahanan" in j:

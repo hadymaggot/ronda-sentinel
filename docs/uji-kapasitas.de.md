@@ -47,6 +47,31 @@ Der Standort des Lastgenerators entscheidet, ob der Messwert die Kapazität des 
 
 **Keine Vereinbarung (Basistest).** Lassen Sie `acceptance` weg. Schriftliche Freigabe und eine Sicherheitsgrenze (`max_rps` oder, falls angegeben, `plan.max_load`) bleiben Pflicht, denn ein Test ohne Grenze ist ein Angriff. Das Ergebnis ist informativ, und der Bericht schlägt Abnahmekriterien aus der Messung vor: ein Ziel von etwa 70 % der Kapazität, eine p95-Grenze vom 1,5-Fachen des dort gemessenen Werts und eine Fehlergrenze von 1 %. Besprechen Sie den Vorschlag mit dem Systemeigentümer und verwenden Sie ihn im nächsten Verifikationstest als `acceptance`.
 
+## Rate Limiter und Allowlist
+
+Ein Rate Limiter hält eine Flut von Requests aus einer Quelle zurück. Da der Lastgenerator eine Quelle ist, bestimmt der Zustand des Rate Limiters, was gemessen wird. Das Modul unterstützt drei Szenarien (`rate_limit.scenario`):
+
+| Szenario | Bedingung | Was belegt wird |
+|---|---|---|
+| `without-allowlist` (Standard) | Der Generator durchläuft den Rate Limiter wie jeder Client | Der Rate Limiter greift mit HTTP 429 (der erste begrenzte Request wird erfasst) und der Dienst bleibt ohne Anstieg von 5xx oder Timeouts gesund |
+| `with-allowlist` | Die Generatoradresse ist im Testfenster vom Rate Limiter ausgenommen | Die echte Kapazität der Anwendung hinter dem Rate Limiter |
+| `both` | Zuerst `with-allowlist`, dann wird die Allowlist abgeschaltet und `without-allowlist` läuft | Beides, dazu der Nachweis, dass der Rate Limiter nach dem Test wieder aktiv ist |
+
+Das Szenario lässt sich je Lauf über die Umgebungsvariable `SAK_LOAD_SCENARIO` ändern. Ein Lauf einer Bedingung wird mit einem Lauf der anderen Bedingung gegen dasselbe Ziel zusammengeführt, sodass der Bericht beide auch bei getrennten Läufen vergleicht. Setzen Sie `expected: true`, wenn das Ziel einen Rate Limiter haben muss: Ein Limiter, der nie greift, wird dann zum Befund. Ohne diese Angabe ist das Ergebnis informativ.
+
+Im Szenario `both` laufen `allowlist_on` und `allowlist_off` auf dem Generatorrechner und ändern die Allowlist am Ziel, etwa ein Skript, das die Allowlist-Variable der Anwendung setzt und den Dienst neu startet. Sind beide leer, bittet das Modul den Operator um die manuelle Änderung. Die Allowlist wird am Ende immer abgeschaltet, auch bei einem Abbruch mit Strg+C.
+
+```
+rate_limit:
+  scenario: both
+  expected: true
+  expected_requests: 300
+  allowlist_on: "./allowlist.sh on"
+  allowlist_off: "./allowlist.sh off"
+```
+
+Die Allowlist enthält nur die Generatoradresse, gilt nur im vereinbarten Zeitfenster und wird in `rate_limit.note` festgehalten, damit sie im Bericht erscheint. Rate Limiter für Login und Anti-Spam sollten nicht ausgenommen werden.
+
 ## Vorbereitung
 
 1. Holen Sie die schriftliche Freigabe ein und tragen Sie die Referenz in `plan.approval` ein.
@@ -80,7 +105,7 @@ Während des Laufs gibt jede Stufe Last, RPS, p95 und Fehlerrate aus. Die Phasen
 
 ## Den Bericht lesen
 
-Das Kapitel zum Kapazitätstest enthält: Management-Zusammenfassung, Ziel und Vorgehen (einschließlich Art des Auftrags, vereinbarter Lastobergrenze und Topologie), Umgebung und Parameter, Abnahmekriterien (oder den Vorschlag), Ergebnisse der Rampe mit Diagrammen, Kapazitätsbestätigung, Soak und Spike, Ressourcennutzung des Servers, Werte je Endpoint, Analyse, Empfehlungen, Risiken und Einschränkungen, Referenzen auf Standards, ein Glossar und das Freigabeblatt. Das Glossar erläutert jeden verwendeten Fachbegriff, etwa Durchsatz, Perzentil, Apdex, offenes Lastmodell, Coordinated Omission, Reserve, Soak und Spike.
+Das Kapitel zum Kapazitätstest enthält: Management-Zusammenfassung, Ziel und Vorgehen (einschließlich Art des Auftrags, vereinbarter Lastobergrenze und Topologie), Umgebung und Parameter, Abnahmekriterien (oder den Vorschlag), Ergebnisse der Rampe mit Diagrammen, Kapazitätsbestätigung, Soak und Spike, Rate Limiter und Allowlist, Ressourcennutzung des Servers, Werte je Endpoint, Analyse, Empfehlungen, Risiken und Einschränkungen, Referenzen auf Standards, ein Glossar und das Freigabeblatt. Das Glossar erläutert jeden verwendeten Fachbegriff, etwa Durchsatz, Perzentil, Apdex, offenes Lastmodell, Coordinated Omission, Reserve, Soak und Spike.
 
 ## Einschränkungen
 

@@ -47,6 +47,31 @@ Pola yang lazim: satu putaran formal dari `same-network` untuk kapasitas aplikas
 
 **Tidak ada kesepakatan (uji garis dasar).** Kosongkan `acceptance`. Persetujuan tertulis dan batas pengaman (`max_rps`, atau `plan.max_load` bila ada) tetap wajib, karena uji tanpa batas sama dengan serangan. Hasilnya bersifat informatif, dan laporan menyertakan usulan kriteria penerimaan dari hasil ukur: target sekitar 70% kapasitas, batas p95 1,5 kali nilai terukur pada beban itu, dan batas *error* 1%. Usulan ini dibahas bersama pemilik sistem, lalu dipakai sebagai `acceptance` pada uji verifikasi berikutnya.
 
+## Kondisi *rate limiter* dan *allowlist*
+
+*Rate limiter* menahan banjir *request* dari satu sumber. Karena generator beban adalah satu sumber, kondisi *rate limiter* menentukan apa yang terukur. Modul ini mendukung tiga skenario (`rate_limit.scenario`):
+
+| Skenario | Kondisi | Yang dibuktikan |
+|---|---|---|
+| `without-allowlist` (bawaan) | Generator melewati *rate limiter* seperti klien biasa | *Rate limiter* menahan dengan HTTP 429 (dicatat *request* ke berapa) dan layanan tetap sehat tanpa lonjakan 5xx atau *timeout* |
+| `with-allowlist` | Alamat generator dikecualikan dari *rate limiter* selama jendela uji | Kapasitas aplikasi yang sebenarnya di balik *rate limiter* |
+| `both` | `with-allowlist` dahulu, lalu *allowlist* dimatikan dan `without-allowlist` dijalankan | Keduanya, sekaligus bukti bahwa *rate limiter* sudah aktif kembali setelah uji |
+
+Skenario dapat diganti per putaran lewat *environment variable* `SAK_LOAD_SCENARIO`. Putaran satu kondisi digabung dengan putaran kondisi lain terhadap target yang sama, sehingga laporan tetap membandingkan keduanya walau dijalankan terpisah. Isi `expected: true` bila target memang wajib memakai *rate limiter*: *rate limiter* yang tidak pernah menahan menjadi temuan. Tanpa itu, hasilnya hanya informatif.
+
+Pada skenario `both`, `allowlist_on` dan `allowlist_off` dijalankan di mesin generator untuk mengubah *allowlist* di target, misalnya *script* yang mengisi variabel *allowlist* aplikasi lalu me-*restart* layanan. Bila keduanya kosong, modul meminta operator mengubahnya secara manual. *Allowlist* selalu dimatikan di akhir, termasuk saat uji dihentikan dengan Ctrl+C.
+
+```
+rate_limit:
+  scenario: both
+  expected: true
+  expected_requests: 300
+  allowlist_on: "./allowlist.sh on"
+  allowlist_off: "./allowlist.sh off"
+```
+
+*Allowlist* hanya berisi alamat generator, hanya berlaku selama jendela uji yang disepakati, dan dicatat di `rate_limit.note` agar tampil di laporan. *Rate limiter* untuk *login* dan anti-spam sebaiknya tidak ikut dikecualikan.
+
 ## Persiapan
 
 1. Dapatkan persetujuan tertulis dan catat referensinya di `plan.approval`.
@@ -80,7 +105,7 @@ Selama berjalan, setiap tahap mencetak beban, RPS, p95, dan tingkat *error*. Uru
 
 ## Membaca laporan
 
-Bab uji kapasitas berisi: ringkasan eksekutif, tujuan dan pendekatan (termasuk jenis keterlibatan, batas beban yang disepakati, dan topologi), lingkungan dan parameter, kriteria penerimaan (atau usulannya), hasil ramp dengan grafik, konfirmasi kapasitas, soak dan spike, pemakaian sumber daya server, rincian per *endpoint*, analisis, rekomendasi, risiko dan keterbatasan, acuan standar, daftar istilah, serta lembar pengesahan. Daftar istilah menjelaskan setiap istilah teknis yang dipakai, seperti *throughput*, persentil, Apdex, *open model*, *coordinated omission*, *headroom*, soak, dan spike.
+Bab uji kapasitas berisi: ringkasan eksekutif, tujuan dan pendekatan (termasuk jenis keterlibatan, batas beban yang disepakati, dan topologi), lingkungan dan parameter, kriteria penerimaan (atau usulannya), hasil ramp dengan grafik, konfirmasi kapasitas, soak dan spike, kondisi *rate limiter* dan *allowlist*, pemakaian sumber daya server, rincian per *endpoint*, analisis, rekomendasi, risiko dan keterbatasan, acuan standar, daftar istilah, serta lembar pengesahan. Daftar istilah menjelaskan setiap istilah teknis yang dipakai, seperti *throughput*, persentil, Apdex, *open model*, *coordinated omission*, *headroom*, soak, dan spike.
 
 ## Batasan
 
