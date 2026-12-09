@@ -105,6 +105,18 @@ def test_5xx_on_anonymous_request_is_finding():
     assert "error server" in f[0]["check"]
 
 
+def test_gateway_5xx_is_grouped_and_not_an_app_error():
+    spec = {"paths": {"/a": {"get": {}}, "/b": {"get": {}}, "/c": {"get": {}}}, "security": [{"c": []}]}
+    rows, _ = _run(spec, {"/a": 502, "/b": 504, "/c": 500})
+    f = [r for r in rows if not r["ok"]]
+    kinds = sorted(r["kind"] for r in f)
+    assert kinds == ["anon-server-error", "gateway-upstream-error"]       # one grouped gateway row
+    gw = next(r for r in f if r["kind"] == "gateway-upstream-error")
+    assert "502/504" in gw["check"] and "2 operasi GET" in gw["note"]
+    summary = next(r for r in rows if r["check"].endswith("penegakan autentikasi (GET)"))
+    assert "1 error 5xx, 2 tidak diteruskan gateway" in summary["note"]
+
+
 def test_open_without_declaration_and_outside_allowlist():
     spec = {"paths": {"/rahasia": {"get": {}}, "/health": {"get": {}}}}
     rows, _ = _run(spec, {"/rahasia": 200, "/health": 200})

@@ -331,6 +331,14 @@ kb:
       - "Stellen Sie sicher, dass Authentifizierung und Eingabevalidierung zuerst ausgeführt werden und mit 401/403/422 statt 500 ablehnen."
       - "Behandeln Sie Exceptions auf globaler Ebene und geben Sie eine generische Response zurück."
       - "Prüfen Sie die Server-Logs auf die Ursache des 500 und ergänzen Sie einen entsprechenden Regressionstest."
+  gateway-upstream-error:
+    description: "Operationen aus der OpenAPI-Spezifikation werden vom Reverse Proxy mit 502/503/504 beantwortet: Die Route ist im Gateway nicht registriert, oder das Gateway leitet sie an einen nicht verfügbaren Upstream weiter."
+    impact: "Funktionen, die von diesen Endpoints abhängen, sind über das Gateway nicht nutzbar, und eine Fallback-Route zu einem nicht verfügbaren Upstream deutet auf eine veraltete Proxy-Konfiguration hin."
+    severity_basis: "Ein Verfügbarkeits- und Konfigurationsproblem; es öffnet keinen Zugriff und keine Daten."
+    recommendation:
+      - "Registrieren Sie die fehlenden Routenpräfixe in den Router-Regeln des Gateways (z. B. ein Traefik-Label `PathPrefix`) oder entfernen Sie die Routen aus dem Service, wenn sie nicht genutzt werden."
+      - "Entfernen Sie Proxy-Fallbacks zu nicht existierenden Hosts; unbekannte API-Pfade sollten mit 404 beantwortet werden."
+      - "Ergänzen Sie einen Vertragstest, der prüft, dass jede Operation der Spezifikation über das Gateway erreichbar ist."
   spec-mismatch:
     description: "Die OpenAPI-Spezifikation bildet das tatsächliche Verhalten nicht korrekt ab: Die Operation deklariert kein `security`, obwohl sie anonymen Zugriff tatsächlich ablehnt."
     impact: "Die Dokumentation ist irreführend; Clients und automatisierte Tests können sich nicht auf die Spezifikation verlassen, sodass Authentifizierungslücken schwer zu erkennen sind."

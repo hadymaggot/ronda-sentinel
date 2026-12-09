@@ -51,6 +51,7 @@ text:
   Endpoint terbuka tanpa autentikasi (perlu ditinjau): Endpoint open without authentication (needs review)
   Spesifikasi OpenAPI tidak akurat terhadap perilaku nyata: OpenAPI specification does not match the real behavior
   Error server (5xx) pada request anonim: Server error (5xx) on an anonymous request
+  Rute API tidak diteruskan gateway (502/503/504): API route not forwarded by the gateway (502/503/504)
   Data sensitif exposed di response API: Sensitive data exposed in an API response
   Response verbose/debug expose detail implementasi: Verbose/debug response exposes implementation details
   Alamat/hostname internal exposed di response: Internal address/hostname exposed in a response

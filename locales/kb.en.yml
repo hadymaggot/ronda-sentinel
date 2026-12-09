@@ -331,6 +331,14 @@ kb:
       - "Ensure authentication and input validation run first and reject with 401/403/422, not 500."
       - "Handle exceptions at a global layer and return a generic response."
       - "Check the server logs for the cause of the 500 and add a regression test for it."
+  gateway-upstream-error:
+    description: "Operations listed in the OpenAPI specification are answered 502/503/504 by the reverse proxy: the route is not registered in the gateway, or the gateway forwards it to an upstream that is unavailable."
+    impact: "Features that depend on these endpoints cannot be used through the gateway, and a fallback route pointing at an unavailable upstream indicates an outdated proxy configuration."
+    severity_basis: "An availability and configuration issue; it does not open up access or data."
+    recommendation:
+      - "Register the missing route prefixes in the gateway router rules (e.g. a Traefik `PathPrefix` label), or remove the routes from the service if they are not used."
+      - "Remove proxy fallbacks to hosts that do not exist; unknown API paths should be answered with 404."
+      - "Add a contract test that checks every operation in the specification is reachable through the gateway."
   spec-mismatch:
     description: "The OpenAPI specification is inaccurate with respect to actual behavior: the operation does not declare `security` even though it actually rejects anonymous access."
     impact: "Misleading documentation; clients and automated tests cannot trust the specification, making authentication gaps hard to detect."

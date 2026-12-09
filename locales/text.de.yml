@@ -51,6 +51,7 @@ text:
   Endpoint terbuka tanpa autentikasi (perlu ditinjau): Endpoint ohne Authentifizierung offen (zu prüfen)
   Spesifikasi OpenAPI tidak akurat terhadap perilaku nyata: OpenAPI-Spezifikation stimmt nicht mit dem realen Verhalten überein
   Error server (5xx) pada request anonim: Serverfehler (5xx) bei anonymem Request
+  Rute API tidak diteruskan gateway (502/503/504): API-Route vom Gateway nicht weitergeleitet (502/503/504)
   Data sensitif exposed di response API: Sensible Daten in der API-Response offengelegt
   Response verbose/debug expose detail implementasi: Verbose-/Debug-Response legt Implementierungsdetails offen
   Alamat/hostname internal exposed di response: Interne Adresse/Hostname in der Response offengelegt

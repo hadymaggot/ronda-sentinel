@@ -736,6 +736,25 @@ KB = {
         ],
         "references": ["OWASP API8:2023 Security Misconfiguration", "CWE-755, CWE-209"],
     },
+    "gateway-upstream-error": {
+        "description": "Operasi yang ada di spesifikasi OpenAPI dijawab 502/503/504 oleh reverse "
+                     "proxy: rute belum didaftarkan di gateway, atau gateway meneruskannya ke "
+                     "upstream yang tidak tersedia.",
+        "impact": "Fitur yang bergantung pada endpoint tersebut tidak dapat dipakai lewat gateway, "
+                  "dan rute fallback yang mengarah ke upstream tak tersedia menandakan konfigurasi "
+                  "proxy yang usang.",
+        "severity": "Low",
+        "severity_basis": "Masalah ketersediaan dan konfigurasi; tidak membuka akses atau data.",
+        "recommendation": [
+            "Daftarkan prefiks rute yang hilang di aturan router gateway (mis. label Traefik "
+            "`PathPrefix`) atau hapus rutenya dari service bila memang tidak dipakai.",
+            "Hapus fallback proxy ke host yang tidak ada; path API yang tidak dikenal sebaiknya "
+            "dijawab 404.",
+            "Tambahkan uji kontrak yang memeriksa setiap operasi di spesifikasi dapat dijangkau "
+            "lewat gateway.",
+        ],
+        "references": ["OWASP API8:2023 Security Misconfiguration", "OWASP API9:2023 Improper Inventory Management", "CWE-16"],
+    },
     "spec-mismatch": {
         "description": "Spesifikasi OpenAPI tidak akurat terhadap perilaku nyata: operasi tidak "
                      "mendeklarasikan `security` padahal sebenarnya menolak akses anonim.",
@@ -1002,6 +1021,8 @@ def classify(module: str, title: str) -> str:
             return "no-rate-limit"
         return "weak-lockout"
     if module == "openapi-coverage":
+        if "tidak diteruskan gateway" in j:
+            return "gateway-upstream-error"
         if "error server" in j:
             return "anon-server-error"
         if "tak akurat" in j or "spesifikasi" in j and "dilindungi" not in j:
