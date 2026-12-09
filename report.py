@@ -251,7 +251,7 @@ LIMITATIONS = (
     "ada di reports/rollback.json, dan `python audit.py rollback` memulihkan ulang bila perlu."
 )
 
-# Kit author credit: included in EVERY report (the "Alat" row and footer) regardless of who uses
+# Kit author credit: included in EVERY report (the "Alat" row) regardless of who uses
 # it. Hardcoded here, not in config, so configuration cannot remove it.
 # The report preparer (tester/organization) is separate and dynamic: see report_meta().
 KIT_NAME = "Security Audit Kit"
@@ -622,7 +622,6 @@ def write_md(path, findings, counts, when, cves, capacity=None):
         f"**{T('Tooling & acuan')}.** " + "; ".join(T(x) for x in TOOLS) + ". " + T(REFERENCE_NOTE), "",
         f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), "",
         f"**{T('Batasan & pertanggungjawaban')}.** " + I(T(LIMITATIONS)), "",
-        "---", "", f"_{credit_text()}_", "",
     ]
     path.write_text("\n".join(L), encoding="utf-8")
 
@@ -751,8 +750,6 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
  table.inst td{{font-size:13px}} table.inst code{{background:#f3f5f8}}
  .shot{{max-width:280px;max-height:170px;border:1px solid #ccd;border-radius:6px;margin-top:6px;display:block}}
  .shotwrap{{margin-top:4px}}
- footer{{max-width:1000px;margin:0 auto;padding:16px 20px 40px;color:#555;font-size:12px;border-top:1px solid #e3e7ec}}
- footer a{{color:#14233b}}
  .klas{{display:inline-block;background:#b4232a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 10px;border-radius:4px;margin-top:8px}}
  .meta td{{font-size:13px}} .meta td:first-child{{color:#555;width:160px;white-space:nowrap}}
  .exec{{background:#fff;border:1px solid #e3e7ec;padding:14px 16px;border-radius:6px;font-size:14px}}
@@ -787,7 +784,6 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
 <p><b>{esc(T('Catatan CVSS'))}.</b> {esc(T(CVSS_NOTE))}</p>
 <p><b>{esc(T('Batasan & pertanggungjawaban'))}.</b> {glossary.italic_html(html.escape(T(LIMITATIONS)))}</p></div>
 </main>
-<footer>{credit_html}</footer>
 </html>"""
     path.write_text(doc, encoding="utf-8")
 
@@ -814,8 +810,7 @@ def write_slides(path, findings, counts, when, cves):
       <div class="klas">{esc(T(CLASSIFICATION))}</div>
       <h1>{esc(T('Laporan Hasil Uji Keamanan'))}</h1>
       <p class="tgt">{esc(tgt_name)} <span class="u">{esc(tgt_url)}</span></p>
-      <p class="meta">{esc(when)}</p>{by_html}
-      <p class="credit">{esc(credit_text())}</p></section>"""]
+      <p class="meta">{esc(when)}</p>{by_html}</section>"""]
 
     cards = "".join(
         f"<div class='scard'>"
@@ -847,8 +842,7 @@ def write_slides(path, findings, counts, when, cves):
           <p><b>{esc(T('Rekomendasi utama'))}.</b> {rec1}</p>{shot_html}</section>""")
 
     slides.append(f"""<section class="slide cover"><h2>{esc(T('Terima kasih'))}</h2>
-      <p class="meta">{esc(T('Laporan lengkap'))}: <code>laporan.html</code>. {esc(T('Dokumen bersifat'))} {esc(T(CLASSIFICATION))}.</p>
-      <p class="credit">{esc(credit_text())}</p></section>""")
+      <p class="meta">{esc(T('Laporan lengkap'))}: <code>laporan.html</code>. {esc(T('Dokumen bersifat'))} {esc(T(CLASSIFICATION))}.</p></section>""")
 
     deck = "".join(slides)
     doc = f"""<!doctype html><html lang="{i18n.language()}"><meta charset="utf-8">
@@ -863,7 +857,7 @@ def write_slides(path, findings, counts, when, cves):
  .slide p{{font-size:2.6vh;line-height:1.5;max-width:60ch}} .slide .big{{font-size:3vh;font-weight:600}}
  .klas{{display:inline-block;background:#b4232a;color:#fff;font-size:1.8vh;font-weight:700;letter-spacing:.08em;padding:4px 12px;border-radius:4px}}
  .tgt{{font-size:3vh;font-weight:600}} .tgt .u{{opacity:.7;font-weight:400;font-size:2.2vh}}
- .meta{{opacity:.8}} .credit{{opacity:.75;font-size:2vh}}
+ .meta{{opacity:.8}}
  .scards{{display:flex;gap:2vw;margin:3vh 0}}
  .scard{{flex:1;background:#fff;border:1px solid #e3e7ec;border-radius:10px;padding:2.5vh 2vw;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.08)}}
  .scard .n{{font-size:6vh;font-weight:800}} .scard .l{{font-size:1.6vh;letter-spacing:.05em;color:#555}}

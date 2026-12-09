@@ -365,7 +365,7 @@ def test_write_slides_selfcontained(tmp_path):
     h = (tmp_path / "s.html").read_text(encoding="utf-8")
     assert "id=\"deck\"" in h and "class=\"slide cover\"" in h      # deck structure
     assert "SAK-001" in h and "Ringkasan Eksekutif" in h           # finding slide and exec summary
-    assert RP.KIT_AUTHOR in h and RP.CLASSIFICATION in h              # credit and classification
+    assert RP.CLASSIFICATION in h and "class=\"credit\"" not in h      # classification; no footer credit
     assert "cdn" not in h.lower() and "src=\"http" not in h        # no external dependency
 
 
@@ -373,7 +373,7 @@ def test_write_slides_empty(tmp_path):
     # Without findings it still produces a valid deck (cover, summary, closing).
     RP.write_slides(tmp_path / "s.html", [], RP.summarize([]), "2026-01-01", [])
     h = (tmp_path / "s.html").read_text(encoding="utf-8")
-    assert "Ringkasan Risiko" in h and RP.KIT_AUTHOR in h
+    assert "Ringkasan Risiko" in h and "class=\"credit\"" not in h
 
 
 def test_credit_always_in_every_report(tmp_path):
