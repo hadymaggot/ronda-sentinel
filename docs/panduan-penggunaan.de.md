@@ -417,4 +417,5 @@ Um einen Befund aus einem Pentest-Bericht abzusichern, siehe [temuan-to-test-map
 | Zertifikatsfehler bei Dev-Ziel mit selbstsigniertem Zertifikat | Speichern Sie das Serverzertifikat als PEM-Datei und setzen Sie `REQUESTS_CA_BUNDLE=<datei>.pem`; die Prüfung bleibt aktiv und gilt für alle Python-Runner. `SAK_INSECURE_TLS=1` schaltet die Prüfung nur in `headers` und einigen Runnern ab. Beides gilt nicht für ZAP und `tls`. |
 | `clientleak` überspringt die Browser-Prüfung | Playwright ist nicht installiert (optional). |
 | `semgrep` überschreitet das Zeitlimit | `semgrep_paths` einengen oder `semgrep_timeout_minutes` erhöhen. |
+| `trivy` überschreitet das Zeitlimit | Große, irrelevante Ordner zu `trivy_skip_dirs` hinzufügen oder `trivy_timeout_minutes` erhöhen. |
 | Seltsamer Text wie `^[[32m` oder gar keine Farbe | Terminal unterstützt kein ANSI: `--no-color` verwenden. Keine Farbe, weil die Ausgabe umgeleitet ist oder das Terminal nicht erkannt wird: `--color always` verwenden und sicherstellen, dass `NO_COLOR` nicht gesetzt ist. |

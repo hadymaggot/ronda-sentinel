@@ -59,6 +59,10 @@ code_path: "."
 # Trivy scans dependency CVEs only (secrets are gitleaks' job) and skips node_modules/vendor, whose
 # packages are listed by the lockfile; add more folders to skip here.
 # trivy_skip_dirs: ["dumps", "**/storage"]
+# trivy_timeout_minutes: 30                                  # wall-clock limit; the container is killed when exceeded
+# In a git work tree trivy scans only the files git tracks, so local leftovers (old server dumps,
+# agent worktrees, untracked experiments) are not reported as part of the application.
+# trivy_untracked: true                                      # scan the whole folder instead
 
 # Docker network for the container-based scanners (ZAP, testssl) - OPTIONAL.
 # Needed when the target is only reachable from a specific network, especially a `localhost` target:
