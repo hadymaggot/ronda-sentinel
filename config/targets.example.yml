@@ -56,6 +56,9 @@ code_path: "."
 # The trivy DB cache is shared by all projects (default ~/.cache/sak-trivy). Trivy runs from
 # several projects at once are queued automatically (file lock); set another folder for a separate cache.
 # trivy_cache_dir: "~/.cache/sak-trivy"
+# Trivy scans dependency CVEs only (secrets are gitleaks' job) and skips node_modules/vendor, whose
+# packages are listed by the lockfile; add more folders to skip here.
+# trivy_skip_dirs: ["dumps", "**/storage"]
 
 # Docker network for the container-based scanners (ZAP, testssl) - OPTIONAL.
 # Needed when the target is only reachable from a specific network, especially a `localhost` target:
