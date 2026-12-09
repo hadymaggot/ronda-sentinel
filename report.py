@@ -798,9 +798,8 @@ def write_md(path, findings, counts, when, cves, capacity=None, scope="pentest",
         for c in cves:
             L.append(f"| {c['id']} | {c['where']} | {SEV_EMOJI.get(c['sev'], '')} {c['sev'].upper()} |")
         L.append("")
-    if cap_mode:    # the pentest tooling and limitations do not apply to a capacity test
-        L += ["## 4. " + T("Lampiran"), "", f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), ""]
-    else:
+    # A capacity report has no CVSS scores, and the pentest tooling and limitations do not apply to it: no appendix.
+    if not cap_mode:
         L += [
             "## 6. " + T("Lampiran"), "",
             f"**{T('Tooling & acuan')}.** " + "; ".join(T(x) for x in TOOLS) + ". " + T(REFERENCE_NOTE), "",
@@ -824,7 +823,7 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None, s
     failed = [f for f in findings if not f["passed"]]
     alerts = group_alerts(failed)
     capacity_block = CAP.capacity_html(capacity, 1, charts) if cap_mode and capacity and charts else ""
-    n_app = 4 if cap_mode else 6
+    n_app = 6
 
     cards = "".join(
         f"<div class='card{' zero' if not counts[s] else ''}'>"
@@ -916,9 +915,9 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None, s
 
     tech_html = stack_html(inventory, redacted) if inventory else ""
     cvss_note = f"<p><b>{esc(T('Catatan CVSS'))}.</b> {esc(T(CVSS_NOTE))}</p>"
-    appendix_body = (  # the pentest tooling and limitations do not apply to a capacity test
-        f'<div class="note">{cvss_note}</div>' if cap_mode else
-        f"""<div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
+    appendix_body = ("" if cap_mode else  # no CVSS, tooling or pentest limitations in a capacity report
+        f"""<h2>{n_app}. {esc(T('Lampiran'))}</h2>
+<div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
 {cvss_note}
 <p><b>{esc(T('Batasan & pertanggungjawaban'))}.</b> {glossary.italic_html(html.escape(T(LIMITATIONS)))}</p></div>""")
     if cap_mode:
@@ -985,7 +984,6 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None, s
 <tr><td>{esc(T('Versi dokumen'))}</td><td>{esc(version or meta['version'] or '1')}</td></tr>
 </tbody></table>
 {main_body}
-<h2>{n_app}. {esc(T('Lampiran'))}</h2>
 {appendix_body}
 </main>
 </html>"""

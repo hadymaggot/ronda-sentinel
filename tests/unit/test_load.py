@@ -558,6 +558,9 @@ def test_report_separates_pentest_and_capacity(tmp_path, monkeypatch):
         assert "Capacity below target" in c and "Admin panel" not in c
     assert "## 1. " in read("laporan-kapasitas.md") and "### 1.16 " in read("laporan-kapasitas.md")
     assert "Daftar CVE" not in read("laporan-kapasitas.md")
+    for name in ("laporan-kapasitas.md", "laporan-kapasitas.html"):    # no CVSS scores, so no CVSS note
+        assert "Catatan CVSS" not in read(name) and "Lampiran" not in read(name)
+    assert "Catatan CVSS" in read("laporan.md")
     assert "Capacity below target" not in read("laporan-slides.html")
     state = __import__("json").loads(read("versi-dokumen.json"))
     assert state["pentest"]["version"] == 1 and state["capacity"]["version"] == 1   # numbered per report
