@@ -48,7 +48,7 @@ Jalankan dengan `python audit.py --project my-app <modul>`. `all` menjalankan se
 | `open-redirect` | Parameter *redirect* (`next`, `url`, `redirect`) ke host luar | Aktif, baca saja | ✅ | ❌ | *Redirect* tidak diikuti |
 | `response-leak` | Key sensitif, *secret*, *stack trace*, dan IP internal di *response* API | Pasif | ✅ | ❌ | Nilai sensitif tidak pernah dicetak ke report |
 | `openapi-coverage` | Operasi GET yang dilindungi menurut OpenAPI tetapi terbuka tanpa *login* | Pasif | ✅ | ❌ | Hanya GET anonim; operasi tulis dianalisis statis |
-| `captcha` | Jawaban captcha yang bocor di *response* tantangan | Pasif | ✅ | ❌ | Tidak menjawab atau mengirim captcha |
+| `captcha` | Deteksi otomatis jenis captcha (slider, soal aritmetika, gambar teks, layanan pihak ketiga) dan jawaban yang bocor di *response* tantangan; opsional: uji *solver* otomatis, batas percobaan, dan penegakan di sisi server | Pasif; aktif bila blok `solve`, `attempt_limit`, atau `enforcement` diisi | ✅ | ❌ | Pillow + numpy untuk captcha gambar, pytesseract opsional untuk OCR; layanan pihak ketiga tidak pernah diserang; mode *bounty* butuh `captcha-active` |
 | `auth-policy` | Kekuatan *password*, captcha harus berganti tiap kali | Aktif, baca saja | ✅ | ❌ | Tanpa brute force; tidak menyimpan data |
 | `authz` | *Access control* per *role*: privilege escalation, IDOR, *header* `X-Auth-*` palsu | Aktif | ✅ | ✅ | Metode tulis hanya jika dicantumkan di matrix |
 | `upload` | Penolakan *upload* berbahaya: PDF ber-JS, polyglot, double extension | Aktif, dapat menulis | ✅ | ❌ | *File* uji yang diterima dihapus melalui `cleanup` |

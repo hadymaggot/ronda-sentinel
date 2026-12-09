@@ -48,7 +48,7 @@ Aufruf mit `python audit.py --project my-app <modul>`. `all` führt jedes Modul 
 | `open-redirect` | Weiterleitungsparameter (`next`, `url`, `redirect`) auf externe Hosts | Aktiv, nur lesend | ✅ | ❌ | Redirects werden nicht verfolgt |
 | `response-leak` | Sensible Schlüssel, Secrets, Stack Traces und interne IPs in API-Responses | Passiv | ✅ | ❌ | Sensible Werte werden nie in den Bericht gedruckt |
 | `openapi-coverage` | GET-Operationen, die laut OpenAPI geschützt, aber ohne Login offen sind | Passiv | ✅ | ❌ | Nur anonyme GET; Schreiboperationen werden statisch analysiert |
-| `captcha` | Captcha-Antworten, die in der Challenge-Response preisgegeben werden | Passiv | ✅ | ❌ | Löst oder sendet keine Captchas |
+| `captcha` | Automatische Erkennung des Captcha-Typs (Slider, Rechenaufgabe, Textbild, Drittanbieterdienst) und Captcha-Antworten, die in der Challenge-Response preisgegeben werden; optional: Test mit automatischem Solver, Versuchsgrenze und serverseitige Durchsetzung | Passiv; aktiv, wenn der Block `solve`, `attempt_limit` oder `enforcement` gesetzt ist | ✅ | ❌ | Pillow + numpy für Bild-Captchas, pytesseract optional für OCR; Drittanbieterdienste werden nie angegriffen; im Bounty-Modus ist `captcha-active` nötig |
 | `auth-policy` | Passwortstärke, Captcha muss sich jedes Mal ändern | Aktiv, nur lesend | ✅ | ❌ | Kein Brute Force; speichert keine Daten |
 | `authz` | Zugriffskontrolle je Rolle: Privilege Escalation, IDOR, gefälschte `X-Auth-*`-Header | Aktiv | ✅ | ✅ | Schreibmethoden nur, wenn in der Matrix aufgeführt |
 | `upload` | Abweisung gefährlicher Uploads: PDF mit JS, Polyglot, doppelte Dateiendung | Aktiv, kann schreiben | ✅ | ❌ | Akzeptierte Testdateien werden über `cleanup` gelöscht |

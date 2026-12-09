@@ -48,7 +48,7 @@ Run with `python audit.py --project my-app <module>`. `all` runs every module th
 | `open-redirect` | Redirect parameters (`next`, `url`, `redirect`) pointing to external hosts | Active, read-only | ✅ | ❌ | Redirects are not followed |
 | `response-leak` | Sensitive keys, secrets, stack traces, and internal IPs in API responses | Passive | ✅ | ❌ | Sensitive values are never printed to the report |
 | `openapi-coverage` | GET operations protected per OpenAPI but open without login | Passive | ✅ | ❌ | Anonymous GET only; write operations are analyzed statically |
-| `captcha` | Captcha answers leaked in the challenge response | Passive | ✅ | ❌ | Does not solve or submit captchas |
+| `captcha` | Automatic captcha type detection (slider, arithmetic question, text image, third-party service) and answers leaked in the challenge response; optional: automated solver test, attempt limit, and server-side enforcement | Passive; active when the `solve`, `attempt_limit`, or `enforcement` block is set | ✅ | ❌ | Pillow + numpy for image captchas, pytesseract optional for OCR; third-party services are never attacked; bounty mode needs `captcha-active` |
 | `auth-policy` | Password strength, captcha must change every time | Active, read-only | ✅ | ❌ | No brute force; saves no data |
 | `authz` | Per-role access control: privilege escalation, IDOR, forged `X-Auth-*` headers | Active | ✅ | ✅ | Write methods only if listed in the matrix |
 | `upload` | Rejection of dangerous uploads: PDF with JS, polyglot, double extension | Active, can write | ✅ | ❌ | Accepted test files are deleted through `cleanup` |

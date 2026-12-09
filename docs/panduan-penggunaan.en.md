@@ -152,7 +152,7 @@ python audit.py all
 | `openapi-coverage` | Operations declared as protected but open without login | Live target, config |
 | `ratelimit` | Rate limit, account lockout, account enumeration; uses a disposable test account | Live target, config |
 | `session-mgmt` | Session revocation on logout and password change; disposable test account | Live target, config |
-| `captcha` | Static analysis of the captcha challenge: does the response leak the answer | Live target, config |
+| `captcha` | Captcha type detection, answers leaked in the response; optional automated solver test (`solve`), attempt limit (`attempt_limit`), and server-side enforcement (`enforcement`) | Live target, config |
 | `jwt` | JWT weaknesses: alg none, missing exp, weak secret, forged tokens | Live target, config |
 | `ssrf` | SSRF via a local canary listener | Live target, config |
 | `role-escalation` | Granting roles above the actor's authority by creating and updating accounts; test accounts are deleted | Live target, config |
@@ -277,7 +277,7 @@ bounty:
 
 - `in_scope` uses host names. `*.example.com` matches subdomains only, not the apex; list the apex separately. `out_of_scope` always wins.
 - Every module refuses hosts outside the scope, including the `base_url` in a module config.
-- Modules that send active traffic are refused: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, and the port scan, nuclei, crawl, and fuzz phases of `recon`. Add the name to `allow_active` (`recon-active`, `zap-api`, `zap-full` for the non-Python ones) only if the program rules allow it. The `load` module is always refused in bounty mode, even when its name is in `allow_active`.
+- Modules that send active traffic are refused: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, the port scan, nuclei, crawl, and fuzz phases of `recon`, and the `solve`, `attempt_limit`, and `enforcement` blocks of `captcha` (its passive part still runs). Add the name to `allow_active` (`recon-active`, `zap-api`, `zap-full`, `captcha-active` for the ones that are not a whole Python module) only if the program rules allow it. The `load` module is always refused in bounty mode, even when its name is in `allow_active`.
 - `recon` drops out-of-scope subdomains before probing and passes `max_rps` to httpx (`-rl`).
 - All Python modules are limited automatically, with no per-module configuration: every request (including each redirect and retry) is checked against the scope and paced so the total rate never exceeds `max_rps`, evenly spaced with no bursts. A redirect to a host outside the scope is blocked before it is sent. If the scope cannot be loaded, the module does not run at all.
 - Exceptions: Docker tools (`zap` baseline and `tls`) only get the scope check, because `max_rps` cannot be enforced on a process outside Python. The browser cache check in `clientleak` is disabled in bounty mode because Chromium cannot be restricted without turning off the cache; evidence screenshots in `authz` still run through the guard.

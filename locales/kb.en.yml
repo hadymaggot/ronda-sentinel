@@ -244,6 +244,31 @@ kb:
       - "Set a short exp (minutes to hours) with refresh tokens and revocation capability."
       - "Do not place sensitive data in the payload (a JWT is only encoded, not encrypted)."
       - "Validate/whitelist kid, jku, x5u, and jwk; do not fetch keys from a URL in the token."
+  captcha-not-enforced:
+    description: "An endpoint that should be protected by a captcha processes a request without a captcha token or with a forged one; the captcha is not enforced on the server side."
+    impact: "The anti-automation control fails on that endpoint: bots can brute-force logins, register accounts in bulk, or flood password reset emails without a captcha."
+    severity_basis: "High likelihood (simply omit the token) x Medium impact (dampened by rate limiting and lockout when present)."
+    recommendation:
+      - "Require the captcha token in server-side validation for every endpoint exposed to automation (login, signup, forgot password, account claim)."
+      - "Check the captcha before any other logic (credentials, sending email) and refuse with a generic message."
+      - "Make sure a development captcha bypass can never be active in production."
+  captcha-no-attempt-limit:
+    description: "One captcha challenge can be answered repeatedly without being invalidated, or a wrong answer is accepted."
+    impact: "The captcha answer (e.g. the slider position) can be guessed by brute force, so the captcha can be passed without human interaction."
+    severity_basis: "Medium likelihood (many guesses are needed) x Medium impact (the anti-automation control fails)."
+    recommendation:
+      - "Invalidate the challenge after a few failed attempts (e.g. 3 to 5) and require a new one."
+      - "Keep the attempt counter atomically on the server (e.g. Redis INCR) with a TTL."
+      - "Make the verification token single-use, short-lived, and bound to the client."
+  captcha-solvable:
+    description: "The captcha challenge can be solved automatically by a simple script (e.g. template matching of the puzzle piece against the background image plus a synthetic drag trajectory) without human interaction."
+    impact: "The captcha no longer tells humans from bots: login brute force, mass registration, or email flooding can still be automated at low cost."
+    severity_basis: "High likelihood (the solver is cheap and reliable) x Medium impact (the anti-automation control fails, dampened by rate limiting and lockout when present)."
+    recommendation:
+      - "Replace the home-grown captcha with a proven service that scores client signals and risk (Cloudflare Turnstile, hCaptcha, reCAPTCHA)."
+      - "If a slider is kept: add noise and distortion to the image, several decoy holes, and varying piece shapes so that template matching fails."
+      - "Do not rely on drag-trajectory analysis as the only discriminator; trajectories can be synthesised."
+      - "Keep the other layers: rate limiting per IP and per account, progressive lockout, and anomaly detection."
   captcha-answer-leak:
     description: "The captcha challenge response exposes its answer (the answer key, or the position offset in the SVG/image), so the captcha can be bypassed automatically without solving it."
     impact: "The captcha as an anti-automation control (login brute-force, spam, mass registration) becomes ineffective; bots can bypass it by reading the response."

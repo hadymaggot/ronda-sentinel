@@ -1,13 +1,75 @@
-# Copy to captcha.yml. STATIC analysis of the captcha challenge (GET); it does not solve
-# or submit captcha answers. Checks whether the response already leaks the answer.
+# Copy to captcha.yml.
+# Static part (always): fetches challenges, detects the captcha type automatically (slider
+# puzzle, arithmetic question, text image, or a third-party service such as reCAPTCHA,
+# hCaptcha, or Turnstile), and checks whether the response already leaks the answer.
+# Optional active parts below: `solve`, `attempt_limit`, `enforcement`. In bug bounty mode
+# they run only when "captcha-active" is listed in bounty.allow_active.
 base_url: "${TARGET_BASE_URL}"
 
+# Challenge endpoint. JSON, a page, or a raw image are all accepted. Set `endpoint: null`
+# to skip the challenge analysis (e.g. when the site only embeds a third-party widget).
 endpoint: { method: GET, path: "/api/captcha" }
 
 # Where the challenge object sits in the JSON response (leave empty if at the root).
 data_path: "data"
 
+# Optional: pages scanned (one GET each) for third-party captcha widgets.
+# pages: ["/login", "/register"]
+
 # Number of challenges to fetch (to check target position randomness). Captcha endpoints
 # are usually rate limited; raise delay_seconds if needed.
 samples: 2
 delay_seconds: 0
+
+# Optional: robustness against an automated solver (OWASP OAT-009). The type is detected
+# from the challenge; every field below is optional and only overrides detection.
+#   slider      -> template matching of the piece shape + generated drag trajectory
+#   math        -> the question is computed (no eval)
+#   text-image  -> OCR (pip install pytesseract, plus the Tesseract binary)
+#   third-party -> never attacked, reported as skipped
+# Each challenge gets exactly one answer; the test stops on HTTP 429. A token obtained this
+# way is discarded. Slider and image captchas need: pip install pillow numpy
+# solve:
+#   type: auto                                  # or slider | math | text-image
+#   verify: { method: POST, path: "/api/captcha/verify" }
+#   # body placeholders: {key} {x} {y} {trajectory} (slider), {key} {answer} (math, text-image)
+#   body: { captcha_key: "{key}", x_position: "{x}", trajectory: "{trajectory}" }
+#   key_path: "captcha_key"                     # override detection when needed:
+#   background_path: "background"               #   slider layers
+#   piece_path: "puzzle_piece"
+#   y_path: "y_position"
+#   question_path: "question"                   #   arithmetic question
+#   x_offset: 0                                 # added to the detected x
+#   success_regex: '"verified"\s*:\s*true|captcha_token'
+#   max_challenges: 10                          # hit budget
+#   think_seconds: 1.5
+#   delay_seconds: 9                            # keep below the challenge endpoint rate limit
+
+# Optional: one challenge receives deliberately wrong answers (x far outside the image), and
+# after `max_attempts` failures the server must invalidate it (e.g. HTTP 410/429).
+# attempt_limit:
+#   key_path: "captcha_key"                     # challenge key inside data_path
+#   verify: { method: POST, path: "/api/captcha/verify" }
+#   body: { captcha_key: "{key}", x_position: "{x}", trajectory: "{trajectory}" }
+#   wrong_x: -10000                             # never a valid answer
+#   max_attempts: 5
+#   extra_attempts: 2
+#   limit_statuses: [410, 429]
+#   limit_regex: "expired|too many|reload"
+#   delay_seconds: 1
+
+# Optional: endpoints that must refuse a request without a captcha token and with a forged
+# one. Build each body so that NOTHING is stored even when the captcha is not enforced:
+# wrong credentials, an unknown email, or a signup that omits another required field.
+# Run it with every development captcha bypass turned off, and keep delay_seconds above the
+# login/register rate limit (e.g. 20 s for 3 requests per minute) or the rows end as skipped.
+# enforcement:
+#   token_field: "captcha_token"
+#   forged_token: "sak-forged-captcha-token"
+#   reject_statuses: [400, 403, 409, 410, 422]
+#   reject_regex: "captcha"                     # the refusal must come from the captcha check
+#   delay_seconds: 20
+#   sanctum: { enabled: true, csrf_path: "/sanctum/csrf-cookie", origin: "${TARGET_BASE_URL}" }
+#   endpoints:
+#     - { name: "login", method: POST, path: "/api/login", body: { email: "nobody@example.test", password: "Wrong-Pass-1!" } }
+#     - { name: "forgot password", method: POST, path: "/api/forgot-password", body: { email: "nobody@example.test" } }

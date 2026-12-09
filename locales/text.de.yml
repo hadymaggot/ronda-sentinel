@@ -40,6 +40,9 @@ text:
   Secret JWT lemah dapat ditebak: Schwaches JWT-Secret ist erratbar
   Konfigurasi JWT tidak aman: Unsichere JWT-Konfiguration
   Captcha expose jawabannya di response: Captcha legt seine Antwort in der Response offen
+  Captcha tidak ditegakkan di sisi server: Captcha wird serverseitig nicht durchgesetzt
+  Tantangan captcha tanpa batas percobaan: Captcha-Aufgabe ohne Versuchsgrenze
+  Captcha dapat dipecahkan otomatis: Captcha kann automatisch gelöst werden
   Session lain tidak dicabut setelah ganti password: Andere Sessions werden nach Passwortwechsel nicht widerrufen
   Logout tidak mencabut session di server: Logout widerruft die Session auf dem Server nicht
   Password lama masih diterima setelah penggantian: Altes Passwort wird nach dem Wechsel weiterhin akzeptiert
