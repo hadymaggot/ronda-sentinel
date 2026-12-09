@@ -31,9 +31,11 @@
 <div class="klas">RAHASIA / CONFIDENTIAL</div></header>
 <main>
 <table class="meta"><tbody>
-<tr><td>Disusun oleh</td><td>Security Audit Kit — dibuat oleh <b>hadymaggot</b> · <a href='https://github.com/hadymaggot/security-audit-kit' target='_blank' rel='noopener'>https://github.com/hadymaggot/security-audit-kit</a></td></tr>
+<tr><td>Dibuat pada</td><td>2026-11-19 (contoh)</td></tr>
+<tr><td>Operator</td><td>Budi Santoso — PT Contoh Aman (audit@contoh.example)</td></tr>
+<tr><td>Alat</td><td>Security Audit Kit</td></tr>
 <tr><td>Target</td><td>Contoh Aplikasi (demo) (<code>https://dev.contoh.example</code>)</td></tr>
-<tr><td>Versi dokumen</td><td>1.0</td></tr>
+<tr><td>Versi dokumen</td><td>1</td></tr>
 </tbody></table>
 <h2>1. Ringkasan Eksekutif</h2>
 <div class="exec">Pengujian menemukan 6 instance temuan (1 Critical, 3 High, 1 Medium, 1 Low) yang tergolong dalam 6 jenis alert. Temuan berisiko tertinggi: Kontrol akses rusak (role rendah membuka area terbatas); SQL Injection (A03); Web server versi rentan (CVE diketahui). Perbaikan disarankan memprioritaskan temuan Critical dan High terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.</div>
@@ -43,131 +45,132 @@
 <div class="note"><p><b>Target.</b> Contoh Aplikasi (demo) (<code>https://dev.contoh.example</code>)</p>
 <p><b>Modul/teknik.</b> authz-matrix, cors, headers, injection, recon, webstack</p>
 <p><b>Metodologi.</b> Pengujian dijalankan secara otomatis dan non-destruktif terhadap target yang berwenang diuji. Acuannya OWASP Top 10 2021, OWASP ASVS, dan OWASP Risk Rating Methodology (severity = Likelihood x Impact). Tooling yang digunakan OWASP ZAP, Trivy, dan testssl.sh, ditambah rangkaian regression test untuk access control, upload, dan password policy.</p></div>
+<h3>Testing approach</h3><p><b>Approach.</b> Blackbox + Greybox</p><p>Pendekatan pengujian dibedakan menurut informasi yang tersedia bagi penguji (NIST SP 800-115, OWASP WSTG). Tabel ini menunjukkan perspektif yang benar-benar dijalankan pada pengujian ini, berdasarkan modul yang menghasilkan temuan.</p><table><thead><tr><th>Approach</th><th>Executed</th><th>Modules</th><th>Definition</th></tr></thead><tbody><tr><td>Blackbox</td><td>✅</td><td>cors, headers, injection, recon, webstack</td><td>Tanpa informasi internal dan tanpa kredensial; sistem diuji dari luar seperti pihak yang tidak dikenal.</td></tr><tr><td>Greybox</td><td>✅</td><td>authz-matrix</td><td>Dengan informasi parsial, yaitu akun uji per <i>role</i> dan atau spesifikasi API, sehingga akses terautentikasi dan otorisasi antar <i>role</i> ikut diuji.</td></tr><tr><td>Whitebox</td><td>❌</td><td>-</td><td>Dengan akses ke <i>source code</i> dan <i>dependency</i>; analisis statis (SAST, SCA, <i>secret</i> scan) menemukan kelemahan yang tidak terlihat dari luar.</td></tr></tbody></table><h3>Technology and Environment</h3><p><em>Detected</em> berarti dibaca langsung dari target oleh modul uji. <em>Declared</em> berarti dinyatakan oleh pemilik sistem dan tidak diverifikasi oleh pengujian. <em>Test tools</em> mencatat versi alat yang menghasilkan data laporan ini, agar hasil dapat ditelusuri dan diulang.</p><table><thead><tr><th>Category</th><th>Value</th><th>Target</th><th>Origin</th><th>Source</th></tr></thead><tbody><tr><td>Web server</td><td>nginx/1.18.0</td><td><code>dev.contoh.example:443</code></td><td>Detected</td><td>headers, webstack</td></tr><tr><td>Runtime/framework</td><td>PHP/8.1.2</td><td><code>dev.contoh.example:443</code></td><td>Detected</td><td>webstack</td></tr><tr><td>TLS protocol</td><td>TLSv1.3 (TLS_AES_256_GCM_SHA384)</td><td><code>dev.contoh.example:443</code></td><td>Detected</td><td>headers</td></tr><tr><td>HTTP/2</td><td>Supported</td><td><code>dev.contoh.example:443</code></td><td>Detected</td><td>webstack</td></tr><tr><td>Web server</td><td>nginx/1.18.0</td><td><code>dev.contoh.example:8001</code></td><td>Detected</td><td>webstack</td></tr><tr><td>Database</td><td>PostgreSQL 16</td><td><code>-</code></td><td>Declared</td><td>targets.yml</td></tr><tr><td>Cache</td><td>Redis 7</td><td><code>-</code></td><td>Declared</td><td>targets.yml</td></tr></tbody></table><p><b>Test tools</b></p><table><thead><tr><th>Tool</th><th>Version</th><th>Source</th></tr></thead><tbody><tr><td>Security Audit Kit</td><td>1.0.0</td><td>CITATION.cff</td></tr><tr><td>Python</td><td>3.12.3</td><td>runtime</td></tr></tbody></table>
 <h2>3. Ringkasan Risiko</h2>
-<table><thead><tr><th>ID</th><th>Alert</th><th>Risiko</th><th>CVSS v3.1</th><th>Keyakinan</th><th>Instance</th></tr></thead>
-<tbody><tr><td><a href='#alert-1'>SAK-001</a></td><td>Kontrol akses rusak (role rendah membuka area terbatas)</td><td><span class='badge' style='background:#c0392b'>CRITICAL</span></td><td>9.1</td><td>Tinggi</td><td>1</td></tr><tr><td><a href='#alert-2'>SAK-002</a></td><td>SQL Injection (A03)</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td><td>9.8</td><td>Tinggi</td><td>1</td></tr><tr><td><a href='#alert-3'>SAK-003</a></td><td>Web server versi rentan (CVE diketahui)</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td><td>7.5</td><td>Tinggi</td><td>1</td></tr><tr><td><a href='#alert-4'>SAK-004</a></td><td>Kredensial/secret bocor di source/aset</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td><td>8.6</td><td>Tinggi</td><td>1</td></tr><tr><td><a href='#alert-5'>SAK-005</a></td><td>CORS salah konfigurasi</td><td><span class='badge' style='background:#d4a017'>MEDIUM</span></td><td>6.5</td><td>Tinggi</td><td>1</td></tr><tr><td><a href='#alert-6'>SAK-006</a></td><td>Header keamanan tidak diset</td><td><span class='badge' style='background:#2f6feb'>LOW</span></td><td>3.7</td><td>Tinggi</td><td>1</td></tr></tbody></table>
+<table><thead><tr><th>ID</th><th>Alert</th><th>Risk</th><th>CVSS v3.1</th><th>Confidence</th><th>Instance</th></tr></thead>
+<tbody><tr><td><a href='#alert-1'>SAK-001</a></td><td>Kontrol akses rusak (role rendah membuka area terbatas)</td><td><span class='badge' style='background:#c0392b'>CRITICAL</span></td><td>9.1</td><td>High</td><td>1</td></tr><tr><td><a href='#alert-2'>SAK-002</a></td><td>SQL Injection (A03)</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td><td>9.8</td><td>High</td><td>1</td></tr><tr><td><a href='#alert-3'>SAK-003</a></td><td>Web server versi rentan (CVE diketahui)</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td><td>7.5</td><td>High</td><td>1</td></tr><tr><td><a href='#alert-4'>SAK-004</a></td><td>Kredensial/secret bocor di source/aset</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td><td>8.6</td><td>High</td><td>1</td></tr><tr><td><a href='#alert-5'>SAK-005</a></td><td>CORS salah konfigurasi</td><td><span class='badge' style='background:#d4a017'>MEDIUM</span></td><td>6.5</td><td>High</td><td>1</td></tr><tr><td><a href='#alert-6'>SAK-006</a></td><td>Header keamanan tidak diset</td><td><span class='badge' style='background:#2f6feb'>LOW</span></td><td>3.7</td><td>High</td><td>1</td></tr></tbody></table>
 <h2>4. Rincian Temuan</h2>
         <div class="finding" id="alert-1">
           <h3><span class="badge" style="background:#c0392b">CRITICAL</span>
               SAK-001 — Kontrol akses rusak (role rendah membuka area terbatas)</h3>
           <p><b>Severity:</b> CRITICAL &nbsp;·&nbsp;
-             <b>CVSS v3.1 (indikatif):</b> 9.1 — CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N &nbsp;·&nbsp;
-             <b>Keyakinan:</b> Tinggi &nbsp;·&nbsp;
-             <b>Status:</b> Terbuka</p>
-          <p><b>Sumber/plugin:</b> authz-matrix (<code>broken-access</code>)
+             <b>CVSS v3.1 (indicative):</b> 9.1 — CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> authz-matrix (<code>broken-access</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> -</p>
-          <p><b>Deskripsi.</b> Endpoint sensitif dapat diakses oleh role yang tidak berwenang karena otorisasi tidak ditegakkan di sisi server.</p>
+          <p><b>Description.</b> Endpoint sensitif dapat diakses oleh role yang tidak berwenang karena otorisasi tidak ditegakkan di sisi server.</p>
           <p><b>Instance yang diuji (1):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>Endpoint diuji (bukti)</th>
-            <th>Konteks</th><th>HTTP</th><th>Catatan</th></tr></thead>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
             <tbody><tr><td>1</td><td><code>GET https://dev.contoh.example/api/admin/users</code></td><td>GET /api/admin/users</td><td>200</td><td>Role &#x27;user&#x27; menerima HTTP 200 pada endpoint khusus admin — otorisasi tidak ditegakkan di server.<div class='shotwrap'><a href='contoh-evidence.png' target='_blank' rel='noopener'><img class='shot' src='contoh-evidence.png' alt='bukti'></a></div></td></tr></tbody></table>
-          <p><b>Dampak.</b> Peningkatan hak akses (privilege escalation), pembuatan/penghapusan akun, perubahan data kritikal — berpotensi pengambilalihan sistem.</p>
-          <p><b>Justifikasi severity.</b> Likelihood tinggi (dapat dipicu oleh pengguna login biasa tanpa alat khusus) x Impact tinggi (kendali penuh fungsi admin).</p>
+          <p><b>Impact.</b> Peningkatan hak akses (privilege escalation), pembuatan/penghapusan akun, perubahan data kritikal — berpotensi pengambilalihan sistem.</p>
+          <p><b>Severity justification.</b> Likelihood tinggi (dapat dipicu oleh pengguna login biasa tanpa alat khusus) x Impact tinggi (kendali penuh fungsi admin).</p>
           <p><b>Rekomendasi & contoh solusi.</b></p><ul><li>Tegakkan otorisasi di SISI SERVER pada setiap endpoint, bukan hanya menyembunyikan menu di klien.</li><li>Terapkan authorization middleware/guard sebelum handler, contoh pola:</li><pre>    // middleware: tolak jika role tak termasuk daftar yang diizinkan
     if (!user.roles.intersects(endpoint.allowedRoles)) return deny(403);</pre><li>Gunakan RBAC/ABAC terpusat; jadikan &#x27;default deny&#x27; sebagai perilaku bawaan.</li></ul>
-          <p class="ref"><b>Referensi:</b> OWASP A01:2021 Broken Access Control; OWASP ASVS V4 Access Control; BSSN Perban No.4/2021 Pasal 26 huruf c (persyaratan kontrol akses)</p>
+          <p class="ref"><b>References:</b> OWASP A01:2021 Broken Access Control; OWASP ASVS V4 Access Control; BSSN Perban No.4/2021 Pasal 26 huruf c (persyaratan kontrol akses)</p>
         </div>
         <div class="finding" id="alert-2">
           <h3><span class="badge" style="background:#e8710a">HIGH</span>
               SAK-002 — SQL Injection (A03)</h3>
           <p><b>Severity:</b> HIGH &nbsp;·&nbsp;
-             <b>CVSS v3.1 (indikatif):</b> 9.8 — CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H &nbsp;·&nbsp;
-             <b>Keyakinan:</b> Tinggi &nbsp;·&nbsp;
-             <b>Status:</b> Terbuka</p>
-          <p><b>Sumber/plugin:</b> injection (<code>sql-injection</code>)
+             <b>CVSS v3.1 (indicative):</b> 9.8 — CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> injection (<code>sql-injection</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> -</p>
-          <p><b>Deskripsi.</b> Input pengguna disusun langsung ke query SQL tanpa parameterisasi, sehingga penyerang dapat mengubah logika query (error-based, boolean-based, atau time-based).</p>
+          <p><b>Description.</b> Input pengguna disusun langsung ke query SQL tanpa parameterisasi, sehingga penyerang dapat mengubah logika query (error-based, boolean-based, atau time-based).</p>
           <p><b>Instance yang diuji (1):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>Endpoint diuji (bukti)</th>
-            <th>Konteks</th><th>HTTP</th><th>Catatan</th></tr></thead>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
             <tbody><tr><td>1</td><td><code>GET https://dev.contoh.example/api/produk?id=1</code></td><td>Parameter &#x27;id&#x27; rentan SQL Injection (boolean-based)</td><td>200</td><td>Respons berbeda antara id=1 AND 1=1 dan id=1 AND 1=2 — indikasi SQLi.</td></tr></tbody></table>
-          <p><b>Dampak.</b> Pembacaan/perubahan data di luar wewenang, bypass autentikasi, hingga potensi RCE tergantung konfigurasi DBMS.</p>
-          <p><b>Justifikasi severity.</b> Likelihood sedang–tinggi (vektor klasik, tooling melimpah) x Impact tinggi (kerahasiaan &amp; integritas data). Deteksi otomatis wajib diverifikasi manual sebelum severity final dikunci.</p>
+          <p><b>Impact.</b> Pembacaan/perubahan data di luar wewenang, bypass autentikasi, hingga potensi RCE tergantung konfigurasi DBMS.</p>
+          <p><b>Severity justification.</b> Likelihood sedang–tinggi (vektor klasik, tooling melimpah) x Impact tinggi (kerahasiaan &amp; integritas data). Deteksi otomatis wajib diverifikasi manual sebelum severity final dikunci.</p>
           <p><b>Rekomendasi & contoh solusi.</b></p><ul><li>Gunakan prepared statement / parameterized query (bind parameter), jangan merangkai string query dari input.</li><pre>    // Laravel: Model::where(&#x27;x&#x27;, $input) / DB::select(&#x27;... = ?&#x27;, [$input])
     // JANGAN DB::raw(&quot;... = &#x27;$input&#x27;&quot;).</pre><li>Terapkan allowlist tipe/format input dan least-privilege pada akun DB.</li><li>Pakai ORM/query builder dengan benar; hindari raw query berisi input mentah.</li></ul>
-          <p class="ref"><b>Referensi:</b> OWASP A03:2021 Injection; CWE-89 SQL Injection; OWASP Testing Guide WSTG-INPV-05</p>
+          <p class="ref"><b>References:</b> OWASP A03:2021 Injection; CWE-89 SQL Injection; OWASP Testing Guide WSTG-INPV-05</p>
         </div>
         <div class="finding" id="alert-3">
           <h3><span class="badge" style="background:#e8710a">HIGH</span>
               SAK-003 — Web server versi rentan (CVE diketahui)</h3>
           <p><b>Severity:</b> HIGH &nbsp;·&nbsp;
-             <b>CVSS v3.1 (indikatif):</b> 7.5 — CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N &nbsp;·&nbsp;
-             <b>Keyakinan:</b> Tinggi &nbsp;·&nbsp;
-             <b>Status:</b> Terbuka</p>
-          <p><b>Sumber/plugin:</b> webstack (<code>server-vuln</code>)
+             <b>CVSS v3.1 (indicative):</b> 7.5 — CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> webstack (<code>server-vuln</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> CVE-2026-123633</p>
-          <p><b>Deskripsi.</b> Versi web server/komponen yang terdeteksi dari banner cocok dengan kerentanan yang telah terdaftar (CVE), mis. Apache mod_http2 atau NGINX HTTP/2.</p>
+          <p><b>Description.</b> Versi web server/komponen yang terdeteksi dari banner cocok dengan kerentanan yang telah terdaftar (CVE), mis. Apache mod_http2 atau NGINX HTTP/2.</p>
           <p><b>Instance yang diuji (1):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>Endpoint diuji (bukti)</th>
-            <th>Konteks</th><th>HTTP</th><th>Catatan</th></tr></thead>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
             <tbody><tr><td>1</td><td><code>GET https://dev.contoh.example/</code></td><td>Versi rentan: nginx 1.18.0</td><td>200</td><td>Banner Server mengekspos versi dengan CVE diketahui.</td></tr></tbody></table>
-          <p><b>Dampak.</b> Bergantung CVE-nya, berpotensi remote code execution, DoS, atau memory corruption pada server yang terekspos.</p>
-          <p><b>Justifikasi severity.</b> Likelihood sedang (eksploit publik untuk CVE yang aktif) x Impact tinggi (RCE/DoS). Deteksi berbasis banner — keyakinan sedang, wajib dikonfirmasi ke advisory vendor.</p>
+          <p><b>Impact.</b> Bergantung CVE-nya, berpotensi remote code execution, DoS, atau memory corruption pada server yang terekspos.</p>
+          <p><b>Severity justification.</b> Likelihood sedang (eksploit publik untuk CVE yang aktif) x Impact tinggi (RCE/DoS). Deteksi berbasis banner — keyakinan sedang, wajib dikonfirmasi ke advisory vendor.</p>
           <p><b>Rekomendasi & contoh solusi.</b></p><ul><li>Update ke versi yang sudah diperbaiki sesuai advisory vendor (mis. Apache httpd 2.4.71+, NGINX 1.30.7+/1.31.9+).</li><li>Batasi exposure komponen yang rentan; terapkan mitigasi sementara (mis. WAF, nonaktifkan modul/fitur terkait bila memungkinkan).</li><li>Kosongkan banner versi (ServerTokens Prod / server_tokens off) agar tidak memudahkan fingerprint.</li></ul>
-          <p class="ref"><b>Referensi:</b> OWASP A06:2021 Vulnerable and Outdated Components; CISA Known Exploited Vulnerabilities (KEV)</p>
+          <p class="ref"><b>References:</b> OWASP A06:2021 Vulnerable and Outdated Components; CISA Known Exploited Vulnerabilities (KEV)</p>
         </div>
         <div class="finding" id="alert-4">
           <h3><span class="badge" style="background:#e8710a">HIGH</span>
               SAK-004 — Kredensial/secret bocor di source/aset</h3>
           <p><b>Severity:</b> HIGH &nbsp;·&nbsp;
-             <b>CVSS v3.1 (indikatif):</b> 8.6 — CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N &nbsp;·&nbsp;
-             <b>Keyakinan:</b> Tinggi &nbsp;·&nbsp;
-             <b>Status:</b> Terbuka</p>
-          <p><b>Sumber/plugin:</b> recon (<code>leaked-secret</code>)
+             <b>CVSS v3.1 (indicative):</b> 8.6 — CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> recon (<code>leaked-secret</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> -</p>
-          <p><b>Deskripsi.</b> Kredensial/secret (API key, token, password) terdeteksi di source atau aset (trufflehog), berpotensi ter-commit ke repository.</p>
+          <p><b>Description.</b> Kredensial/secret (API key, token, password) terdeteksi di source atau aset (trufflehog), berpotensi ter-commit ke repository.</p>
           <p><b>Instance yang diuji (1):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>Endpoint diuji (bukti)</th>
-            <th>Konteks</th><th>HTTP</th><th>Catatan</th></tr></thead>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
             <tbody><tr><td>1</td><td><code>app/config/prod.py</code></td><td>secret: AWS Access Key</td><td>-</td><td>terverifikasi di app/config/prod.py — kredensial ter-commit ke repository.</td></tr></tbody></table>
-          <p><b>Dampak.</b> Secret yang bocor dapat dipakai menyalahgunakan layanan pihak ketiga, mengakses data, atau pivot ke sistem internal.</p>
-          <p><b>Justifikasi severity.</b> Likelihood tinggi (mudah ditemukan via scanner otomatis) x Impact tinggi (akses langsung ke layanan/data). Terverifikasi = High.</p>
+          <p><b>Impact.</b> Secret yang bocor dapat dipakai menyalahgunakan layanan pihak ketiga, mengakses data, atau pivot ke sistem internal.</p>
+          <p><b>Severity justification.</b> Likelihood tinggi (mudah ditemukan via scanner otomatis) x Impact tinggi (akses langsung ke layanan/data). Terverifikasi = High.</p>
           <p><b>Rekomendasi & contoh solusi.</b></p><ul><li>Cabut (revoke) dan rotasi segera secret yang bocor; anggap sudah terkompromi.</li><li>Hapus secret dari riwayat git (git filter-repo/BFG), bukan hanya commit terbaru.</li><li>Pindahkan secret ke environment variable / secret manager; jangan commit ke repo.</li><li>Pasang pre-commit hook (gitleaks/trufflehog) untuk mencegah kebocoran berulang.</li></ul>
-          <p class="ref"><b>Referensi:</b> OWASP A07:2021 Identification and Authentication Failures; CWE-798 Use of Hard-coded Credentials; OWASP ASVS V2.10</p>
+          <p class="ref"><b>References:</b> OWASP A07:2021 Identification and Authentication Failures; CWE-798 Use of Hard-coded Credentials; OWASP ASVS V2.10</p>
         </div>
         <div class="finding" id="alert-5">
           <h3><span class="badge" style="background:#d4a017">MEDIUM</span>
               SAK-005 — CORS salah konfigurasi</h3>
           <p><b>Severity:</b> MEDIUM &nbsp;·&nbsp;
-             <b>CVSS v3.1 (indikatif):</b> 6.5 — CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N &nbsp;·&nbsp;
-             <b>Keyakinan:</b> Tinggi &nbsp;·&nbsp;
-             <b>Status:</b> Terbuka</p>
-          <p><b>Sumber/plugin:</b> cors (<code>cors-misconfig</code>)
+             <b>CVSS v3.1 (indicative):</b> 6.5 — CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> cors (<code>cors-misconfig</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> -</p>
-          <p><b>Deskripsi.</b> Konfigurasi CORS terlalu longgar: server memantulkan Origin apa pun ke Access-Control-Allow-Origin, atau memadukan wildcard dengan Access-Control-Allow-Credentials, atau menerima Origin &#x27;null&#x27;.</p>
+          <p><b>Description.</b> Konfigurasi CORS terlalu longgar: server memantulkan Origin apa pun ke Access-Control-Allow-Origin, atau memadukan wildcard dengan Access-Control-Allow-Credentials, atau menerima Origin &#x27;null&#x27;.</p>
           <p><b>Instance yang diuji (1):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>Endpoint diuji (bukti)</th>
-            <th>Konteks</th><th>HTTP</th><th>Catatan</th></tr></thead>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
             <tbody><tr><td>1</td><td><code>GET https://dev.contoh.example/api/profil</code></td><td>ACAO merefleksikan Origin + ACAC: true</td><td>200</td><td>CORS mengizinkan kredensial lintas-origin arbitrer.</td></tr></tbody></table>
-          <p><b>Dampak.</b> Situs jahat yang dibuka korban bisa mengirim request berkredensial ke API dan membaca responsnya — pencurian data terautentikasi lintas-origin.</p>
-          <p><b>Justifikasi severity.</b> Likelihood sedang (butuh korban buka situs jahat sambil login) x Impact tinggi (baca data terautentikasi).</p>
+          <p><b>Impact.</b> Situs jahat yang dibuka korban bisa mengirim request berkredensial ke API dan membaca responsnya — pencurian data terautentikasi lintas-origin.</p>
+          <p><b>Severity justification.</b> Likelihood sedang (butuh korban buka situs jahat sambil login) x Impact tinggi (baca data terautentikasi).</p>
           <p><b>Rekomendasi & contoh solusi.</b></p><ul><li>Jangan pantulkan Origin mentah. Pakai allowlist origin yang tepercaya saja.</li><li>Contoh (pola backend):</li><pre>    if (allowlist.includes(origin)) resp.header(&#x27;Access-Control-Allow-Origin&#x27;, origin);</pre><li>Kalau butuh Access-Control-Allow-Credentials: true, Origin WAJIB spesifik, bukan &#x27;*&#x27; dan bukan hasil pantulan sembarangan.</li><li>Tolak Origin &#x27;null&#x27;. Batasi method &amp; header yang diizinkan seperlunya.</li></ul>
-          <p class="ref"><b>Referensi:</b> OWASP A05:2021 Security Misconfiguration; OWASP ASVS V14 Configuration; BSSN Perban No.4/2021 huruf h (keamanan komunikasi)</p>
+          <p class="ref"><b>References:</b> OWASP A05:2021 Security Misconfiguration; OWASP ASVS V14 Configuration; BSSN Perban No.4/2021 huruf h (keamanan komunikasi)</p>
         </div>
         <div class="finding" id="alert-6">
           <h3><span class="badge" style="background:#2f6feb">LOW</span>
               SAK-006 — Header keamanan tidak diset</h3>
           <p><b>Severity:</b> LOW &nbsp;·&nbsp;
-             <b>CVSS v3.1 (indikatif):</b> 3.7 — CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N &nbsp;·&nbsp;
-             <b>Keyakinan:</b> Tinggi &nbsp;·&nbsp;
-             <b>Status:</b> Terbuka</p>
-          <p><b>Sumber/plugin:</b> headers (<code>missing-header</code>)
+             <b>CVSS v3.1 (indicative):</b> 3.7 — CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> headers (<code>missing-header</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> -</p>
-          <p><b>Deskripsi.</b> Security header respons tidak dikonfigurasi (atau header pembocor info seperti Server/X-Powered-By masih tampil).</p>
+          <p><b>Description.</b> Security header respons tidak dikonfigurasi (atau header pembocor info seperti Server/X-Powered-By masih tampil).</p>
           <p><b>Instance yang diuji (1):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>Endpoint diuji (bukti)</th>
-            <th>Konteks</th><th>HTTP</th><th>Catatan</th></tr></thead>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
             <tbody><tr><td>1</td><td><code>GET https://dev.contoh.example/</code></td><td>Content-Security-Policy tidak diset</td><td>200</td><td>Header CSP tidak ada — mitigasi XSS berkurang.</td></tr></tbody></table>
-          <p><b>Dampak.</b> Memudahkan clickjacking, MIME sniffing, XSS, dan fingerprinting server.</p>
-          <p><b>Justifikasi severity.</b> Likelihood rendah–sedang x Impact rendah (umumnya enabler, bukan celah tunggal).</p>
+          <p><b>Impact.</b> Memudahkan clickjacking, MIME sniffing, XSS, dan fingerprinting server.</p>
+          <p><b>Severity justification.</b> Likelihood rendah–sedang x Impact rendah (umumnya enabler, bukan celah tunggal).</p>
           <p><b>Rekomendasi & contoh solusi.</b></p><ul><li>Set header di reverse proxy/framework:</li><pre>    Strict-Transport-Security: max-age=31536000; includeSubDomains
     Content-Security-Policy: default-src &#x27;self&#x27;
     X-Content-Type-Options: nosniff
     X-Frame-Options: DENY
     Referrer-Policy: strict-origin-when-cross-origin</pre><li>Kosongkan/hapus header Server dan X-Powered-By.</li></ul>
-          <p class="ref"><b>Referensi:</b> OWASP A05:2021 Security Misconfiguration; OWASP Secure Headers Project</p>
+          <p class="ref"><b>References:</b> OWASP A05:2021 Security Misconfiguration; OWASP Secure Headers Project</p>
         </div>
-<h2>Kontrol yang Lolos (PASS: 2)</h2><p>Pemeriksaan yang diuji dan berperilaku benar — bukan temuan; bukti cakupan uji.</p><table><thead><tr><th>Pemeriksaan</th><th>Modul</th><th>Endpoint diuji</th><th>HTTP</th></tr></thead><tbody><tr><td>GET /api/admin/users (role admin)</td><td>authz-matrix</td><td><code>GET https://dev.contoh.example/api/admin/users</code></td><td>200</td></tr><tr><td>Strict-Transport-Security diset</td><td>headers</td><td><code>GET https://dev.contoh.example/</code></td><td>200</td></tr></tbody></table>
+<h2>Kontrol yang Lolos (PASS: 2)</h2><p>Pemeriksaan yang diuji dan berperilaku benar — bukan temuan; bukti cakupan uji.</p><table><thead><tr><th>Pemeriksaan</th><th>Modul</th><th>Tested endpoint</th><th>HTTP</th></tr></thead><tbody><tr><td>GET /api/admin/users (role admin)</td><td>authz-matrix</td><td><code>GET https://dev.contoh.example/api/admin/users</code></td><td>200</td></tr><tr><td>Strict-Transport-Security diset</td><td>headers</td><td><code>GET https://dev.contoh.example/</code></td><td>200</td></tr></tbody></table>
 <h2>5. Daftar CVE</h2>
 <table><thead><tr><th>CVE</th><th>Paket/Lokasi</th><th>Severity</th></tr></thead><tbody><tr><td><a href='https://nvd.nist.gov/vuln/detail/CVE-2026-123633' target='_blank' rel='noopener'>CVE-2026-123633</a></td><td>Versi rentan: nginx 1.18.0</td><td><span class='badge' style='background:#e8710a'>HIGH</span></td></tr></tbody></table>
 <h2>6. Lampiran</h2>

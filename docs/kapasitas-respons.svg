@@ -1,0 +1,47 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Komposisi response per tahap</title><desc id='d'>Persentase response menurut kelas status HTTP; timeout berarti koneksi gagal atau tidak dijawab.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Komposisi response per tahap</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>20</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>40</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>60</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>80</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>100</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Persentase (%)</text>
+<rect x='90.3' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (10)</title></rect>
+<rect x='184.9' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (20)</title></rect>
+<rect x='279.4' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (40)</title></rect>
+<rect x='374.0' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (80)</title></rect>
+<rect x='468.6' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (120)</title></rect>
+<rect x='563.1' y='49.0' width='54.0' height='267.0' fill='#009E73'><title>2xx/3xx: 99.6 (160)</title></rect>
+<rect x='563.1' y='48.0' width='54.0' height='1.0' fill='#D55E00'><title>5xx: 0.4 (160)</title></rect>
+<rect x='657.7' y='56.8' width='54.0' height='259.2' fill='#009E73'><title>2xx/3xx: 96.7 (200)</title></rect>
+<rect x='657.7' y='48.0' width='54.0' height='8.8' fill='#D55E00'><title>5xx: 3.3 (200)</title></rect>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#009E73'/>
+<text x='87' y='374' font-size='11' fill='#333'>2xx/3xx</text>
+<rect x='140.8' y='364' width='12' height='12' rx='2' fill='#56B4E9'/>
+<text x='157.8' y='374' font-size='11' fill='#333'>4xx</text>
+<rect x='186.0' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='203.0' y='374' font-size='11' fill='#333'>Dibatasi (429)</text>
+<rect x='301.6' y='364' width='12' height='12' rx='2' fill='#D55E00'/>
+<text x='318.6' y='374' font-size='11' fill='#333'>5xx</text>
+<rect x='346.8' y='364' width='12' height='12' rx='2' fill='#CC79A7'/>
+<text x='363.8' y='374' font-size='11' fill='#333'>Timeout</text>
+</svg>
