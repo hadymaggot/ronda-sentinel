@@ -112,6 +112,17 @@ $env:AUTHZ_ADMIN_PASS = "..."
 Der erste Block gilt für Linux/macOS, der zweite für Windows PowerShell.
 Für ZAP hinter einem Login setzen Sie `ZAP_AUTH_HEADER` auf `Authorization: Bearer <token>`.
 
+Um nichts erneut einzutippen, kopiert `init` `config/env.example` als `.env` in den Projektordner; tragen Sie die Werte ohne Anführungszeichen ein. Vor dem Kopieren trägt `init` `.env` in die `.gitignore` des Projektordners ein und prüft sie mit `git check-ignore`, wenn der Ordner in einem Git-Repository liegt. Wird `.env` dennoch nicht ignoriert (z. B. durch eine Negationsregel oder eine bereits committete Datei), gibt `init` eine Warnung aus; beheben Sie das, bevor Sie Zugangsdaten eintragen. Dieselbe `.gitignore`-Prüfung läuft bei jedem Aufruf von `audit.py --project`, sobald `.env` existiert, sodass auch ältere Projekte geschützt sind; eine vorhandene `.gitignore` erhält nur eine Zeile `.env`, eine fehlende wird angelegt.
+`audit.py` liest `.env` nicht selbst; laden Sie die Datei vor dem Audit in die Terminalsitzung:
+
+```
+set -a; . projects/<name>/.env; set +a
+```
+
+```
+Get-Content projects\<name>\.env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+```
+
 ### Authentifizierung
 
 | Modus | Konfiguration |
@@ -393,7 +404,7 @@ Um einen Befund aus einem Pentest-Bericht abzusichern, siehe [temuan-to-test-map
 | Sanctum-Login schlägt mit 500 „Session store not set" fehl | `auth.sanctum.origin` stimmt nicht mit `SANCTUM_STATEFUL_DOMAINS` des Servers überein. |
 | Login schlägt trotz korrekter Zugangsdaten fehl | Umgebungsvariable nicht gesetzt (leerer Wert). Im selben Terminal setzen. |
 | Viele Login-Requests mit 429 abgelehnt | Rate Limit des Ziels. Pause zwischen den Requests einlegen. |
-| Zertifikatsfehler bei Dev-Ziel mit selbstsigniertem Zertifikat | `SAK_INSECURE_TLS=1` setzen (gilt für `headers` und die Python-Runner; nicht für ZAP und `tls`). |
+| Zertifikatsfehler bei Dev-Ziel mit selbstsigniertem Zertifikat | Speichern Sie das Serverzertifikat als PEM-Datei und setzen Sie `REQUESTS_CA_BUNDLE=<datei>.pem`; die Prüfung bleibt aktiv und gilt für alle Python-Runner. `SAK_INSECURE_TLS=1` schaltet die Prüfung nur in `headers` und einigen Runnern ab. Beides gilt nicht für ZAP und `tls`. |
 | `clientleak` überspringt die Browser-Prüfung | Playwright ist nicht installiert (optional). |
 | `semgrep` überschreitet das Zeitlimit | `semgrep_paths` einengen oder `semgrep_timeout_minutes` erhöhen. |
 | Seltsamer Text wie `^[[32m` oder gar keine Farbe | Terminal unterstützt kein ANSI: `--no-color` verwenden. Keine Farbe, weil die Ausgabe umgeleitet ist oder das Terminal nicht erkannt wird: `--color always` verwenden und sicherstellen, dass `NO_COLOR` nicht gesetzt ist. |

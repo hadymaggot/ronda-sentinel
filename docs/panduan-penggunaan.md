@@ -112,6 +112,17 @@ $env:AUTHZ_ADMIN_PASS = "..."
 Baris pertama untuk Linux/macOS, baris kedua untuk Windows PowerShell.
 Untuk ZAP di balik *login*, set `ZAP_AUTH_HEADER` berisi `Authorization: Bearer <token>`.
 
+Agar tidak mengetik ulang, `init` menyalin `config/env.example` menjadi `.env` di folder proyek; isi nilainya tanpa tanda kutip. Sebelum menyalin, `init` mencantumkan `.env` di `.gitignore` folder proyek dan, bila folder itu berada di dalam repo git, memeriksanya dengan `git check-ignore`. Bila `.env` ternyata tidak diabaikan (mis. ada aturan negasi atau berkas sudah ter-commit), `init` menampilkan peringatan; perbaiki dulu sebelum mengisi kredensial. Pemeriksaan `.gitignore` yang sama dijalankan setiap kali `audit.py --project` dipakai dan `.env` sudah ada, sehingga proyek lama ikut terlindungi; `.gitignore` yang sudah ada hanya ditambah satu baris `.env`, dan dibuat baru bila belum ada.
+`audit.py` tidak membaca `.env` sendiri, jadi muat berkas itu ke sesi terminal sebelum audit:
+
+```
+set -a; . projects/<name>/.env; set +a
+```
+
+```
+Get-Content projects\<name>\.env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+```
+
 ### Autentikasi
 
 | Mode | Isi config |
@@ -393,7 +404,7 @@ Untuk mengunci temuan dari laporan pentest, lihat [temuan-to-test-mapping.md](te
 | *Login* Sanctum gagal 500 "*Session* store not set" | `auth.sanctum.origin` tidak cocok dengan `SANCTUM_STATEFUL_DOMAINS` server. |
 | *Login* gagal padahal kredensial benar | Environment variable belum diset (nilai kosong). Set di terminal yang sama. |
 | Banyak *request login* tertolak 429 | *Rate limit* target. Beri jeda antar-request. |
-| *Error* sertifikat pada target dev dengan self-signed certificate | Set `SAK_INSECURE_TLS=1` (berlaku untuk `headers` dan runner Python; tidak untuk ZAP dan `tls`). |
+| *Error* sertifikat pada target dev dengan self-signed certificate | Simpan sertifikat server sebagai berkas PEM lalu set `REQUESTS_CA_BUNDLE=<berkas>.pem`; verifikasi tetap aktif dan berlaku untuk semua runner Python. `SAK_INSECURE_TLS=1` hanya mematikan verifikasi pada `headers` dan sebagian runner. Keduanya tidak berlaku untuk ZAP dan `tls`. |
 | `clientleak` melewati pemeriksaan browser | Playwright belum terpasang (opsional). |
 | `semgrep` melewati batas waktu | Persempit `semgrep_paths` atau naikkan `semgrep_timeout_minutes`. |
 | Teks aneh seperti `^[[32m`, atau tidak ada warna sama sekali | Terminal tidak mendukung ANSI: gunakan `--no-color`. Warna tidak muncul karena keluaran dialihkan atau terminal tidak terdeteksi: gunakan `--color always` dan pastikan `NO_COLOR` tidak diset. |

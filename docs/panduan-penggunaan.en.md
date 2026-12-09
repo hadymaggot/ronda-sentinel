@@ -112,6 +112,17 @@ $env:AUTHZ_ADMIN_PASS = "..."
 The first block is for Linux/macOS, the second for Windows PowerShell.
 For ZAP behind a login, set `ZAP_AUTH_HEADER` to `Authorization: Bearer <token>`.
 
+To avoid retyping, `init` copies `config/env.example` to `.env` in the project folder; fill in the values without quotes. Before copying, `init` lists `.env` in the project folder's `.gitignore` and, when the folder is inside a git repository, checks it with `git check-ignore`. If `.env` turns out not to be ignored (e.g. a negation rule or an already committed file), `init` prints a warning; fix it before entering credentials. The same `.gitignore` check runs every time `audit.py --project` is used and `.env` exists, so older projects are covered too; an existing `.gitignore` only gets one `.env` line, and a missing one is created.
+`audit.py` does not read `.env` by itself, so load the file into the terminal session before the audit:
+
+```
+set -a; . projects/<name>/.env; set +a
+```
+
+```
+Get-Content projects\<name>\.env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+```
+
 ### Authentication
 
 | Mode | Config |
@@ -393,7 +404,7 @@ To lock in a finding from a pentest report, see [temuan-to-test-mapping.en.md](t
 | Sanctum login fails with 500 "Session store not set" | `auth.sanctum.origin` does not match the server's `SANCTUM_STATEFUL_DOMAINS`. |
 | Login fails although credentials are correct | Environment variable not set (empty value). Set it in the same terminal. |
 | Many login requests rejected with 429 | Target rate limit. Add a delay between requests. |
-| Certificate error on a dev target with a self-signed certificate | Set `SAK_INSECURE_TLS=1` (applies to `headers` and the Python runners; not to ZAP and `tls`). |
+| Certificate error on a dev target with a self-signed certificate | Save the server certificate as a PEM file and set `REQUESTS_CA_BUNDLE=<file>.pem`; verification stays on and it applies to every Python runner. `SAK_INSECURE_TLS=1` only turns verification off in `headers` and some runners. Neither applies to ZAP and `tls`. |
 | `clientleak` skips the browser check | Playwright is not installed (optional). |
 | `semgrep` exceeds its time limit | Narrow `semgrep_paths` or raise `semgrep_timeout_minutes`. |
 | Odd text such as `^[[32m`, or no color at all | Terminal does not support ANSI: use `--no-color`. No color because output is redirected or the terminal is not detected: use `--color always` and make sure `NO_COLOR` is not set. |
