@@ -1,6 +1,7 @@
 """Guard: identifiers and schema keys in the kit code must be English."""
 import ast
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,9 +97,22 @@ def _is_indonesian(text):
     return len(set(re.findall(r"[a-z]+", text.lower())) & STRONG) >= 2
 
 
+def _tracked(pattern):
+    """Tracked or new (not ignored) files that match `pattern`. Gitignored local data (projects/, live
+    module configs, reports) belongs to the user and is not part of the kit's code. Falls back
+    to a filesystem walk when git is unavailable (e.g. a zip download)."""
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others",
+                              "--exclude-standard", "--", pattern, f"**/{pattern}"],
+                             capture_output=True, text=True, check=True).stdout
+        return sorted({ROOT / rel for rel in out.split("\0") if rel})
+    except (OSError, subprocess.CalledProcessError):
+        skip = {"__pycache__", ".venv", "node_modules", "worktrees", "projects", "reports"}
+        return [p for p in ROOT.rglob(pattern) if not skip & set(p.relative_to(ROOT).parts)]
+
+
 def _py_files():
-    skip = {"__pycache__", ".venv", "node_modules", "worktrees"}
-    return [p for p in ROOT.rglob("*.py") if not skip & set(p.parts)]
+    return [p for p in _tracked("*.py") if p.exists()]
 
 
 def test_python_comments_and_docstrings_are_english():
@@ -124,10 +138,9 @@ def test_python_comments_and_docstrings_are_english():
 def test_other_file_comments_are_english():
     bad = []
     patterns = [("*.yml", "#"), ("*.yaml", "#"), ("Makefile", "#"), ("*.ps1", "#"), ("*.ts", "//")]
-    skip = {"node_modules", ".venv", "worktrees", "reports"}
     for pat, marker in patterns:
-        for f in ROOT.rglob(pat):
-            if skip & set(f.parts) or f.name == "glosarium.yml":           # glossaries list Indonesian words on purpose
+        for f in _tracked(pat):
+            if not f.exists() or f.name == "glosarium.yml":           # glossaries list Indonesian words on purpose
                 continue
             for i, ln in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
                 s = ln.strip()
