@@ -1023,15 +1023,21 @@ class Modules:
         targets = {"name": f"{ctx.cfg.get('project.name')} ({ctx.target_name})", "base_url": ctx.base,
                    "openapi": self.spec, "tls_host": "" if self.stack_target else re.sub(r"^https?://", "", ctx.base).split("/")[0],
                    "header_probe_path": "/", "report": {"language": ctx.language}}
-        if self.stack_target:
-            targets["code_path"] = ctx.repo.as_posix()
-            semgrep = ctx.cfg.module("deps", ctx.target_name).get("semgrep") or {}
-            if semgrep.get("paths"):
-                targets["semgrep_paths"] = semgrep["paths"]
-            if semgrep.get("exclude"):
-                targets["semgrep_exclude"] = semgrep["exclude"]
-            targets["semgrep_timeout_minutes"] = semgrep.get("timeout_minutes", 25)
+        targets.update(self.source_settings())
         ctx.write_yaml(ctx.project, "config/targets.yml", targets)
+
+    def source_settings(self) -> dict:
+        """Source scanner settings. gitleaks and semgrep read the application repo for every
+        target kind; without code_path they would scan the kit's own directory."""
+        ctx = self.ctx
+        out = {"code_path": ctx.repo.as_posix()}
+        semgrep = ctx.cfg.module("deps", ctx.target_name).get("semgrep") or {}
+        if semgrep.get("paths"):
+            out["semgrep_paths"] = semgrep["paths"]
+        if semgrep.get("exclude"):
+            out["semgrep_exclude"] = semgrep["exclude"]
+        out["semgrep_timeout_minutes"] = semgrep.get("timeout_minutes", 25)
+        return out
 
     def openapi_location(self) -> str:
         ctx = self.ctx
