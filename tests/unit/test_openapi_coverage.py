@@ -125,6 +125,26 @@ def test_open_without_declaration_and_outside_allowlist():
     assert "/rahasia" in f[0]["check"]            # /health is in the default allowlist
 
 
+def test_explicitly_public_and_open_is_as_declared_not_a_finding():
+    spec = {"security": [{"cookieAuth": []}],
+            "paths": {"/public/recap": {"get": {"security": []}}, "/laporan": {"get": {}}}}
+    rows, _ = _run(spec, {"/public/recap": 200})
+    assert not [r for r in rows if not r["ok"]]
+    info = next(r for r in rows if "sesuai deklarasi" in r["check"])
+    assert info["ok"] and "1 operasi GET" in info["note"] and "/public/recap" in info["note"]
+    summary = next(r for r in rows if r["check"].endswith("penegakan autentikasi (GET)"))
+    assert "1 publik (allowlist atau `security: []`)" in summary["note"]
+
+
+def test_open_without_any_declaration_is_still_a_finding():
+    # No global security and no per-operation security: nothing declares the intent.
+    spec = {"paths": {"/rahasia": {"get": {}}}}
+    rows, _ = _run(spec, {"/rahasia": 200})
+    f = [r for r in rows if not r["ok"]]
+    assert len(f) == 1 and f[0]["kind"] == "unauthenticated-endpoint"
+    assert not any("sesuai deklarasi" in r["check"] for r in rows)
+
+
 def test_inaccurate_spec_is_aggregated():
     spec = {"paths": {"/a": {"get": {}}, "/b": {"get": {}}, "/c": {"get": {}}}}
     rows, _ = _run(spec, {})                                    # all 401, no declarations
