@@ -656,14 +656,26 @@ def evaluate_attempt_limit(results, cfg):
         return {**base, "status": results[accepted[0] - 1][0], "ok": False,
                 "note": f"Jawaban yang sengaja salah DITERIMA pada percobaan ke-{accepted[0]}: server "
                         "tidak memvalidasi posisi dengan benar."}
-    after = results[max_attempts:]
-    hit = next((i for i, (st, body) in enumerate(after, max_attempts + 1)
-                if st in limit_statuses or re.search(limit_regex, body or "", re.I)), None)
+    def limited(st, body):
+        return st in limit_statuses or bool(re.search(limit_regex, body or "", re.I))
+
+    # Look at every attempt, not only those past max_attempts: a server that is stricter than
+    # the configured limit (e.g. one answer per challenge) must be reported as such.
+    hit = next((i for i, (st, body) in enumerate(results, 1) if limited(st, body)), None)
     if hit is not None:
         st = results[hit - 1][0]
+        reopened = next((i for i, (s, b) in enumerate(results[hit:], hit + 1)
+                         if s is not None and not limited(s, b)), None)
+        if reopened is not None:
+            return {**base, "status": results[reopened - 1][0], "ok": False,
+                    "note": f"Tantangan sempat ditolak pada percobaan ke-{hit} (HTTP {st}), tetapi "
+                            f"percobaan ke-{reopened} kembali diproses (HTTP {results[reopened - 1][0]}): "
+                            "pembatalan tidak permanen."}
+        wrong = hit - 1
+        when = (f"setelah {wrong} jawaban salah" if wrong else "sejak percobaan pertama")
         return {**base, "status": st, "ok": True,
-                "note": f"Tantangan dibatalkan setelah {max_attempts} jawaban salah (percobaan ke-{hit}: "
-                        f"HTTP {st})."}
+                "note": f"Tantangan dibatalkan {when} (percobaan ke-{hit}: HTTP {st}); "
+                        f"batas yang diuji: {max_attempts} jawaban salah."}
     codes = ", ".join(str(st) for st, _ in results)
     return {**base, "status": results[-1][0] if results else None, "ok": False,
             "note": f"{len(results)} jawaban salah pada satu tantangan tidak membatalkannya (HTTP {codes}): "
