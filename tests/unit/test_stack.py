@@ -73,9 +73,9 @@ def test_tool_versions_come_from_the_tool_output(tmp_path):
     write(tmp_path, "semgrep.json", {"version": "1.99.0", "results": []})
     tools = {t["tool"]: t["version"] for t in S.collect(tmp_path)["tools"]}
     assert tools["OWASP ZAP"] == "2.17.0" and tools["Trivy"] == "0.58.1" and tools["semgrep"] == "1.99.0"
-    assert "Security Audit Kit" in tools and "Python" in tools
+    assert "Ronda Sentinel" in tools and "Python" in tools
     only = {t["tool"] for t in S.collect(tmp_path, scanners=False)["tools"]}
-    assert only == {"Security Audit Kit", "Python"}
+    assert only == {"Ronda Sentinel", "Python"}
 
 
 def test_redaction_masks_versions_but_keeps_names_and_protocol_facts(tmp_path):

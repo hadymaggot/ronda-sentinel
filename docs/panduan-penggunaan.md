@@ -2,7 +2,7 @@
 
 # Panduan Penggunaan
 
-Panduan langkah demi langkah menjalankan Security Audit Kit, dari instalasi sampai membaca laporan.
+Panduan langkah demi langkah menjalankan Ronda Sentinel, dari instalasi sampai membaca laporan.
 Semua perintah memakai satu entry point, `python audit.py <modul>`, identik di Windows dan Linux.
 
 > Hanya untuk sistem milik sendiri atau sistem yang Anda miliki izin tertulis untuk diuji.
@@ -328,7 +328,7 @@ python audit.py --project acme-h1 clientleak
 ### Operator dan perusahaan di laporan
 
 Baris "Operator" pada laporan HTML, Markdown, dan slide berasal dari blok `report:` di `targets.yml`.
-Baris "Alat" menampilkan nama Security Audit Kit.
+Baris "Alat" menampilkan nama Ronda Sentinel.
 
 ```yaml
 report:

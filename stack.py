@@ -170,7 +170,7 @@ def collect_tools(d: Path, scanners=True) -> list:
         if scanners and (d / fname).exists():
             tools.append({"tool": tool, "version": f"image {image}", "source": fname})
     kit = kit_version()
-    tools.append({"tool": "Security Audit Kit", "version": kit or "-", "source": "CITATION.cff"})
+    tools.append({"tool": "Ronda Sentinel", "version": kit or "-", "source": "CITATION.cff"})
     tools.append({"tool": "Python", "version": ".".join(str(x) for x in sys.version_info[:3]), "source": "runtime"})
     return tools
 

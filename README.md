@@ -1,12 +1,14 @@
 **<img src="https://flagcdn.com/id.svg" width="18" alt="ID"> Indonesia** · [<img src="https://flagcdn.com/gb.svg" width="18" alt="EN"> English](README.en.md) · [<img src="https://flagcdn.com/de.svg" width="18" alt="DE"> Deutsch](README.de.md)
 
-# Security Audit Kit
+# Ronda Sentinel by WRT
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)
 [![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/security-audit-kit/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/security-audit-kit/actions/workflows/ci.yml)
 [![Sponsor di GitHub](https://img.shields.io/badge/Sponsor_di-GitHub-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/hadymaggot)
 [![Dukung di Saweria](https://img.shields.io/badge/Dukung_di-Saweria-faae2b?style=flat&logo=buymeacoffee&logoColor=black)](https://saweria.co/hadymaggot)
+
+**Pemeriksaan Keamanan Berkala** (sebelumnya bernama Security Audit Kit).
 
 Toolkit security testing berbasis *file* config untuk web app: mengubah temuan pentest menjadi automated test, lalu menyusun hasilnya menjadi report yang dapat dipertanggungjawabkan.
 

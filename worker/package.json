@@ -2,7 +2,7 @@
   "name": "security-audit-kit-scanner",
   "version": "1.0.0",
   "private": true,
-  "description": "Open scanner (pasif) untuk Security Audit Kit — Cloudflare Worker.",
+  "description": "Open scanner (pasif) untuk Ronda Sentinel — Cloudflare Worker.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

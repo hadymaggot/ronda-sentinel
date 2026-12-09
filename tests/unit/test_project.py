@@ -251,8 +251,8 @@ def test_report_reads_project_targets_and_writes_operator(tmp_path, monkeypatch)
     html = RFN.current(out, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
     slides = RFN.current(out, RFN.PENTEST_SLIDES, "html").read_text(encoding="utf-8")
     assert "| Operator | Budi — PT Contoh |" in md and "Disusun oleh" not in md
-    assert "| Alat | Security Audit Kit |" in md and "hadymaggot" not in md   # tool name only, no credit line
-    assert "<td>Operator</td><td>Budi — PT Contoh</td>" in html and "<td>Alat</td><td>Security Audit Kit</td>" in html
+    assert "| Alat | Ronda Sentinel by WRT |" in md and "hadymaggot" not in md   # tool name only, no credit line
+    assert "<td>Operator</td><td>Budi — PT Contoh</td>" in html and "<td>Alat</td><td>Ronda Sentinel by WRT</td>" in html
     assert "hadymaggot" not in html and "Dibuat pada" in html
     assert "PT Contoh · Dibuat" in html                                     # organization in the header
     assert "Operator Budi — PT Contoh" in slides

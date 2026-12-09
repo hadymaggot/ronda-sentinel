@@ -4,9 +4,9 @@
     "aria_nav": "Navigation"
   },
   "index": {
-    "title": "Security Audit Kit — web/API security testing toolkit (DAST + SCA)",
-    "meta_desc": "Security Audit Kit: cross-platform, configuration-driven web/API security testing automation. DAST modules (access control, upload, injection, CORS, and more) and SCA (CVE, SAST, secrets), non-destructive with automatic rollback, consultant-grade reports. Open source, Apache-2.0.",
-    "og_title": "Security Audit Kit — web/API security testing toolkit",
+    "title": "Ronda Sentinel by WRT — web/API security testing toolkit (DAST + SCA)",
+    "meta_desc": "Ronda Sentinel: cross-platform, configuration-driven web/API security testing automation. DAST modules (access control, upload, injection, CORS, and more) and SCA (CVE, SAST, secrets), non-destructive with automatic rollback, consultant-grade reports. Open source, Apache-2.0.",
+    "og_title": "Ronda Sentinel by WRT — web/API security testing toolkit",
     "og_desc": "DAST + SCA, configuration-driven, non-destructive with automatic rollback, consultant-grade reports. Open source.",
     "ld_desc": "Web/API security testing automation toolkit (DAST + SCA), configuration-driven, non-destructive with automatic rollback, consultant-grade reports.",
     "aria_close_box": "Close box",
@@ -34,7 +34,7 @@
     "copied": "Copied",
     "copy_fail": "Failed",
     "hint": "type <span style='color:var(--primary)'>help</span> for help.",
-    "help_title": "passive open scanner (Security Audit Kit)",
+    "help_title": "passive open scanner (Ronda Sentinel)",
     "h_usage": "USAGE",
     "h_scan": "scan a target, e.g. scan https://example.com",
     "h_url": "(same — the word 'scan' is optional)",
@@ -78,7 +78,7 @@
     "r_title": "Passive Scan Report",
     "r_badge": "PASSIVE · NON-INTRUSIVE",
     "r_lead": "<b>{n}</b> findings out of <b>{m}</b> passive checks on <code>{t}</code>.",
-    "r_footer": "Made by <b>hadymaggot</b> · Security Audit Kit · passive checks, not a substitute for an in-depth audit.",
+    "r_footer": "Made by <b>hadymaggot</b> · Ronda Sentinel · passive checks, not a substitute for an in-depth audit.",
     "me_title": "Show my location",
     "me_consent": "Show your location on the map? Your browser will ask for permission. After you allow it, this page looks up your public IP address and approximate city through the public GeoJS service, and zooming in loads street tiles from Esri. Nothing is sent to this site's server or stored; the photo stays in this browser.",
     "me_allow": "Allow",
@@ -101,10 +101,10 @@
     "aria_hide_pin": "Hide pin"
   },
   "scan": {
-    "title": "Open Scanner (passive) — Security Audit Kit",
+    "title": "Open Scanner (passive) — Ronda Sentinel",
     "meta_desc": "Free passive security check: security headers, cookie flags, CORS misconfiguration, and vulnerable server versions (CVE) from the banner. Non-intrusive, like securityheaders.com.",
     "h1": "Open Scanner — passive check",
-    "sub": "Security Audit Kit · by hadymaggot",
+    "sub": "Ronda Sentinel · by hadymaggot",
     "note": "<b>Non-intrusive.</b> Only reads responses that are already publicly served — security headers, cookie flags, CORS, and the <code>Server</code>/<code>X-Powered-By</code> banner &rarr; CVE. It does <b>not</b> send attack payloads, write data, or brute-force (like securityheaders.com / SSL Labs). For in-depth testing, use the <a href=\"https://github.com/hadymaggot/security-audit-kit\">CLI</a> on targets you <b>own or are authorized to test</b>.",
     "placeholder": "https://your-site.example",
     "btn_scan": "Scan",

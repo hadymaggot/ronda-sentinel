@@ -4,9 +4,9 @@
     "aria_nav": "Navigasi"
   },
   "index": {
-    "title": "Security Audit Kit — toolkit uji keamanan web/API (DAST + SCA)",
-    "meta_desc": "Security Audit Kit: toolkit otomatisasi security testing web/API lintas sistem operasi, berbasis konfigurasi. Modul DAST (access control, upload, injection, CORS, dsb.) dan SCA (CVE, SAST, secret), non-destruktif dengan rollback otomatis, laporan berstandar konsultan. Open-source, Apache-2.0.",
-    "og_title": "Security Audit Kit — toolkit uji keamanan web/API",
+    "title": "Ronda Sentinel by WRT — toolkit uji keamanan web/API (DAST + SCA)",
+    "meta_desc": "Ronda Sentinel: toolkit otomatisasi security testing web/API lintas sistem operasi, berbasis konfigurasi. Modul DAST (access control, upload, injection, CORS, dsb.) dan SCA (CVE, SAST, secret), non-destruktif dengan rollback otomatis, laporan berstandar konsultan. Open-source, Apache-2.0.",
+    "og_title": "Ronda Sentinel by WRT — toolkit uji keamanan web/API",
     "og_desc": "DAST + SCA, berbasis konfigurasi, non-destruktif dengan rollback otomatis, laporan standar konsultan. Open-source.",
     "ld_desc": "Toolkit otomatisasi security testing web/API (DAST + SCA), berbasis konfigurasi, non-destruktif dengan rollback otomatis, laporan standar konsultan.",
     "aria_close_box": "Tutup box",
@@ -34,7 +34,7 @@
     "copied": "Tersalin",
     "copy_fail": "Gagal",
     "hint": "ketik <span style='color:var(--primary)'>help</span> untuk bantuan.",
-    "help_title": "open scanner pasif (Security Audit Kit)",
+    "help_title": "open scanner pasif (Ronda Sentinel)",
     "h_usage": "PENGGUNAAN",
     "h_scan": "pindai target, mis. scan https://contoh.example",
     "h_url": "(sama — kata 'scan' opsional)",
@@ -78,7 +78,7 @@
     "r_title": "Laporan Scan Pasif",
     "r_badge": "PASIF · NON-INTRUSIF",
     "r_lead": "<b>{n}</b> temuan dari <b>{m}</b> pemeriksaan pasif pada <code>{t}</code>.",
-    "r_footer": "Dibuat oleh <b>hadymaggot</b> · Security Audit Kit · pemeriksaan pasif, bukan pengganti audit mendalam.",
+    "r_footer": "Dibuat oleh <b>hadymaggot</b> · Ronda Sentinel · pemeriksaan pasif, bukan pengganti audit mendalam.",
     "me_title": "Tampilkan lokasi saya",
     "me_consent": "Tampilkan lokasi Anda di peta? Browser akan meminta izin. Setelah Anda mengizinkan, halaman ini mencari alamat IP publik dan perkiraan kota Anda lewat layanan publik GeoJS, dan zoom in memuat tile peta jalan dari Esri. Tidak ada yang dikirim ke server situs ini maupun disimpan; foto hanya tersimpan di browser ini.",
     "me_allow": "Izinkan",
@@ -101,10 +101,10 @@
     "aria_hide_pin": "Sembunyikan pin"
   },
   "scan": {
-    "title": "Open Scanner (pasif) — Security Audit Kit",
+    "title": "Open Scanner (pasif) — Ronda Sentinel",
     "meta_desc": "Pemeriksaan keamanan pasif gratis: security headers, cookie flags, CORS misconfiguration, dan versi server rentan (CVE) dari banner. Non-intrusif, seperti securityheaders.com.",
     "h1": "Open Scanner — pemeriksaan pasif",
-    "sub": "Security Audit Kit · dibuat oleh hadymaggot",
+    "sub": "Ronda Sentinel · dibuat oleh hadymaggot",
     "note": "<b>Non-intrusif.</b> Hanya membaca response yang sudah dilayani publik — security headers, cookie flags, CORS, dan banner <code>Server</code>/<code>X-Powered-By</code> &rarr; CVE. <b>Tidak</b> mengirim payload serangan, menulis data, atau brute-force (seperti securityheaders.com / SSL Labs). Untuk uji mendalam, gunakan <a href=\"https://github.com/hadymaggot/security-audit-kit\">CLI</a> pada target yang <b>Anda miliki/berwenang uji</b>.",
     "placeholder": "https://contoh-anda.example",
     "btn_scan": "Scan",

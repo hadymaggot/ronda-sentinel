@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch
 
-Schritt-für-Schritt-Anleitung zum Ausführen des Security Audit Kit, von der Installation bis zum Lesen des Berichts.
+Schritt-für-Schritt-Anleitung zum Ausführen von Ronda Sentinel, von der Installation bis zum Lesen des Berichts.
 Alle Befehle nutzen einen Entry Point, `python audit.py <modul>`, identisch unter Windows und Linux.
 
 > Nur für eigene Systeme oder Systeme, für deren Prüfung Sie eine schriftliche Erlaubnis besitzen.
@@ -328,7 +328,7 @@ python audit.py --project acme-h1 clientleak
 ### Autor und Unternehmen im Bericht
 
 Die Zeile „Operator" in den HTML-, Markdown- und Folienberichten stammt aus dem Block `report:` in `targets.yml`.
-Der Kredit für das Security Audit Kit bleibt immer in der Zeile „Alat" (Werkzeug).
+Der Kredit für Ronda Sentinel bleibt immer in der Zeile „Alat" (Werkzeug).
 
 ```yaml
 report:

@@ -10,7 +10,7 @@
 name: "Contoh Aplikasi"
 
 # Report operator identity (optional). Shown in the HTML/MD/slide report on the "Operator" row;
-# the tool name (Security Audit Kit) is on the "Alat" row.
+# the tool name (Ronda Sentinel) is on the "Alat" row.
 # Can also be set via env: SAK_REPORT_OPERATOR, SAK_REPORT_ORG, SAK_REPORT_CONTACT (override values here).
 # report:
 #   operator: "Sapto Hadi"                     # default when unset: Sapto Hadi (older name: prepared_by)

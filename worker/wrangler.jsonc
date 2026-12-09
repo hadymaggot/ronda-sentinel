@@ -1,5 +1,5 @@
 {
-  // Open scanner (pasif) untuk Security Audit Kit. Deploy: lihat worker/README.md.
+  // Open scanner (pasif) untuk Ronda Sentinel. Deploy: lihat worker/README.md.
   "name": "security-audit-kit-scanner",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-19",

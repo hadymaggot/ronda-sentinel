@@ -426,7 +426,7 @@ def summary_text(rows, m, version):
     else:
         lead = t("{fixed} dari {total} temuan pada {system} telah diperbaiki{who}; sisanya masih dalam proses "
                  "atau risikonya diterima.", fixed=fixed, total=total, system=m["system"], who=who)
-    return lead + " " + t("Verifikasi dilakukan melalui pengujian ulang dengan Security Audit Kit sebagaimana "
+    return lead + " " + t("Verifikasi dilakukan melalui pengujian ulang dengan Ronda Sentinel sebagaimana "
                           "dimuat dalam laporan pengujian keamanan versi {ver}.", ver=version)
 
 

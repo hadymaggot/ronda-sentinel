@@ -384,8 +384,8 @@ def test_operator_and_tool_rows_in_every_report(tmp_path):
     RP.write_html(tmp_path / "m.html", findings, RP.summarize(findings), "2026-01-01", [])
     md = (tmp_path / "m.md").read_text(encoding="utf-8")
     h = (tmp_path / "m.html").read_text(encoding="utf-8")
-    assert "| Operator | Sapto Hadi — PT. Wahana Reka Tekindo" in md and "| Alat | Security Audit Kit |" in md
-    assert "<td>Operator</td><td>Sapto Hadi" in h and "<td>Alat</td><td>Security Audit Kit</td>" in h
+    assert "| Operator | Sapto Hadi — PT. Wahana Reka Tekindo" in md and "| Alat | Ronda Sentinel by WRT |" in md
+    assert "<td>Operator</td><td>Sapto Hadi" in h and "<td>Alat</td><td>Ronda Sentinel by WRT</td>" in h
     assert RP.KIT_AUTHOR not in md and RP.KIT_AUTHOR not in h and "Disusun oleh" not in md
 
 

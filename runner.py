@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Autonomous audit runner for the Security Audit Kit.
+"""Autonomous audit runner for Ronda Sentinel.
 
 One command runs the whole flow with no manual steps and no AI involved:
   1. check prerequisites and load the project config,
@@ -156,7 +156,7 @@ DATA_README_TEXT = {
     "id": {
         "name": "README.md",
         "title": "Data mentah audit",
-        "intro": ("Folder ini berisi keluaran mentah setiap modul Security Audit Kit pada run ini. Berkas-berkas ini "
+        "intro": ("Folder ini berisi keluaran mentah setiap modul Ronda Sentinel pada run ini. Berkas-berkas ini "
                   "**bukan konfigurasi**. Report (html, md, dan slide di folder induk) disusun dari data ini, sehingga "
                   "simpan folder ini bersama report bila bukti suatu temuan perlu ditelusuri."),
         "contents": "Isi",
@@ -175,7 +175,7 @@ DATA_README_TEXT = {
     "en": {
         "name": "README.en.md",
         "title": "Raw audit data",
-        "intro": ("This folder holds the raw output of every Security Audit Kit module for this run. These files are "
+        "intro": ("This folder holds the raw output of every Ronda Sentinel module for this run. These files are "
                   "**not configuration**. The report (html, md and slides in the parent folder) is built from this data, "
                   "so keep this folder with the report if the evidence behind a finding must be traced."),
         "contents": "Contents",
@@ -194,7 +194,7 @@ DATA_README_TEXT = {
     "de": {
         "name": "README.de.md",
         "title": "Rohdaten des Audits",
-        "intro": ("Dieser Ordner enthält die Rohausgabe jedes Moduls des Security Audit Kit für diesen Lauf. Diese Dateien "
+        "intro": ("Dieser Ordner enthält die Rohausgabe jedes Moduls von Ronda Sentinel für diesen Lauf. Diese Dateien "
                   "sind **keine Konfiguration**. Der Report (html, md und Folien im übergeordneten Ordner) wird aus diesen "
                   "Daten erstellt. Bewahren Sie den Ordner daher zusammen mit dem Report auf, falls die Belege eines "
                   "Befunds nachvollzogen werden müssen."),
@@ -1726,7 +1726,7 @@ def write_summary(ctx: Context, out: Path, name: str, report: str = "") -> None:
     version = kit_version()
     lines = [f"# Ringkasan eksekusi audit {ctx.target_name}", "",
              f"- Proyek: {ctx.cfg.get('project.name')}", f"- Waktu: {time.strftime('%Y-%m-%d %H:%M:%S')}",
-             f"- Target: {ctx.base} ({ctx.level})", f"- Bahasa report: {ctx.language}", f"- Security Audit Kit: {version}",
+             f"- Target: {ctx.base} ({ctx.level})", f"- Bahasa report: {ctx.language}", f"- Ronda Sentinel: {version}",
              f"- Jumlah akun login: {len({id(s) for s in ctx.sessions.values()})}", "",
              "| Modul | Status | Catatan |", "|---|---|---|"]
     lines += [f"| {m} | {s} | {c} |" for m, s, c in ctx.summary]
@@ -1895,7 +1895,7 @@ def command_stack(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Runner audit otonom untuk Security Audit Kit.")
+    ap = argparse.ArgumentParser(description="Runner audit otonom untuk Ronda Sentinel.")
     sub = ap.add_subparsers(dest="command", required=True)
 
     def common(p, target_required=False):

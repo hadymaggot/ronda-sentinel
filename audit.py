@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform entry point for Security Audit Kit.
+"""Cross-platform entry point for Ronda Sentinel.
 
 All orchestration is in Python and calls official Docker images, so it behaves the same on
 Windows and Linux/macOS and does not depend on the shell.
@@ -869,7 +869,7 @@ def main(argv=None):
             rc |= main(base + [n] + extra) or 0
         return rc
     ap = argparse.ArgumentParser(
-        description="Security Audit Kit — lintas-platform",
+        description="Ronda Sentinel by WRT — Pemeriksaan Keamanan Berkala, lintas-platform",
         epilog="Opsi global: --project <nama|folder> (atau env SAK_PROJECT_DIR) untuk memakai "
                "config & reports milik project tsb; nama saja = <kit>/projects/<nama>. "
                "--color auto|always|never (atau --no-color; env SAK_COLOR / NO_COLOR) mengatur "

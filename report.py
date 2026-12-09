@@ -268,7 +268,7 @@ LIMITATIONS = (
 # Kit author credit: included in EVERY report (the "Alat" row) regardless of who uses
 # it. Hardcoded here, not in config, so configuration cannot remove it.
 # The report preparer (tester/organization) is separate and dynamic: see report_meta().
-KIT_NAME = "Security Audit Kit"
+KIT_NAME = "Ronda Sentinel by WRT"
 KIT_AUTHOR = "hadymaggot"
 KIT_URL = "https://github.com/hadymaggot/security-audit-kit"
 
@@ -378,7 +378,7 @@ def group_alerts(failed):
 CLASSIFICATION = "RAHASIA / CONFIDENTIAL"
 TOOLS = ["OWASP ZAP (DAST)", "Trivy (SCA/CVE)", "semgrep (SAST)", "gitleaks (secret)",
          "testssl.sh (TLS)",
-         "runner internal Security Audit Kit (authz, mass-assignment, upload, auth-policy, "
+         "runner internal Ronda Sentinel (authz, mass-assignment, upload, auth-policy, "
          "client-leak, cors, open-redirect, webstack, injection)"]
 # Indicative CVSS v3.1: representative score + vector per finding kind. A starting point only;
 # the final vector must still be verified in the target's context.

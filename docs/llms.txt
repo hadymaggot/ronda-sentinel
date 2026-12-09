@@ -1,4 +1,6 @@
-# Security Audit Kit
+# Ronda Sentinel by WRT
+
+> Pemeriksaan Keamanan Berkala: periodic security checks (formerly Security Audit Kit).
 
 > Cross-platform, configuration-driven web/API security testing automation (DAST + SCA),
 > non-destructive with automatic rollback, with consultant-grade IT security reports.
