@@ -1,8 +1,11 @@
 """Unit tests for per-tool deps and gitleaks/semgrep ingestion into the report; no Docker."""
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
@@ -178,6 +181,19 @@ def test_trivy_limited_to_git_tracked_files(tmp_path):
     assert "-cf - . |" in AU.trivy_command({}, "/r", "/c", "/o", "n")[-1]     # no list: whole folder
 
 
+def test_git_tracked_list_from_git_output(tmp_path, monkeypatch):
+    import subprocess
+    (tmp_path / "package-lock.json").write_text("{}", encoding="utf-8")
+
+    class R:
+        returncode = 0
+        stdout = b"package-lock.json\0gone.txt\0"                                    # gone.txt deleted locally
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: R())
+    dest = AU.git_tracked_list(tmp_path, tmp_path / "list")
+    assert (dest / "files.txt").read_bytes() == b"package-lock.json\n"                # LF only, no CRLF
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
 def test_git_tracked_list_writes_only_existing_tracked_files(tmp_path):
     import subprocess
     repo = tmp_path / "repo"
