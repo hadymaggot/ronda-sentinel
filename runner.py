@@ -40,6 +40,8 @@ from pathlib import Path
 
 import yaml
 
+import report_files as RFN
+
 KIT = Path(__file__).resolve().parent
 USER_AGENT = "security-audit-kit/1.0"
 IS_WINDOWS = os.name == "nt"
@@ -1717,7 +1719,10 @@ def run_name(ctx: Context, stamp: str) -> str:
     return f"security-audit-kit_{ctx.cfg.key}_{target}_{stamp}"
 
 
-def write_summary(ctx: Context, out: Path, name: str) -> None:
+RUN_SUMMARY = "run-summary.md"
+
+
+def write_summary(ctx: Context, out: Path, name: str, report: str = "") -> None:
     version = kit_version()
     lines = [f"# Ringkasan eksekusi audit {ctx.target_name}", "",
              f"- Proyek: {ctx.cfg.get('project.name')}", f"- Waktu: {time.strftime('%Y-%m-%d %H:%M:%S')}",
@@ -1725,25 +1730,27 @@ def write_summary(ctx: Context, out: Path, name: str) -> None:
              f"- Jumlah akun login: {len({id(s) for s in ctx.sessions.values()})}", "",
              "| Modul | Status | Catatan |", "|---|---|---|"]
     lines += [f"| {m} | {s} | {c} |" for m, s, c in ctx.summary]
-    lines += ["", f"Hasil per modul dan temuan ada di {name}.md; data mentah modul ada di folder data/. Berkas ini dibuat otomatis oleh runner.py."]
-    (out / f"{name}-ringkasan.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    report = report or f"{name}.md"
+    lines += ["", f"Hasil per modul dan temuan ada di {report}; data mentah modul ada di folder data/. Berkas ini dibuat otomatis oleh runner.py."]
+    (out / RUN_SUMMARY).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def append_history(base: Path, name: str, ctx: Context, totals: list[str]) -> None:
+def append_history(base: Path, name: str, ctx: Context, totals: list[str], report: str = "") -> None:
     """One line per run in RIWAYAT.md, newest last, so earlier runs stay easy to find and compare."""
     history = base / "RIWAYAT.md"
     if not history.exists():
         history.write_text("# Riwayat audit\n\n| Run | Target | Ringkasan |\n|---|---|---|\n", encoding="utf-8")
     summary = " ".join(t.replace("|", "/") for t in totals) or "-"
     with history.open("a", encoding="utf-8") as f:
-        f.write(f"| [{name}]({name}/{name}.md) | {ctx.target_name} | {summary} |\n")
+        f.write(f"| [{name}]({name}/{report or name + '.md'}) | {ctx.target_name} | {summary} |\n")
 
 
 def finish(ctx: Context) -> int:
     log("Menyusun report")
     code, out = ctx.audit(ctx.project, ["report"], name="report")
     reports = ctx.project / "reports"
-    if code != 0 or not (reports / "laporan.md").exists():
+    report_md = RFN.current(reports, RFN.PENTEST_REPORT, "md")
+    if code != 0 or report_md is None:
         raise AuditError("Report gagal disusun. Lihat log/report.log pada folder kerja.")
     totals = [ln.strip() for ln in out.splitlines() if ln.strip().startswith(("Total", "Critical"))]
     base = Path(ctx.args.out) if getattr(ctx.args, "out", None) else Path(ctx.cfg.get("project.output", "docs/security-audit"))
@@ -1757,31 +1764,32 @@ def finish(ctx: Context) -> int:
         suffix += 1
     name = out_dir.name
     out_dir.mkdir(parents=True)
-    skip = {"snapshots", "__pycache__", "zap_auth_hook.py", "zap.yaml"}
-    renamed = {"laporan.md": f"{name}.md", "laporan.html": f"{name}.html", "laporan-slides.html": f"{name}-slides.html"}
+    skip = {"snapshots", "__pycache__", "zap_auth_hook.py", "zap.yaml", RFN.ARCHIVE_DIR}
+    # The documents keep their names (<prefix>-<document>-v<version>.<ext>, see report_files.py), with the
+    # asset files that share their stem (capacity charts), at the top of the run folder.
+    documents = {p.name for doc in RFN.DOCUMENTS for ext in ("md", "html")
+                 for p in [RFN.current(reports, doc, ext)] if p is not None}
+    stems = tuple(Path(n).stem + "-" for n in documents)
     data_dir = out_dir / "data"
     for src in reports.iterdir():
         if src.name in skip:
             continue
         if src.is_dir():                         # evidence images are linked from the report by relative path
             shutil.copytree(src, out_dir / src.name)
-        elif src.name in renamed:
-            shutil.copy2(src, out_dir / renamed[src.name])
+        elif src.name in documents or (stems and src.name.startswith(stems) and src.suffix == ".svg"):
+            shutil.copy2(src, out_dir / src.name)
         else:                                    # raw module output stays out of sight in data/
             data_dir.mkdir(exist_ok=True)
             shutil.copy2(src, data_dir / src.name)
     if data_dir.exists():
         for readme_name, readme_text in data_readmes().items():
             (data_dir / readme_name).write_text(readme_text, encoding="utf-8")
-    slides = out_dir / renamed["laporan-slides.html"]
-    if slides.exists():                          # the slides mention the full report by file name
-        slides.write_text(slides.read_text(encoding="utf-8").replace("laporan.html", f"{name}.html"), encoding="utf-8")
     leaked = scan_secrets(out_dir, ctx.secrets)
     if leaked:
         shutil.rmtree(out_dir)                   # only this run; earlier runs are never touched
         raise AuditError(f"Pemindaian rahasia GAGAL: {', '.join(leaked)} memuat kredensial. Hasil dihapus, tidak disalin.")
-    write_summary(ctx, out_dir, name)
-    append_history(base, name, ctx, totals)
+    write_summary(ctx, out_dir, name, report_md.name)
+    append_history(base, name, ctx, totals, report_md.name)
     log(f"Report disalin ke {out_dir}")
     for line in totals:
         log("  " + line)

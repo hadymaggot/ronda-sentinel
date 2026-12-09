@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 import remediation as R  # noqa: E402
 import report as RP  # noqa: E402
@@ -396,7 +397,7 @@ def test_document_version_counts_up_only_when_the_result_changes(tmp_path, monke
 
     def run():
         RP.main()
-        return (tmp_path / "laporan.md").read_text(encoding="utf-8")
+        return RFN.current(tmp_path, RFN.PENTEST_REPORT, "md").read_text(encoding="utf-8")
 
     authz.write_text(json.dumps([row]), encoding="utf-8")
     assert "| Versi dokumen | 1 |" in run()                    # first run starts at 1
@@ -405,13 +406,13 @@ def test_document_version_counts_up_only_when_the_result_changes(tmp_path, monke
     assert "| Versi dokumen | 2 |" in run()                    # fix + rerun: +1
     authz.write_text(json.dumps([dict(row, note="other wording")]), encoding="utf-8")
     assert "| Versi dokumen | 3 |" in run()                    # finding is back: +1 again
-    state = json.loads((tmp_path / "versi-dokumen.json").read_text(encoding="utf-8"))
+    state = json.loads((tmp_path / "document-versions.json").read_text(encoding="utf-8"))
     assert state["pentest"]["version"] == 3
 
 
 def test_configured_version_overrides_the_numbering(tmp_path):
     assert RP.doc_version(tmp_path, "pentest", "x", "2.1") == "2.1"
-    assert not (tmp_path / "versi-dokumen.json").exists()
+    assert not (tmp_path / "document-versions.json").exists()
 
 
 # client-leak runner: timeout-skip and SPA-fallback guards without network

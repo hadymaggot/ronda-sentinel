@@ -68,10 +68,10 @@ modules:
 
 ## Reportnamen und Ablageort
 
-Jeder Lauf erstellt einen neuen Ordner und neue Dateien nach dem Muster `security-audit-kit_<project>_<target>_<YYYYMMDD-HHMMSS>`, sodass ein erneuter Lauf nach einer Korrektur einen früheren Report nie überschreibt. Er enthält:
+Jeder Lauf erstellt einen neuen Ordner nach dem Muster `security-audit-kit_<project>_<target>_<YYYYMMDD-HHMMSS>`, sodass ein erneuter Lauf nach einer Korrektur einen früheren Report nie überschreibt. Er enthält:
 
-- `<name>.html`, `<name>.md` und `<name>-slides.html`: den vollständigen Report und die Folien.
-- `<name>-ringkasan.md`: welche Module liefen, übersprungen wurden oder fehlschlugen, samt Toolkit-Version.
+- Die Dokumente unter ihren Standardnamen (siehe *Dateinamen der Berichte* im Benutzerhandbuch): `<prefix>-pentest-report-v<N>.html`/`.md`, `<prefix>-pentest-slides-v<N>.html` sowie `<prefix>-capacity-report-v<N>.*` mit seinen Diagrammen und `<prefix>-remediation-form-v<N>.*`, falls vorhanden.
+- `run-summary.md`: welche Module liefen, übersprungen wurden oder fehlschlugen, samt Toolkit-Version.
 - Einen Ordner `data/` mit der Rohausgabe jedes Moduls (JSON und ZAP-Ausgabe) samt einer statischen README in drei Sprachen (`README.md`, `README.en.md`, `README.de.md`), die den Inhalt erklärt. Der Belegordner bleibt, falls Screenshots vorhanden sind, auf oberster Ebene, weil der Report darauf verweist.
 
 `RIWAYAT.md` im übergeordneten Ordner enthält eine Zeile je Lauf, damit sich Läufe leicht vergleichen lassen. Vor dem Kopieren wird der gesamte Report auf bekannte Passwörter, Token und Schlüssel geprüft; ist etwas durchgesickert, wird nur der Ordner dieses Laufs gelöscht.

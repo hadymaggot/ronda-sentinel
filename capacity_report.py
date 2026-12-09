@@ -945,10 +945,17 @@ GLOSSARY = (
 )
 
 
-CHART_FILES = {"rps": "kapasitas-throughput.svg", "lat": "kapasitas-latency.svg", "err": "kapasitas-error.svg",
-               "cls": "kapasitas-respons.svg", "apdex": "kapasitas-apdex.svg", "conf": "kapasitas-konfirmasi.svg",
-               "soak": "kapasitas-soak.svg", "spike": "kapasitas-spike.svg", "res": "kapasitas-sumber-daya.svg",
-               "lim": "kapasitas-rate-limiter.svg"}
+# Chart file suffixes; the file is <stem>-<suffix>, where the stem is the capacity report's file name
+# without extension, so every report version keeps its own charts (see report_files.py).
+CHART_FILES = {"rps": "throughput.svg", "lat": "latency.svg", "err": "error.svg",
+               "cls": "responses.svg", "apdex": "apdex.svg", "conf": "confirmation.svg",
+               "soak": "soak.svg", "spike": "spike.svg", "res": "resources.svg",
+               "lim": "rate-limiter.svg"}
+DEFAULT_CHART_STEM = "capacity"
+
+
+def chart_file(key, stem=DEFAULT_CHART_STEM):
+    return f"{stem}-{CHART_FILES[key]}"
 CHART_TEXT = {"rps": ("c_rps", "c_rps_d"), "lat": ("c_lat", "c_lat_d"), "err": ("c_err", "c_err_d"),
               "cls": ("c_cls", "c_cls_d"), "apdex": ("c_apdex", "c_apdex_d"), "conf": ("c_conf", "c_conf_d"),
               "soak": ("c_soak", "c_soak_d"), "spike": ("c_spike", "c_spike_d"), "res": ("c_res", "c_res_d"),
@@ -1211,9 +1218,9 @@ def build_charts(data):
     return out
 
 
-def write_chart_files(d: Path, charts):
+def write_chart_files(d: Path, charts, stem=DEFAULT_CHART_STEM):
     for key, svg in charts.items():
-        (Path(d) / CHART_FILES[key]).write_text(svg, encoding="utf-8")
+        (Path(d) / chart_file(key, stem)).write_text(svg, encoding="utf-8")
 
 
 # ── content ─────────────────────────────────────────────────────────────────
@@ -1578,13 +1585,14 @@ def _md_table(header, rows):
     return out
 
 
-def _md_fig(n, key):
+def _md_fig(n, key, stem=DEFAULT_CHART_STEM):
     title, desc = CHART_TEXT[key]
-    return [f"**{tx('fig')} {n}. {tx(title)}.** {tx(desc)}", "", f"![{tx(title)}]({CHART_FILES[key]})", ""]
+    return [f"**{tx('fig')} {n}. {tx(title)}.** {tx(desc)}", "", f"![{tx(title)}]({chart_file(key, stem)})", ""]
 
 
-def capacity_md(data, number, charts=None):
-    """Markdown lines of the section; `number` is the section number in the report."""
+def capacity_md(data, number, charts=None, chart_stem=DEFAULT_CHART_STEM):
+    """Markdown lines of the section; `number` is the section number in the report and `chart_stem`
+    the file name stem of the chart files the figures link to."""
     charts = charts if charts is not None else build_charts(data)
     fig = iter(range(1, 100))
     n = number
@@ -1606,7 +1614,7 @@ def capacity_md(data, number, charts=None):
     L += [f"### {n}.5 {tx('results')}", ""]
     for key in ("rps", "lat", "err", "cls", "apdex"):
         if key in charts:
-            L += _md_fig(next(fig), key)
+            L += _md_fig(next(fig), key, chart_stem)
     header, rows = stage_table(data)
     L += [f"**{tx('stages')}**", ""] + _md_table(header, rows) + ["", tx("stage_note"), ""]
     L += [f"### {n}.6 {tx('confirm')}", ""] + confirm_lines(data) + [""]
@@ -1614,11 +1622,11 @@ def capacity_md(data, number, charts=None):
     if rows:
         L += _md_table(header, rows) + [""]
     if "conf" in charts:
-        L += _md_fig(next(fig), "conf")
+        L += _md_fig(next(fig), "conf", chart_stem)
     L += [f"### {n}.7 {tx('endurance')}", ""] + [f"- {x}" for x in endurance_lines(data)] + [""]
     for key in ("soak", "spike"):
         if key in charts:
-            L += _md_fig(next(fig), key)
+            L += _md_fig(next(fig), key, chart_stem)
     L += [f"### {n}.8 {tx('ratelimit')}", ""]
     for line in ratelimit_lines(data):
         L += [line, ""]
@@ -1626,13 +1634,13 @@ def capacity_md(data, number, charts=None):
     if rows:
         L += _md_table(header, rows) + [""]
     if "lim" in charts:
-        L += _md_fig(next(fig), "lim")
+        L += _md_fig(next(fig), "lim", chart_stem)
     L += [f"### {n}.9 {tx('resources')}", ""]
     header, rows = resource_table(data)
     if rows:
         L += _md_table(header, rows) + ["", tx("res_note"), ""]
         if "res" in charts:
-            L += _md_fig(next(fig), "res")
+            L += _md_fig(next(fig), "res", chart_stem)
     else:
         L += [tx("res_none"), ""]
     header, rows = endpoint_table(data)

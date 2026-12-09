@@ -43,4 +43,4 @@ Lock in a finding from a pentest report (for example from BSSN/Gov-CSIRT) so it 
 3. Run `python audit.py all`. The old finding must now fail (red): the test really catches the flaw.
 4. Fix the app, run again until it passes (green), then wire it into CI so regressions are detected automatically.
 
-`reports/laporan.html` contains, per finding: description, evidence, impact, severity rationale, recommendations with an example fix, and the standards reference. It is ready to attach as follow-up evidence.
+`reports/<prefix>-pentest-report-v<N>.html` contains, per finding: description, evidence, impact, severity rationale, recommendations with an example fix, and the standards reference. It is ready to attach as follow-up evidence.

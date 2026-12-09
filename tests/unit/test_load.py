@@ -9,6 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 
 def _load(name, rel):
@@ -551,7 +552,10 @@ def _separate_reports(tmp_path, monkeypatch):
 
 def test_report_separates_pentest_and_capacity(tmp_path, monkeypatch):
     _separate_reports(tmp_path, monkeypatch)
-    read = lambda n: (tmp_path / n).read_text(encoding="utf-8")  # noqa: E731
+    names = {"laporan.md": (RFN.PENTEST_REPORT, "md"), "laporan.html": (RFN.PENTEST_REPORT, "html"),
+             "laporan-slides.html": (RFN.PENTEST_SLIDES, "html"), "laporan-kapasitas.md": (RFN.CAPACITY_REPORT, "md"),
+             "laporan-kapasitas.html": (RFN.CAPACITY_REPORT, "html")}
+    read = lambda n: (RFN.current(tmp_path, *names[n]) if n in names else tmp_path / n).read_text(encoding="utf-8")  # noqa: E731
     for pentest, capacity in (("laporan.md", "laporan-kapasitas.md"), ("laporan.html", "laporan-kapasitas.html")):
         p, c = read(pentest), read(capacity)
         assert "Admin panel" in p and "Capacity below target" not in p and "Uji Kapasitas" not in p
@@ -562,17 +566,19 @@ def test_report_separates_pentest_and_capacity(tmp_path, monkeypatch):
         assert "Catatan CVSS" not in read(name) and "Lampiran" not in read(name)
     assert "Catatan CVSS" in read("laporan.md")
     assert "Capacity below target" not in read("laporan-slides.html")
-    state = __import__("json").loads(read("versi-dokumen.json"))
+    state = __import__("json").loads(read("document-versions.json"))
     assert state["pentest"]["version"] == 1 and state["capacity"]["version"] == 1   # numbered per report
 
 
 def test_report_drops_stale_capacity_report(tmp_path, monkeypatch):
     RP = _separate_reports(tmp_path, monkeypatch)
-    assert (tmp_path / "laporan-kapasitas.html").exists()
+    cap = RFN.current(tmp_path, RFN.CAPACITY_REPORT, "html")
+    assert cap is not None and cap.name.endswith("-capacity-report-v1.html")
     (tmp_path / "load.json").unlink()
     RP.main()
-    assert not (tmp_path / "laporan-kapasitas.html").exists() and not (tmp_path / "laporan-kapasitas.md").exists()
-    assert (tmp_path / "laporan.md").exists()
+    assert not cap.exists() and RFN.current(tmp_path, RFN.CAPACITY_REPORT) is None
+    assert (tmp_path / RFN.ARCHIVE_DIR / cap.name).exists()                 # archived, never deleted
+    assert RFN.current(tmp_path, RFN.PENTEST_REPORT, "md") is not None
 
 
 NODE_TEXT = """# HELP node_cpu_seconds_total x

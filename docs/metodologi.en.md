@@ -48,7 +48,7 @@ The overall label joins the approaches that ran, for example *Blackbox + Greybox
 | `webstack` | Web server version from the banner, mapped to known CVEs (e.g. Apache mod_http2, NGINX HTTP/2); non-destructive. |
 | `tls`, `headers` | Outdated TLS protocols/ciphers and missing security headers. |
 
-**Report:** `python audit.py report` assembles `reports/laporan.html`, `laporan.md`, and `laporan-slides.html`. `audit.py all` calls report automatically at the end. The capacity test (module `load`) always goes into separate reports, `laporan-kapasitas.html` and `laporan-kapasitas.md`, never into the pentest report.
+**Report:** `python audit.py report` assembles `reports/<prefix>-pentest-report-v<N>.html`, `.md`, and `<prefix>-pentest-slides-v<N>.html`. `audit.py all` calls report automatically at the end. The capacity test (module `load`) always goes into separate reports, `<prefix>-capacity-report-v<N>.html` and `.md`, never into the pentest report.
 
 Other modules in `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, plus `recon`. The `load` module (capacity test) runs only explicitly and with written approval; the procedure is in the [capacity test guide](uji-kapasitas.en.md).
 

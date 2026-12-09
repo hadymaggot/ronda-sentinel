@@ -61,7 +61,7 @@ These steps use the `headers` module: passive, pure Python, no Docker needed.
    python audit.py --project my-app report
    ```
 
-   Expected: `projects/my-app/reports/laporan.html`. Open it in a browser.
+   Expected: `projects/my-app/reports/my-app-pentest-report-v1.html`. Open it in a browser.
 
 ## 4. Configuration
 
@@ -188,12 +188,22 @@ After `report` or `all`, the results are in `reports/`:
 
 | File | Content |
 |---|---|
-| `laporan.html` | Full report: risk summary, alert list, instances as evidence, confidence, impact, severity justification, recommendation, references |
-| `laporan.md` | The same content in Markdown |
-| `laporan-slides.html` | Standalone slide deck for stakeholder briefings; navigate with the left/right arrows |
-| `laporan-kapasitas.html`, `laporan-kapasitas.md` | Capacity test report (module `load`), separate from the pentest report; only present when the capacity test ran |
-| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Remediation form: the status of each finding after retests; only when there are findings (see below) |
+| `<prefix>-pentest-report-v<N>.html` | Full report: risk summary, alert list, instances as evidence, confidence, impact, severity justification, recommendation, references |
+| `<prefix>-pentest-report-v<N>.md` | The same content in Markdown |
+| `<prefix>-pentest-slides-v<N>.html` | Standalone slide deck for stakeholder briefings; navigate with the left/right arrows |
+| `<prefix>-capacity-report-v<N>.html`, `.md` | Capacity test report (module `load`), separate from the pentest report; only present when the capacity test ran |
+| `<prefix>-remediation-form-v<N>.html`, `.md` | Remediation form: the status of each finding after retests; only when there are findings (see below) |
 | `evidence/` | Evidence screenshots (e.g. from `clientleak`); include it when sharing the report |
+
+### Report file names
+
+Every document follows `<prefix>-<document>-v<N>.<ext>`, for example `shop-api-pentest-report-v3.html`:
+
+- `<prefix>`: `report.file_prefix` in `targets.yml`, else the target `name`, else the project folder name (lowercase, words joined with `-`).
+- `<document>`: `pentest-report`, `pentest-slides`, `capacity-report`, or `remediation-form`. The HTML, Markdown, and slide formats of one document share the name and differ only in the extension.
+- `<N>`: the document version. The remediation form carries the version of the pentest report it follows up. The capacity report charts carry the report name, e.g. `shop-api-capacity-report-v2-throughput.svg`.
+
+`reports/` holds only the current version. Older versions and files with the names of earlier releases (`laporan.*`, `laporan-kapasitas.*`, `formulir-perbaikan.*`) are moved to `reports/archive/`, never deleted. The current file names are recorded in `reports/document-versions.json` (key `files`).
 
 Severity: Critical, High, Medium, Low, Info. The "Kontrol yang Lolos (PASS)" section (passed controls) lists checks that behave correctly, as proof of coverage, not findings.
 
@@ -208,7 +218,7 @@ Example output: [contoh-laporan.md](contoh-laporan.md) and [contoh-laporan.html]
 
 ### Remediation form
 
-Each time the report is built and there are findings, the kit also writes `formulir-perbaikan.html` and `formulir-perbaikan.md`: an introduction, a remediation results table, details per finding (status, fix description, verification result, fix evidence, retest evidence), and a signature block. Without any finding no form is written.
+Each time the report is built and there are findings, the kit also writes `<prefix>-remediation-form-v<N>.html` and `.md`: an introduction, a remediation results table, details per finding (status, fix description, verification result, fix evidence, retest evidence), and a signature block. Without any finding no form is written.
 
 - **Baseline.** The first findings are frozen automatically in `reports/baseline.json`. Once the original assessment is complete, run `python audit.py --project <name> baseline` so that every original finding becomes the reference. `clean` keeps this file.
 - **Statuses are computed, not typed.** A baseline finding becomes *fixed* only when its module was run again after the baseline and no longer reports it. Findings that still appear or were not retested are *in progress*. The system owner can mark `status: accepted` (*risk accepted*); *fixed* cannot be set in config. Findings that appear after the baseline are listed as well.
@@ -331,7 +341,7 @@ report:
 - Fields left out fall back to the kit defaults: author "Sapto Hadi", company "PT. Wahana Reka Tekindo", contact "wahanarekatekindo@gmail.com" (the contact only applies to the default company). Fill in the block above so reports carry your identity.
 - The options `--operator`, `--org`, and `--contact` override `targets.yml` and the env for one run, for example `python audit.py --operator "Jane Doe" --org "Example Corp" --contact audit@example.com report`. An empty value (`--org ""`) hides the field.
 - Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, and `SAK_REPORT_CONTACT` override `targets.yml`. The older names `prepared_by` and `SAK_REPORT_AUTHOR` still work.
-- The **document version** is numbered automatically from 1 and goes up by one each time a run changes the report content, for example after a fix and a rerun. Rerunning with the same result does not raise the number. The pentest report and the capacity report are numbered separately. The number is kept in `reports/versi-dokumen.json`, which `clean` preserves; delete the file to start from 1 again. Set `version` in `targets.yml` to fix the number manually.
+- The **document version** is numbered automatically from 1 and goes up by one each time a run changes the report content, for example after a fix and a rerun. Rerunning with the same result does not raise the number. The pentest report and the capacity report are numbered separately. The number is kept in `reports/document-versions.json`, which `clean` preserves; delete the file to start from 1 again. Set `version` in `targets.yml` to fix the number manually.
 
 ### Technology and environment in the report
 

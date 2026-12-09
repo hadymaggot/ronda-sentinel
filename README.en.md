@@ -28,7 +28,7 @@ python audit.py --project my-app headers
 python audit.py --project my-app report
 ```
 
-Expected: each header is printed as `ok`, `MISS`, or `LEAK` (exit code 1 if anything is found), then `projects/my-app/reports/laporan.html` is created. Open it in a browser.
+Expected: each header is printed as `ok`, `MISS`, or `LEAK` (exit code 1 if anything is found), then `projects/my-app/reports/my-app-pentest-report-v1.html` is created. Open it in a browser.
 
 ## Modules
 
@@ -100,11 +100,11 @@ General form: `python audit.py [global options] <command> [arguments]`. Global o
 | `report` | Builds the report from all results in `reports/`. |
 | `rollback` | Restores the target from the rollback journal. |
 | `baseline` | Freezes the findings of the current report as the remediation form baseline (the original assessment), then rebuilds the report. |
-| `clean` | Deletes the files in `reports/`; `versi-dokumen.json` and `baseline.json` are kept. |
+| `clean` | Deletes the files in `reports/`; `document-versions.json` and `baseline.json` are kept. |
 
 `install` exists only in the wrappers: `.\audit.ps1 install` or `make install` runs `pip install -r requirements.txt`. Other `make` targets: `audit`, `zap-api`, `zap-full`, `init PROJECT=<name> MODULES=<a,b>`.
 
-**Report output.** `report` writes two separate documents to `reports/`: the pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) and the capacity test (`laporan-kapasitas.html`, `laporan-kapasitas.md`, only when `load` ran). The document version is numbered automatically from 1 and goes up by one each time a run changes the report content; the number is kept in `reports/versi-dokumen.json`. When there are findings, `report` also writes a remediation form (`formulir-perbaikan.html`, `formulir-perbaikan.md`): the status of each finding (fixed, in progress, risk accepted) and its verification result are computed from retests, while the identity, fix descriptions, and evidence come from config (`config/remediation-form.example.yml`) or are left empty to be completed.
+**Report output.** `report` writes two separate documents to `reports/`: the pentest (`<prefix>-pentest-report-v<N>.html`/`.md` and `<prefix>-pentest-slides-v<N>.html`) and the capacity test (`<prefix>-capacity-report-v<N>.html`/`.md`, only when `load` ran). `<prefix>` comes from `report.file_prefix` or `name` in `targets.yml`, `<N>` is the document version, and older versions are moved to `reports/archive/`. The document version is numbered automatically from 1 and goes up by one each time a run changes the report content; the number is kept in `reports/document-versions.json`. When there are findings, `report` also writes a remediation form (`<prefix>-remediation-form-v<N>.html`/`.md`): the status of each finding (fixed, in progress, risk accepted) and its verification result are computed from retests, while the identity, fix descriptions, and evidence come from config (`config/remediation-form.example.yml`) or are left empty to be completed.
 
 **Environment variables**
 

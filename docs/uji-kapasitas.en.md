@@ -95,7 +95,7 @@ python audit.py --project my-app load
 python audit.py --project my-app report
 ```
 
-While running, each stage prints the load, RPS, p95 and error rate. The phases are: warm-up, the ramp until the first limit is met, capacity confirmation, soak and spike when enabled, then the recovery check. Example output with fictional data: [contoh-laporan-kapasitas.md](contoh-laporan-kapasitas.md) and [HTML](contoh-laporan-kapasitas-html.html). The result is written to separate reports, `reports/laporan-kapasitas.html` and `reports/laporan-kapasitas.md`, with SVG charts. The pentest reports (`laporan.html`, `laporan.md`, `laporan-slides.html`) do not contain the capacity test, so the two reports can be handed over separately.
+While running, each stage prints the load, RPS, p95 and error rate. The phases are: warm-up, the ramp until the first limit is met, capacity confirmation, soak and spike when enabled, then the recovery check. Example output with fictional data: [contoh-laporan-kapasitas.md](contoh-laporan-kapasitas.md) and [HTML](contoh-laporan-kapasitas-html.html). The result is written to separate reports, `reports/<prefix>-capacity-report-v<N>.html` and `.md`, with SVG charts named `<prefix>-capacity-report-v<N>-*.svg`. The pentest reports (`<prefix>-pentest-report-v<N>.*` and `<prefix>-pentest-slides-v<N>.html`) do not contain the capacity test, so the two reports can be handed over separately.
 
 The pentest and the capacity test can be run in one command, e.g. `python audit.py --project my-app all,load`. The modules run in the listed order, and `all` never runs `load` by itself. Put `load` last so the test load does not disturb the pentest results.
 

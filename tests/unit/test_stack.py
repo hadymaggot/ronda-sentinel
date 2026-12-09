@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 import importlib.util  # noqa: E402
 
@@ -112,7 +113,7 @@ def _run_report(tmp_path, monkeypatch, extra=()):
     write(out, "trivy.json", {"Trivy": {"Version": "0.58.1"}, "Results": []})
     monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(out), *extra])
     RP.main()
-    return (out / "laporan.md").read_text(encoding="utf-8"), (out / "laporan.html").read_text(encoding="utf-8")
+    return RFN.current(out, RFN.PENTEST_REPORT, "md").read_text(encoding="utf-8"), RFN.current(out, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
 
 
 def test_report_shows_the_stack_in_full_by_default(tmp_path, monkeypatch):

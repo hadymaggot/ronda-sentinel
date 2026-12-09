@@ -1,4 +1,4 @@
-# Remediation form (formulir-perbaikan.md/.html in reports/). Copy to
+# Remediation form (<prefix>-remediation-form-v<N>.md/.html in reports/). Copy to
 # projects/<name>/config/remediation-form.yml. Every field is optional: without this file the form is
 # still generated on each report build that has findings, with empty boxes to be completed by hand.
 #

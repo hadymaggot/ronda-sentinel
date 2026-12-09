@@ -3,11 +3,14 @@ still uses a word the glossary maps to a canonical technical term."""
 import ast
 import importlib.util
 import os
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 
 def _load(name, rel):
@@ -129,9 +132,9 @@ def test_reports_italicize_terms_in_every_format(tmp_path, monkeypatch):
     monkeypatch.setenv("SAK_PROJECT_DIR", str(tmp_path))
     monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(rd)])
     rp.main()
-    md = (rd / "laporan.md").read_text(encoding="utf-8")
-    html = (rd / "laporan.html").read_text(encoding="utf-8")
-    slides = (rd / "laporan-slides.html").read_text(encoding="utf-8")
+    md = RFN.current(rd, RFN.PENTEST_REPORT, "md").read_text(encoding="utf-8")
+    html = RFN.current(rd, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
+    slides = RFN.current(rd, RFN.PENTEST_SLIDES, "html").read_text(encoding="utf-8")
     assert "*response*" in md.lower() or "*header*" in md.lower()
     assert "<i>" in html and "<i>" in slides
     assert "<code>" in html and "<i>x-frame-options" not in html        # identifiers stay plain
@@ -146,7 +149,7 @@ def test_reports_are_plain_for_an_english_catalog(tmp_path, monkeypatch):
     monkeypatch.setattr(rp.glossary, "effective_lang", lambda project=None: "en")
     monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(rd)])
     rp.main()
-    assert "<i>" not in (rd / "laporan.html").read_text(encoding="utf-8")
+    assert "<i>" not in RFN.current(rd, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
 
 
 def test_lang_option(monkeypatch):

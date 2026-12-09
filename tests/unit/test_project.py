@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 
 def _load(name, rel):
@@ -245,9 +247,9 @@ def test_report_reads_project_targets_and_writes_operator(tmp_path, monkeypatch)
     out = tmp_path / "reports"
     monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(out)])
     RP.main()
-    md = (out / "laporan.md").read_text(encoding="utf-8")
-    html = (out / "laporan.html").read_text(encoding="utf-8")
-    slides = (out / "laporan-slides.html").read_text(encoding="utf-8")
+    md = RFN.current(out, RFN.PENTEST_REPORT, "md").read_text(encoding="utf-8")
+    html = RFN.current(out, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
+    slides = RFN.current(out, RFN.PENTEST_SLIDES, "html").read_text(encoding="utf-8")
     assert "| Operator | Budi — PT Contoh |" in md and "Disusun oleh" not in md
     assert "| Alat | Security Audit Kit |" in md and "hadymaggot" not in md   # tool name only, no credit line
     assert "<td>Operator</td><td>Budi — PT Contoh</td>" in html and "<td>Alat</td><td>Security Audit Kit</td>" in html

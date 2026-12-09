@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 
 def _load():
@@ -231,9 +233,13 @@ class _FakeCtx:
     def audit(self, project, args, extra_env=None, name="", timeout=0):
         reports = self.project / "reports"
         reports.mkdir(parents=True, exist_ok=True)
-        (reports / "laporan.md").write_text("# report", encoding="utf-8")
-        (reports / "laporan.html").write_text("<html></html>", encoding="utf-8")
-        (reports / "laporan-slides.html").write_text("Laporan lengkap: laporan.html", encoding="utf-8")
+        for path in RFN.place(reports, "example-app", RFN.PENTEST_REPORT, "1"):
+            path.write_text("# report", encoding="utf-8")
+        for path in RFN.place(reports, "example-app", RFN.PENTEST_SLIDES, "1", exts=("html",)):
+            path.write_text("Laporan lengkap: example-app-pentest-report-v1.html", encoding="utf-8")
+        for path in RFN.place(reports, "example-app", RFN.CAPACITY_REPORT, "1"):
+            path.write_text("# capacity", encoding="utf-8")
+        (reports / "example-app-capacity-report-v1-throughput.svg").write_text("<svg/>", encoding="utf-8")
         (reports / "authz.json").write_text("{}", encoding="utf-8")
         return 0, "Total 1 item, 0 perlu tindak lanjut, 0 CVE.\n  Critical 0 | High 0"
 
@@ -253,14 +259,17 @@ def test_finish_keeps_earlier_runs_and_names_files_uniquely(tmp_path, monkeypatc
     assert runs == ["security-audit-kit_example-app_local_20261125-101500",
                     "security-audit-kit_example-app_local_20261125-101500-2"]
     first = base / runs[0]
-    assert (first / f"{runs[0]}.md").exists() and (first / f"{runs[0]}.html").exists()
-    assert (first / f"{runs[0]}-slides.html").exists() and (first / f"{runs[0]}-ringkasan.md").exists()
-    assert not (first / "laporan.md").exists()
+    for name in ("example-app-pentest-report-v1.md", "example-app-pentest-report-v1.html",
+                 "example-app-pentest-slides-v1.html", "example-app-capacity-report-v1.md",
+                 "example-app-capacity-report-v1-throughput.svg", RN.RUN_SUMMARY):    # documents keep their names
+        assert (first / name).exists(), name
+    assert not (first / "data" / "example-app-capacity-report-v1.md").exists()
+    assert "example-app-pentest-report-v1.md" in (base / "RIWAYAT.md").read_text(encoding="utf-8")
     assert (first / "data" / "authz.json").exists() and not (first / "authz.json").exists()   # raw output is tucked away
     for name, text in RN.data_readmes().items():                                          # static, same for every run
         assert (first / "data" / name).read_text(encoding="utf-8") == text
     assert sorted(p.name for p in (first / "data").glob("README*.md")) == ["README.de.md", "README.en.md", "README.md"]
-    assert f"{runs[0]}.html" in (first / f"{runs[0]}-slides.html").read_text(encoding="utf-8")
+    assert "example-app-pentest-report-v1.html" in (first / "example-app-pentest-slides-v1.html").read_text(encoding="utf-8")
     assert len((base / "RIWAYAT.md").read_text(encoding="utf-8").splitlines()) == 6     # header + 2 runs
 
 
@@ -341,7 +350,7 @@ def test_finish_works_without_git(tmp_path, monkeypatch):
     monkeypatch.setattr(RN, "run", _no_git)
     ctx = _FakeCtx(tmp_path)
     assert RN.finish(ctx) == 0
-    summary = next((tmp_path / "docs" / "security-audit").glob("*/*-ringkasan.md"))
+    summary = next((tmp_path / "docs" / "security-audit").glob("*/" + RN.RUN_SUMMARY))
     assert "tidak diketahui" in summary.read_text(encoding="utf-8")
 
 

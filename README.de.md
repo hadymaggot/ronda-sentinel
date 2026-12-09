@@ -28,7 +28,7 @@ python audit.py --project my-app headers
 python audit.py --project my-app report
 ```
 
-Erwartet: Jeder Header wird als `ok`, `MISS` oder `LEAK` ausgegeben (Exit-Code 1 bei Befunden), danach entsteht `projects/my-app/reports/laporan.html`. Die Datei im Browser öffnen.
+Erwartet: Jeder Header wird als `ok`, `MISS` oder `LEAK` ausgegeben (Exit-Code 1 bei Befunden), danach entsteht `projects/my-app/reports/my-app-pentest-report-v1.html`. Die Datei im Browser öffnen.
 
 ## Modules
 
@@ -100,11 +100,11 @@ Allgemeine Form: `python audit.py [globale Optionen] <Befehl> [Argumente]`. Glob
 | `report` | Erstellt den Bericht aus allen Ergebnissen in `reports/`. |
 | `rollback` | Stellt das Ziel aus dem Rollback-Journal wieder her. |
 | `baseline` | Friert die Befunde des aktuellen Berichts als Baseline des Behebungsformulars ein (ursprüngliches Assessment) und erstellt den Bericht neu. |
-| `clean` | Löscht die Dateien in `reports/`; `versi-dokumen.json` und `baseline.json` bleiben erhalten. |
+| `clean` | Löscht die Dateien in `reports/`; `document-versions.json` und `baseline.json` bleiben erhalten. |
 
 `install` gibt es nur in den Wrappern: `.\audit.ps1 install` oder `make install` führt `pip install -r requirements.txt` aus. Weitere `make`-Targets: `audit`, `zap-api`, `zap-full`, `init PROJECT=<Name> MODULES=<a,b>`.
 
-**Berichtsausgabe.** `report` schreibt zwei getrennte Dokumente nach `reports/`: den Pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) und den Kapazitätstest (`laporan-kapasitas.html`, `laporan-kapasitas.md`, nur wenn `load` lief). Die Dokumentversion wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert; die Nummer liegt in `reports/versi-dokumen.json`. Gibt es Befunde, schreibt `report` zusätzlich ein Behebungsformular (`formulir-perbaikan.html`, `formulir-perbaikan.md`): Status jedes Befunds (behoben, in Bearbeitung, Risiko akzeptiert) und Ergebnis der Verifizierung werden aus Nachtests berechnet; Identität, Beschreibung der Behebung und Nachweise stammen aus der Konfiguration (`config/remediation-form.example.yml`) oder bleiben zum Ausfüllen leer.
+**Berichtsausgabe.** `report` schreibt zwei getrennte Dokumente nach `reports/`: den Pentest (`<prefix>-pentest-report-v<N>.html`/`.md` und `<prefix>-pentest-slides-v<N>.html`) und den Kapazitätstest (`<prefix>-capacity-report-v<N>.html`/`.md`, nur wenn `load` lief). `<prefix>` stammt aus `report.file_prefix` oder `name` in `targets.yml`, `<N>` ist die Dokumentversion, und ältere Versionen werden nach `reports/archive/` verschoben. Die Dokumentversion wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert; die Nummer liegt in `reports/document-versions.json`. Gibt es Befunde, schreibt `report` zusätzlich ein Behebungsformular (`<prefix>-remediation-form-v<N>.html`/`.md`): Status jedes Befunds (behoben, in Bearbeitung, Risiko akzeptiert) und Ergebnis der Verifizierung werden aus Nachtests berechnet; Identität, Beschreibung der Behebung und Nachweise stammen aus der Konfiguration (`config/remediation-form.example.yml`) oder bleiben zum Ausfüllen leer.
 
 **Umgebungsvariablen**
 

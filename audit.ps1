@@ -51,7 +51,7 @@ switch ($Module) {
         Write-Host "  .\audit.ps1 tls            - protokol/cipher TLS"
         Write-Host "  .\audit.ps1 headers        - security header respons"
         Write-Host "  .\audit.ps1 deps           - CVE dependensi + SAST + rahasia"
-        Write-Host "  .\audit.ps1 report         - gabungkan jadi reports/laporan.html"
+        Write-Host "  .\audit.ps1 report         - gabungkan jadi reports/<prefix>-pentest-report-v<N>.html"
         Write-Host "  .\audit.ps1 clean          - hapus isi reports/"
     }
     "install" {

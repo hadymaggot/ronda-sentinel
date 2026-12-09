@@ -68,10 +68,10 @@ modules:
 
 ## Nama dan lokasi report
 
-Setiap run membuat folder dan berkas baru dengan pola `security-audit-kit_<project>_<target>_<YYYYMMDD-HHMMSS>`, sehingga menjalankan ulang untuk perbaikan tidak menimpa report sebelumnya. Isinya:
+Setiap run membuat folder baru dengan pola `security-audit-kit_<project>_<target>_<YYYYMMDD-HHMMSS>`, sehingga menjalankan ulang untuk perbaikan tidak menimpa report sebelumnya. Isinya:
 
-- `<nama>.html`, `<nama>.md`, dan `<nama>-slides.html`: report lengkap dan slide.
-- `<nama>-ringkasan.md`: modul yang dijalankan, dilewati, atau galat, beserta versi toolkit.
+- Dokumen dengan nama bakunya (lihat *Nama file laporan* di panduan penggunaan): `<prefix>-pentest-report-v<N>.html`/`.md`, `<prefix>-pentest-slides-v<N>.html`, serta `<prefix>-capacity-report-v<N>.*` beserta grafiknya dan `<prefix>-remediation-form-v<N>.*` bila ada.
+- `run-summary.md`: modul yang dijalankan, dilewati, atau galat, beserta versi toolkit.
 - Folder `data/` berisi hasil mentah tiap modul (JSON dan keluaran ZAP) beserta README statis dalam tiga bahasa (`README.md`, `README.en.md`, `README.de.md`) yang menjelaskan isinya. Folder bukti, bila ada tangkapan layar, tetap di level atas karena dirujuk oleh report.
 
 `RIWAYAT.md` di folder induk memuat satu baris per run agar mudah dibandingkan. Sebelum disalin, seluruh report dipindai terhadap kata sandi, token, dan kunci yang dikenal; bila ada yang bocor, hanya folder run itu yang dihapus.

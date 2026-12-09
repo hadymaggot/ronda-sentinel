@@ -28,7 +28,7 @@ python audit.py --project my-app headers
 python audit.py --project my-app report
 ```
 
-Hasil yang diharapkan: tiap *header* dicetak `ok`, `MISS`, atau `LEAK` (kode keluar 1 jika ada temuan), lalu `projects/my-app/reports/laporan.html` terbentuk. Buka *file* itu di browser.
+Hasil yang diharapkan: tiap *header* dicetak `ok`, `MISS`, atau `LEAK` (kode keluar 1 jika ada temuan), lalu `projects/my-app/reports/my-app-pentest-report-v1.html` terbentuk. Buka *file* itu di browser.
 
 ## Modul
 
@@ -100,11 +100,11 @@ Bentuk umum: `python audit.py [opsi global] <perintah> [argumen]`. Opsi global b
 | `report` | Menyusun report dari semua hasil di `reports/`. |
 | `rollback` | Memulihkan target dari jurnal *rollback*. |
 | `baseline` | Membekukan temuan laporan saat ini sebagai baseline formulir perbaikan (hasil uji awal), lalu menyusun ulang report. |
-| `clean` | Menghapus berkas di `reports/`; `versi-dokumen.json` dan `baseline.json` dipertahankan. |
+| `clean` | Menghapus berkas di `reports/`; `document-versions.json` dan `baseline.json` dipertahankan. |
 
 Perintah `install` hanya ada di wrapper: `.\audit.ps1 install` atau `make install` menjalankan `pip install -r requirements.txt`. Target `make` lain: `audit`, `zap-api`, `zap-full`, `init PROJECT=<nama> MODULES=<a,b>`.
 
-**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) dan uji kapasitas (`laporan-kapasitas.html`, `laporan-kapasitas.md`, hanya bila `load` dijalankan). Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/versi-dokumen.json`. Bila ada temuan, `report` juga menulis formulir perbaikan (`formulir-perbaikan.html`, `formulir-perbaikan.md`): status tiap temuan (Diperbaiki, Dalam Proses, Risiko Diterima) dan hasil verifikasinya dihitung dari uji ulang, sedangkan identitas, uraian perbaikan, dan bukti diambil dari config (`config/remediation-form.example.yml`) atau dibiarkan kosong untuk dilengkapi.
+**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`<prefix>-pentest-report-v<N>.html`/`.md` dan `<prefix>-pentest-slides-v<N>.html`) dan uji kapasitas (`<prefix>-capacity-report-v<N>.html`/`.md`, hanya bila `load` dijalankan). `<prefix>` diambil dari `report.file_prefix` atau `name` di `targets.yml`, `<N>` adalah versi dokumen, dan versi lama dipindahkan ke `reports/archive/`. Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/document-versions.json`. Bila ada temuan, `report` juga menulis formulir perbaikan (`<prefix>-remediation-form-v<N>.html`/`.md`): status tiap temuan (Diperbaiki, Dalam Proses, Risiko Diterima) dan hasil verifikasinya dihitung dari uji ulang, sedangkan identitas, uraian perbaikan, dan bukti diambil dari config (`config/remediation-form.example.yml`) atau dibiarkan kosong untuk dilengkapi.
 
 **Environment variable**
 

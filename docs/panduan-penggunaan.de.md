@@ -61,7 +61,7 @@ Diese Schritte nutzen das Modul `headers`: passiv, reines Python, ohne Docker.
    python audit.py --project my-app report
    ```
 
-   Erwartet: `projects/my-app/reports/laporan.html`. Im Browser öffnen.
+   Erwartet: `projects/my-app/reports/my-app-pentest-report-v1.html`. Im Browser öffnen.
 
 ## 4. Konfiguration
 
@@ -188,12 +188,22 @@ Nach `report` oder `all` liegen die Ergebnisse in `reports/`:
 
 | Datei | Inhalt |
 |---|---|
-| `laporan.html` | Vollständiger Bericht: Risikoübersicht, Alert-Liste, Instanzen als Nachweis, Konfidenz, Auswirkung, Begründung der Severity, Empfehlung, Referenzen |
-| `laporan.md` | Derselbe Inhalt als Markdown |
-| `laporan-slides.html` | Eigenständige Foliensätze für Stakeholder-Präsentationen; Navigation mit Pfeil links/rechts |
-| `laporan-kapasitas.html`, `laporan-kapasitas.md` | Bericht zum Kapazitätstest (Modul `load`), getrennt vom Pentest-Bericht; nur vorhanden, wenn der Kapazitätstest lief |
-| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Behebungsformular: Status jedes Befunds nach Nachtests; nur bei Befunden (siehe unten) |
+| `<prefix>-pentest-report-v<N>.html` | Vollständiger Bericht: Risikoübersicht, Alert-Liste, Instanzen als Nachweis, Konfidenz, Auswirkung, Begründung der Severity, Empfehlung, Referenzen |
+| `<prefix>-pentest-report-v<N>.md` | Derselbe Inhalt als Markdown |
+| `<prefix>-pentest-slides-v<N>.html` | Eigenständige Foliensätze für Stakeholder-Präsentationen; Navigation mit Pfeil links/rechts |
+| `<prefix>-capacity-report-v<N>.html`, `.md` | Bericht zum Kapazitätstest (Modul `load`), getrennt vom Pentest-Bericht; nur vorhanden, wenn der Kapazitätstest lief |
+| `<prefix>-remediation-form-v<N>.html`, `.md` | Behebungsformular: Status jedes Befunds nach Nachtests; nur bei Befunden (siehe unten) |
 | `evidence/` | Screenshots als Nachweis (z. B. von `clientleak`); beim Weitergeben des Berichts mitliefern |
+
+### Dateinamen der Berichte
+
+Alle Dokumente folgen dem Muster `<prefix>-<dokument>-v<N>.<ext>`, z. B. `shop-api-pentest-report-v3.html`:
+
+- `<prefix>`: `report.file_prefix` in `targets.yml`, sonst der `name` des Ziels, sonst der Name des Projektordners (Kleinbuchstaben, Wörter mit `-` verbunden).
+- `<dokument>`: `pentest-report`, `pentest-slides`, `capacity-report` oder `remediation-form`. HTML, Markdown und Folien eines Dokuments tragen denselben Namen und unterscheiden sich nur in der Endung.
+- `<N>`: die Dokumentversion. Das Behebungsformular trägt die Version des Pentest-Berichts, den es nachverfolgt. Die Diagramme des Kapazitätsberichts tragen dessen Namen, z. B. `shop-api-capacity-report-v2-throughput.svg`.
+
+`reports/` enthält nur die aktuelle Version. Ältere Versionen und Dateien mit den Namen früherer Releases (`laporan.*`, `laporan-kapasitas.*`, `formulir-perbaikan.*`) werden nach `reports/archive/` verschoben, nie gelöscht. Die aktuellen Dateinamen stehen in `reports/document-versions.json` (Schlüssel `files`).
 
 Severity: Critical, High, Medium, Low, Info. Der Abschnitt „Kontrol yang Lolos (PASS)" (bestandene Controls) listet Prüfungen, die korrekt arbeiten, als Nachweis der Abdeckung, nicht als Befunde.
 
@@ -208,7 +218,7 @@ Beispielausgabe: [contoh-laporan.md](contoh-laporan.md) und [contoh-laporan.html
 
 ### Behebungsformular
 
-Bei jeder Berichtserstellung mit Befunden schreibt das Kit zusätzlich `formulir-perbaikan.html` und `formulir-perbaikan.md`: Einleitung, Tabelle der Behebungsergebnisse, Details je Befund (Status, Beschreibung der Behebung, Ergebnis der Verifizierung, Nachweis der Behebung, Nachweis des Nachtests) und einen Unterschriftenblock. Ohne Befunde wird kein Formular geschrieben.
+Bei jeder Berichtserstellung mit Befunden schreibt das Kit zusätzlich `<prefix>-remediation-form-v<N>.html` und `.md`: Einleitung, Tabelle der Behebungsergebnisse, Details je Befund (Status, Beschreibung der Behebung, Ergebnis der Verifizierung, Nachweis der Behebung, Nachweis des Nachtests) und einen Unterschriftenblock. Ohne Befunde wird kein Formular geschrieben.
 
 - **Baseline.** Die ersten Befunde werden automatisch in `reports/baseline.json` eingefroren. Ist das ursprüngliche Assessment abgeschlossen, führen Sie `python audit.py --project <name> baseline` aus, damit alle ursprünglichen Befunde die Referenz bilden. `clean` behält diese Datei.
 - **Status werden berechnet, nicht eingetippt.** Ein Baseline-Befund gilt nur dann als *behoben*, wenn sein Modul nach der Baseline erneut lief und ihn nicht mehr meldet. Befunde, die weiterhin auftreten oder nicht erneut getestet wurden, sind *in Bearbeitung*. Der Systembetreiber kann `status: accepted` (*Risiko akzeptiert*) setzen; *behoben* lässt sich nicht per Konfiguration setzen. Befunde, die nach der Baseline auftreten, werden ebenfalls aufgeführt.
@@ -331,7 +341,7 @@ report:
 - Nicht gesetzte Felder übernehmen die Standardwerte des Kits: Autor „Sapto Hadi", Firma „PT. Wahana Reka Tekindo", Kontakt „wahanarekatekindo@gmail.com" (der Kontakt gilt nur für die Standardfirma). Den Block oben ausfüllen, damit Berichte Ihre Identität tragen.
 - Die Optionen `--operator`, `--org` und `--contact` überschreiben `targets.yml` und die Env für einen Lauf, z. B. `python audit.py --operator "Jane Doe" --org "Example Corp" --contact audit@example.com report`. Ein leerer Wert (`--org ""`) blendet das Feld aus.
 - Die Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG` und `SAK_REPORT_CONTACT` überschreiben `targets.yml`. Die älteren Namen `prepared_by` und `SAK_REPORT_AUTHOR` funktionieren weiterhin.
-- Die **Dokumentversion** wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert, z. B. nach einer Korrektur und einem erneuten Lauf. Ein erneuter Lauf mit demselben Ergebnis erhöht die Nummer nicht. Pentest- und Kapazitätsbericht werden getrennt nummeriert. Die Nummer liegt in `reports/versi-dokumen.json`, das `clean` beibehält; die Datei löschen, um wieder bei 1 zu beginnen. Mit `version` in `targets.yml` lässt sich die Nummer manuell festlegen.
+- Die **Dokumentversion** wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert, z. B. nach einer Korrektur und einem erneuten Lauf. Ein erneuter Lauf mit demselben Ergebnis erhöht die Nummer nicht. Pentest- und Kapazitätsbericht werden getrennt nummeriert. Die Nummer liegt in `reports/document-versions.json`, das `clean` beibehält; die Datei löschen, um wieder bei 1 zu beginnen. Mit `version` in `targets.yml` lässt sich die Nummer manuell festlegen.
 
 ### Technologie und Umgebung im Bericht
 

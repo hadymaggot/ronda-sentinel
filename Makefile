@@ -23,7 +23,7 @@ help:
 	@echo "  make tls           - uji protokol/cipher TLS"
 	@echo "  make headers       - uji security header respons"
 	@echo "  make deps          - CVE dependensi + SAST + rahasia ter-commit"
-	@echo "  make report        - gabungkan hasil jadi reports/laporan.html"
+	@echo "  make report        - gabungkan hasil jadi reports/<prefix>-pentest-report-v<N>.html"
 	@echo "  make clean         - hapus isi reports/"
 	@echo "  make init PROJECT=x MODULES=authz,upload - siapkan folder project"
 	@echo "  (semua target menerima PROJECT=<nama|folder> untuk multi-project paralel)"
