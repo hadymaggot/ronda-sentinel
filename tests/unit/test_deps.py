@@ -1,8 +1,11 @@
 """Unit tests for per-tool deps and gitleaks/semgrep ingestion into the report; no Docker."""
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
@@ -35,6 +38,9 @@ def _run_deps(monkeypatch, tmp_path, sub):
     monkeypatch.setattr(AU, "run", lambda cmd: calls.append(cmd) or 0)
     monkeypatch.setattr(AU, "run_semgrep",
                         lambda tgt, repo, out, runner=None: calls.append(AU.semgrep_cmd(tgt, repo, out, "n")) or 0)
+    monkeypatch.setattr(AU, "run_trivy",
+                        lambda tgt, repo, cache, out, runner=None:
+                        calls.append(AU.trivy_command(tgt, repo, cache, out, "n")) or 0)
     # Trivy cache goes to a temp dir: tests must not touch ~/.cache/sak-trivy or wait on
     # the lock of a real audit that is running trivy.
     rc = AU.mod_deps({"code_path": str(tmp_path), "trivy_cache_dir": str(tmp_path / "trivy-cache")}, sub)
@@ -149,10 +155,90 @@ def test_run_semgrep_success_returns_rc(monkeypatch):
 def test_trivy_runs_one_vuln_pass_and_skips_installed_packages():
     cmd = AU.trivy_command({"trivy_skip_dirs": ["dumps", ""]}, "/r", "/c", "/o")
     assert cmd.count("aquasec/trivy:latest") == 1
-    assert cmd[cmd.index("--scanners") + 1] == "vuln"                 # secrets are gitleaks' job
-    skipped = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--skip-dirs"]
-    assert skipped == ["**/node_modules", "**/vendor", "dumps"]
-    assert cmd[-4:] == ["--format", "json", "--output", "/out/trivy.json"]
+    script = cmd[-1]
+    assert "--scanners vuln" in script                                 # secrets are gitleaks' job
+    assert script.count("--skip-dirs") == 3
+    for d in ("'**/node_modules'", "'**/vendor'", "--skip-dirs dumps"):
+        assert d in script
+    assert script.endswith("--format json --output /out/trivy.json")
+
+
+def test_trivy_copies_repo_into_container_before_scanning():
+    cmd = AU.trivy_command({"trivy_skip_dirs": ["services/x/tmp"]}, "/r", "/c", "/o", "sak-t")
+    assert cmd[cmd.index("--name") + 1] == "sak-t" and cmd[cmd.index("--entrypoint") + 1] == "sh"
+    assert "/r:/repo:ro" in cmd
+    script = cmd[-1]
+    # copy (without .git and installed packages) to /tmp/scan, then scan the copy, not the bind mount
+    assert script.startswith("mkdir -p /tmp/scan && tar -C /repo ")
+    for e in (".git", "node_modules", "vendor", "services/x/tmp", "./services/x/tmp"):
+        assert f"--exclude={e}" in script
+    assert "| tar -C /tmp/scan -xf - && trivy fs /tmp/scan " in script
+
+
+def test_trivy_limited_to_git_tracked_files(tmp_path):
+    cmd = AU.trivy_command({}, "/r", "/c", "/o", "n", file_list="/l")
+    assert "/l:/list:ro" in cmd and "-cf - -T /list/files.txt |" in cmd[-1]
+    assert "-cf - . |" in AU.trivy_command({}, "/r", "/c", "/o", "n")[-1]     # no list: whole folder
+
+
+def test_git_tracked_list_from_git_output(tmp_path, monkeypatch):
+    import subprocess
+    (tmp_path / "package-lock.json").write_text("{}", encoding="utf-8")
+
+    class R:
+        returncode = 0
+        stdout = b"package-lock.json\0gone.txt\0"                                    # gone.txt deleted locally
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: R())
+    dest = AU.git_tracked_list(tmp_path, tmp_path / "list")
+    assert (dest / "files.txt").read_bytes() == b"package-lock.json\n"                # LF only, no CRLF
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_git_tracked_list_writes_only_existing_tracked_files(tmp_path):
+    import subprocess
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / "package-lock.json").write_text("{}", encoding="utf-8")
+    (repo / "gone.txt").write_text("x", encoding="utf-8")
+    (repo / "old-dump").mkdir()
+    (repo / "old-dump" / "composer.lock").write_text("{}", encoding="utf-8")        # untracked
+    subprocess.run(["git", "-C", str(repo), "add", "package-lock.json", "gone.txt"], check=True)
+    (repo / "gone.txt").unlink()                                                     # tracked, deleted locally
+    dest = AU.git_tracked_list(repo, tmp_path / "list")
+    assert (dest / "files.txt").read_bytes() == b"package-lock.json\n"                # LF only, no CRLF
+
+
+def test_git_tracked_list_none_outside_git(tmp_path, monkeypatch):
+    import subprocess
+
+    class R:
+        returncode = 128
+        stdout = b""
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: R())
+    assert AU.git_tracked_list(tmp_path, tmp_path / "list") is None
+
+
+def test_run_trivy_uses_git_list_unless_untracked_requested(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(AU, "git_tracked_list", lambda code, dest: dest)
+    monkeypatch.setattr(AU, "run_container_limited", lambda cmd, *a, **k: seen.append(cmd[-1]) or 0)
+    AU.run_trivy({"code_path": str(tmp_path)}, "R", "C", "O")
+    AU.run_trivy({"code_path": str(tmp_path), "trivy_untracked": True}, "R", "C", "O")
+    assert "-T /list/files.txt" in seen[0] and "-T /list" not in seen[1]
+
+
+def test_run_trivy_timeout_stops_container(monkeypatch):
+    import subprocess
+    rm = []
+    monkeypatch.setattr(subprocess, "call", lambda cmd, **k: rm.append(cmd) or 0)
+
+    def runner(cmd, timeout):
+        assert timeout == 0.6
+        raise subprocess.TimeoutExpired(cmd, timeout)
+    monkeypatch.setattr(AU, "git_tracked_list", lambda code, dest: None)
+    rc = AU.run_trivy({"trivy_timeout_minutes": 0.01}, "R", "C", "O", runner=runner)
+    assert rc == 1 and rm and rm[0][:3] == ["docker", "rm", "-f"] and rm[0][3].startswith("sak-trivy-")
 
 
 def test_trivy_summary_lists_fixable_high_and_critical(tmp_path, capsys):

@@ -417,4 +417,5 @@ To lock in a finding from a pentest report, see [temuan-to-test-mapping.en.md](t
 | Certificate error on a dev target with a self-signed certificate | Save the server certificate as a PEM file and set `REQUESTS_CA_BUNDLE=<file>.pem`; verification stays on and it applies to every Python runner. `SAK_INSECURE_TLS=1` only turns verification off in `headers` and some runners. Neither applies to ZAP and `tls`. |
 | `clientleak` skips the browser check | Playwright is not installed (optional). |
 | `semgrep` exceeds its time limit | Narrow `semgrep_paths` or raise `semgrep_timeout_minutes`. |
+| `trivy` exceeds its time limit | Add large irrelevant folders to `trivy_skip_dirs` or raise `trivy_timeout_minutes`. |
 | Odd text such as `^[[32m`, or no color at all | Terminal does not support ANSI: use `--no-color`. No color because output is redirected or the terminal is not detected: use `--color always` and make sure `NO_COLOR` is not set. |

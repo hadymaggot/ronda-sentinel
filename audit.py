@@ -493,17 +493,22 @@ def run_semgrep(tgt, repo, out, runner=None):
     """Run semgrep under a wall-clock limit (semgrep_timeout_minutes, default 25).
 
     On timeout the container is killed and the result is reported as incomplete (rc 1), never hanging."""
-    import subprocess
     name = f"sak-semgrep-{os.getpid()}"
-    cmd = semgrep_cmd(tgt, repo, out, name)
-    minutes = float(tgt.get("semgrep_timeout_minutes", 25))
+    return run_container_limited(
+        semgrep_cmd(tgt, repo, out, name), name, float(tgt.get("semgrep_timeout_minutes", 25)),
+        "semgrep", "persempit `semgrep_paths` di targets.yml (mis. [\"services/iam/app\", \"frontend-vue/src\"]).",
+        runner)
+
+
+def run_container_limited(cmd, name, minutes, label, hint, runner=None):
+    """Run a named `docker run` under a wall-clock limit; on timeout remove the container, rc 1."""
+    import subprocess
     print(C.dim("+ " + " ".join(cmd)))
     try:
         return (runner or subprocess.run)(cmd, timeout=minutes * 60).returncode
     except subprocess.TimeoutExpired:
         subprocess.call(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        print(f"semgrep melewati batas {minutes:g} menit dan dihentikan — persempit `semgrep_paths` "
-              "di targets.yml (mis. [\"services/iam/app\", \"frontend-vue/src\"]).", file=sys.stderr)
+        print(f"{label} melewati batas {minutes:g} menit dan dihentikan — {hint}", file=sys.stderr)
         return 1
 
 
@@ -537,7 +542,7 @@ def mod_deps(tgt, sub="all"):
         # The trivy DB cache is shared across projects (saves hundreds of MB); trivy itself does not
         # allow two processes on the same cache, so parallel runs are queued here.
         with file_lock(cache_dir / ".sak-trivy.lock", "trivy project lain"):
-            rc |= run(trivy_command(tgt, repo, cache, out))
+            rc |= run_trivy(tgt, repo, cache, out)
         print_trivy_summary(reports_dir() / "trivy.json")
     return 0  # informational; never fails the run
 
@@ -547,15 +552,78 @@ def mod_deps(tgt, sub="all"):
 TRIVY_SKIP_DIRS = ("**/node_modules", "**/vendor")
 
 
-def trivy_command(tgt, repo, cache, out):
+def trivy_command(tgt, repo, cache, out, name="sak-trivy", file_list=None):
     """One trivy pass: dependency CVEs (all severities) as JSON for the report. Secrets are
-    gitleaks' job. Extra folders to skip: `trivy_skip_dirs` in targets.yml."""
+    gitleaks' job. Extra folders to skip: `trivy_skip_dirs` in targets.yml.
+
+    Like semgrep, the repo is first COPIED (tar, without .git and the skipped folders) into the
+    container filesystem and scanned there: trivy walking a large repo through a Windows bind
+    mount can run for hours, while the copy only reads the files that matter.
+
+    `file_list` (a host folder holding `files.txt`, see git_tracked_list) limits the copy to the
+    files git tracks, so local leftovers next to the code (old server dumps, agent worktrees,
+    untracked experiments) do not end up in the report as if they were part of the application."""
+    import shlex
     skip = list(TRIVY_SKIP_DIRS) + [d for d in (tgt or {}).get("trivy_skip_dirs", []) if d]
-    cmd = ["docker", "run", "--rm", "-v", f"{repo}:/repo:ro", "-v", f"{cache}:/root/.cache/trivy",
-           "-v", f"{out}:/out", "aquasec/trivy:latest", "fs", "/repo", "--scanners", "vuln"]
+    excludes = [".git"]
     for d in skip:
-        cmd += ["--skip-dirs", d]
-    return cmd + ["--format", "json", "--output", "/out/trivy.json"]
+        base = d[3:] if d.startswith("**/") else d
+        excludes += [base] if "/" not in base else [base, f"./{base}"]
+    tar_ex = " ".join(f"--exclude={shlex.quote(e)}" for e in excludes)
+    trivy = ["trivy", "fs", "/tmp/scan", "--scanners", "vuln"]
+    for d in skip:
+        trivy += ["--skip-dirs", d]
+    trivy += ["--format", "json", "--output", "/out/trivy.json"]
+    source = "-T /list/files.txt" if file_list else "."
+    script = (f"mkdir -p /tmp/scan && tar -C /repo {tar_ex} -cf - {source} | tar -C /tmp/scan -xf - && "
+              + " ".join(shlex.quote(a) for a in trivy))
+    mounts = ["-v", f"{repo}:/repo:ro", "-v", f"{cache}:/root/.cache/trivy", "-v", f"{out}:/out"]
+    if file_list:
+        mounts += ["-v", f"{file_list}:/list:ro"]
+    return ["docker", "run", "--rm", "--name", name, *mounts,
+            "--entrypoint", "sh", "aquasec/trivy:latest", "-c", script]
+
+
+def git_tracked_list(code_path: Path, dest: Path):
+    """Write the files git tracks under `code_path` to dest/files.txt (one per line, only files
+    that still exist). Returns dest, or None when code_path is not a git work tree."""
+    import subprocess
+    try:
+        res = subprocess.run(["git", "-C", str(code_path), "ls-files", "-z"],
+                             capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if res.returncode != 0:
+        return None
+    names = [n for n in res.stdout.decode("utf-8", "replace").split("\0")
+             if n and "\n" not in n and (code_path / n).is_file()]
+    if not names:
+        return None
+    dest.mkdir(parents=True, exist_ok=True)
+    # LF only: tar inside the (Linux) container would read a Windows CRLF as part of each name.
+    with open(dest / "files.txt", "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(names) + "\n")
+    return dest
+
+
+def run_trivy(tgt, repo, cache, out, runner=None):
+    """Run trivy under a wall-clock limit (trivy_timeout_minutes, default 30). In a git work tree
+    only tracked files are scanned, unless `trivy_untracked: true` is set in targets.yml."""
+    import shutil
+    import tempfile
+    name = f"sak-trivy-{os.getpid()}"
+    tmp = Path(tempfile.mkdtemp(prefix="sak-trivy-"))
+    try:
+        listed = None
+        if not (tgt or {}).get("trivy_untracked"):
+            listed = git_tracked_list(Path((tgt or {}).get("code_path", ".")), tmp)
+        print("trivy: hanya file yang dilacak git" if listed else "trivy: seluruh folder kode")
+        return run_container_limited(
+            trivy_command(tgt, repo, cache, out, name, dockervol(listed) if listed else None), name,
+            float((tgt or {}).get("trivy_timeout_minutes", 30)),
+            "trivy", "tambahkan folder besar yang tidak relevan ke `trivy_skip_dirs` di targets.yml.", runner)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def trivy_findings(path, severities=("CRITICAL", "HIGH")):

@@ -417,4 +417,5 @@ Untuk mengunci temuan dari laporan pentest, lihat [temuan-to-test-mapping.md](te
 | *Error* sertifikat pada target dev dengan self-signed certificate | Simpan sertifikat server sebagai berkas PEM lalu set `REQUESTS_CA_BUNDLE=<berkas>.pem`; verifikasi tetap aktif dan berlaku untuk semua runner Python. `SAK_INSECURE_TLS=1` hanya mematikan verifikasi pada `headers` dan sebagian runner. Keduanya tidak berlaku untuk ZAP dan `tls`. |
 | `clientleak` melewati pemeriksaan browser | Playwright belum terpasang (opsional). |
 | `semgrep` melewati batas waktu | Persempit `semgrep_paths` atau naikkan `semgrep_timeout_minutes`. |
+| `trivy` melewati batas waktu | Tambahkan folder besar yang tidak relevan ke `trivy_skip_dirs` atau naikkan `trivy_timeout_minutes`. |
 | Teks aneh seperti `^[[32m`, atau tidak ada warna sama sekali | Terminal tidak mendukung ANSI: gunakan `--no-color`. Warna tidak muncul karena keluaran dialihkan atau terminal tidak terdeteksi: gunakan `--color always` dan pastikan `NO_COLOR` tidak diset. |
