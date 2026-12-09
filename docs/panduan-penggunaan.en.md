@@ -179,6 +179,7 @@ After `report` or `all`, the results are in `reports/`:
 | `laporan.html` | Full report: risk summary, alert list, instances as evidence, confidence, impact, severity justification, recommendation, references |
 | `laporan.md` | The same content in Markdown |
 | `laporan-slides.html` | Standalone slide deck for stakeholder briefings; navigate with the left/right arrows |
+| `laporan-kapasitas.html`, `laporan-kapasitas.md` | Capacity test report (module `load`), separate from the pentest report; only present when the capacity test ran |
 | `evidence/` | Evidence screenshots (e.g. from `clientleak`); include it when sharing the report |
 
 Severity: Critical, High, Medium, Low, Info. The "Kontrol yang Lolos (PASS)" section (passed controls) lists checks that behave correctly, as proof of coverage, not findings.
@@ -294,19 +295,46 @@ python audit.py --project acme-h1 clientleak
 
 ### Report author and company
 
-The "Disusun oleh" (prepared by) line in the HTML, Markdown, and slide reports comes from the `report:` block in `targets.yml`.
+The "Operator" line in the HTML, Markdown, and slide reports comes from the `report:` block in `targets.yml`.
 The Security Audit Kit credit always stays on the "Alat" (tool) line.
 
 ```yaml
 report:
-  prepared_by: "Jane Doe"
+  operator: "Jane Doe"
   organization: "Example Corp"      # "" hides the company
   contact: "audit@example.com"      # "" hides the contact
-  version: "1.0"
+  # version: "2.0"                 # optional, see the document version below
 ```
 
 - Fields left out fall back to the kit defaults: author "Sapto Hadi", company "PT. Wahana Reka Tekindo", contact "wahanarekatekindo@gmail.com" (the contact only applies to the default company). Fill in the block above so reports carry your identity.
-- Env `SAK_REPORT_AUTHOR`, `SAK_REPORT_ORG`, and `SAK_REPORT_CONTACT` override `targets.yml`.
+- The options `--operator`, `--org`, and `--contact` override `targets.yml` and the env for one run, for example `python audit.py --operator "Jane Doe" --org "Example Corp" --contact audit@example.com report`. An empty value (`--org ""`) hides the field.
+- Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, and `SAK_REPORT_CONTACT` override `targets.yml`. The older names `prepared_by` and `SAK_REPORT_AUTHOR` still work.
+- The **document version** is numbered automatically from 1 and goes up by one each time a run changes the report content, for example after a fix and a rerun. Rerunning with the same result does not raise the number. The pentest report and the capacity report are numbered separately. The number is kept in `reports/versi-dokumen.json`, which `clean` preserves; delete the file to start from 1 again. Set `version` in `targets.yml` to fix the number manually.
+
+### Technology and environment in the report
+
+The pentest report and the capacity report contain a *Technology and Environment* section, following consultancy reporting practice (PTES, NIST SP 800-115, OWASP WSTG, and the test environment of ISO/IEC/IEEE 29119-3). It has three groups, kept apart so it is clear what is proven and what is only stated:
+
+- **Detected**: read directly from the target, namely the `Server`, `X-Powered-By`, and `Via` banners, the negotiated TLS version, and HTTP/2 (ALPN). The sources are the `headers`, `webstack`, and `load` modules. Every row names the *target* (`host:port`) of the service it belongs to.
+- **Declared**: stated by the system owner, namely the `stack:` block of `targets.yml` and `plan.system` of the capacity test. The testing does not verify this part.
+- **Test tools**: the versions of the tools that produced the data (OWASP ZAP, Trivy, semgrep, Gitleaks, testssl.sh), the kit version, and the Python version.
+
+```yaml
+stack:
+  Database: "PostgreSQL 16"
+  Cache: "Redis 7"
+  Application: "Laravel 11"
+```
+
+**Microservice architectures.** Detection works per tested URL, so not every service is detected automatically. `headers` reads only `base_url`, and `load` reads only the first endpoint. With a gateway (for example Traefik), only the gateway is visible unless every directly exposed service is listed in `extra_targets` of `webstack.yml`. Internal components such as the database, cache, queue, and framework version are not visible from outside; state them in the `stack:` block.
+
+**Masking versions.** The stack versions are valuable to an attacker. Use `--redact` (or `SAK_REDACT=1`, or `report.redact: true` in `targets.yml`) when the report goes to people outside the testing team:
+
+```bash
+python audit.py --project my-app --redact report
+```
+
+The version numbers of the *Detected* stack and of the *Test tools* are replaced by `[x.x.x]`, including the banner quotes in the findings of the `webstack` and `headers` modules. Component names, the TLS version, and HTTP/2 support stay, because the conclusions of the findings depend on them. The Trivy dependency tables, third-party tool text, and CVE numbers are not masked. Without the option the report shows the versions in full.
 
 ### Console colors
 

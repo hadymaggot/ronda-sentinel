@@ -1,0 +1,64 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Persentil latency terhadap beban</title><desc id='d'>Jarak antara p50 dan p99 menunjukkan ketidakmerataan layanan; kenaikan tajam menandai antrean.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Persentil latency terhadap beban</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>1000</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>2000</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>3000</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>4000</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>5000</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Latency (ms)</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#8A8A8A' stroke-width='1.5' stroke-dasharray='6 4'/>
+<text x='728' y='150.2' font-size='11' text-anchor='end' fill='#8A8A8A'>Batas p95</text>
+<line x1='495.6' y1='48' x2='495.6' y2='316' stroke='#009E73' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='499.6' y='60' font-size='11' text-anchor='start' fill='#009E73'>Kapasitas maksimum</text>
+<line x1='684.7' y1='48' x2='684.7' y2='316' stroke='#D55E00' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='680.7' y='60' font-size='11' text-anchor='end' fill='#D55E00'>Batas tercapai</text>
+<polyline points='117.3,315.2 211.9,315.2 306.4,315.0 401.0,314.3 495.6,312.4 590.1,301.4 684.7,272.9' fill='none' stroke='#009E73' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='315.2' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 14.7 (10)</title></circle>
+<circle cx='211.9' cy='315.2' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 15.7 (20)</title></circle>
+<circle cx='306.4' cy='315.0' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 18.2 (40)</title></circle>
+<circle cx='401.0' cy='314.3' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 30.8 (80)</title></circle>
+<circle cx='495.6' cy='312.4' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 66.5 (120)</title></circle>
+<circle cx='590.1' cy='301.4' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 273 (160)</title></circle>
+<circle cx='684.7' cy='272.9' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 805 (200)</title></circle>
+<polyline points='117.3,313.7 211.9,313.6 306.4,313.2 401.0,311.3 495.6,305.8 590.1,274.2 684.7,192.7' fill='none' stroke='#E69F00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='313.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 42 (10)</title></circle>
+<circle cx='211.9' cy='313.6' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 45 (20)</title></circle>
+<circle cx='306.4' cy='313.2' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 52 (40)</title></circle>
+<circle cx='401.0' cy='311.3' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 88 (80)</title></circle>
+<circle cx='495.6' cy='305.8' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 190 (120)</title></circle>
+<circle cx='590.1' cy='274.2' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 780 (160)</title></circle>
+<circle cx='684.7' cy='192.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 2300 (200)</title></circle>
+<polyline points='117.3,312.8 211.9,312.6 306.4,312.1 401.0,309.4 495.6,301.7 590.1,257.5 684.7,143.4' fill='none' stroke='#D55E00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='312.8' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 58.8 (10)</title></circle>
+<circle cx='211.9' cy='312.6' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 63 (20)</title></circle>
+<circle cx='306.4' cy='312.1' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 72.8 (40)</title></circle>
+<circle cx='401.0' cy='309.4' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 123.2 (80)</title></circle>
+<circle cx='495.6' cy='301.7' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 266 (120)</title></circle>
+<circle cx='590.1' cy='257.5' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 1092 (160)</title></circle>
+<circle cx='684.7' cy='143.4' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 3220 (200)</title></circle>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#009E73'/>
+<text x='87' y='374' font-size='11' fill='#333'>p50</text>
+<rect x='115.2' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='132.2' y='374' font-size='11' fill='#333'>p95</text>
+<rect x='160.4' y='364' width='12' height='12' rx='2' fill='#D55E00'/>
+<text x='177.4' y='374' font-size='11' fill='#333'>p99</text>
+</svg>

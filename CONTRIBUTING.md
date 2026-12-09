@@ -2,7 +2,7 @@
 
 # Berkontribusi
 
-Toolkit ini digunakan ulang lintas project. Check baru harus **generik** (dikonfigurasi lewat *file*, bukan hardcode target), **non-destruktif**, dan disertai **remediasi yang dapat dipertanggungjawabkan**.
+Toolkit ini digunakan ulang lintas project. Check baru harus **generik** (dikonfigurasi melalui *file*, bukan hardcode target), **non-destruktif**, dan disertai **remediasi yang dapat dipertanggungjawabkan**.
 
 ## Menyiapkan dalam 3 menit
 
@@ -41,8 +41,8 @@ Bentuk laporan akhir: [docs/contoh-laporan.md](docs/contoh-laporan.md).
 
 Aturan yang berlaku untuk setiap check:
 
-- **Berbasis config.** Target dan *endpoint* masuk ke `*.yml`; kredensial hanya lewat environment variable, tidak pernah di-commit.
-- **Read-only secara default.** Hanya `GET`/pembacaan. Aksi yang mengubah state dimatikan secara default, disertai peringatan jelas, dan penulisannya dicatat lewat `tests/_rollback.py`.
+- **Berbasis config.** Target dan *endpoint* masuk ke `*.yml`; kredensial hanya melalui environment variable, tidak pernah di-commit.
+- **Read-only secara default.** Hanya `GET`/pembacaan. Aksi yang mengubah state dimatikan secara default, disertai peringatan jelas, dan penulisannya dicatat melalui `tests/_rollback.py`.
 - **Timeout = skip, bukan temuan.** Tandai `ok` dengan note `skip:`.
 - **Hanya target berizin.** Arahkan scan aktif ke dev/staging.
 

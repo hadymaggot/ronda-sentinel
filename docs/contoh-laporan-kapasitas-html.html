@@ -1,0 +1,550 @@
+<!doctype html><html lang="id"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laporan Uji Kapasitas</title>
+<style>
+ body{font-family:system-ui,Segoe UI,sans-serif;margin:0;background:#f6f7f9;color:#1b1f24;line-height:1.5}
+ header{background:#14233b;color:#fff;padding:24px 20px} h1{margin:0;font-size:20px}
+ .sub{opacity:.85;font-size:13px;margin-top:4px} .sub a{color:#9ec5ff}
+ main{max-width:1000px;margin:0 auto;padding:20px}
+ h2{border-bottom:2px solid #e3e7ec;padding-bottom:6px;margin-top:32px}
+ .note{background:#fff;border:1px solid #e3e7ec;padding:12px 14px;border-radius:6px;font-size:14px}
+ .cards{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+ .card{flex:1;min-width:110px;background:#fff;border:1px solid #e3e7ec;border-radius:8px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+ .card .n{font-size:26px;font-weight:700} .card .l{font-size:11px;letter-spacing:.05em;color:#555}
+ .card.zero{opacity:.45}
+ .finding{background:#fff;border-radius:8px;padding:14px 16px;margin:14px 0;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+ .finding h3{margin:0 0 8px;font-size:16px} .finding p{margin:6px 0;font-size:14px}
+ .badge{color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;margin-right:8px;vertical-align:middle}
+ pre{background:#0f1b2d;color:#e6edf3;padding:10px 12px;border-radius:6px;overflow:auto;font-size:13px}
+ code{background:#eef1f5;padding:1px 5px;border-radius:4px;font-size:12px;word-break:break-all}
+ .ref{color:#555;font-size:12px} table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.06);margin:8px 0}
+ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #eceff3;font-size:14px;vertical-align:top} th{background:#eef1f5;font-size:12px;text-transform:uppercase}
+ table.inst td{font-size:13px} table.inst code{background:#f3f5f8}
+ .shot{max-width:280px;max-height:170px;border:1px solid #ccd;border-radius:6px;margin-top:6px;display:block}
+ .shotwrap{margin-top:4px}
+ .klas{display:inline-block;background:#b4232a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 10px;border-radius:4px;margin-top:8px}
+ .meta td{font-size:13px} .meta td:first-child{color:#555;width:160px;white-space:nowrap}
+ .exec{background:#fff;border:1px solid #e3e7ec;padding:14px 16px;border-radius:6px;font-size:14px}
+</style>
+<header><h1>Laporan Uji Kapasitas</h1>
+<div class="sub">PT Contoh Aman · Dibuat 2026-11-19 (contoh)</div>
+<div class="klas">RAHASIA / CONFIDENTIAL</div></header>
+<main>
+<table class="meta"><tbody>
+<tr><td>Dibuat pada</td><td>2026-11-19 (contoh)</td></tr><tr><td>Operator</td><td>Budi Santoso — PT Contoh Aman (audit@contoh.example)</td></tr><tr><td>Alat</td><td>Security Audit Kit</td></tr>
+<tr><td>Target</td><td>Contoh Aplikasi (demo) (<code>https://dev.contoh.example</code>)</td></tr>
+<tr><td>Versi dokumen</td><td>1</td></tr>
+</tbody></table>
+<style>.cap-fig{margin:18px 0}.cap-fig figcaption{font-size:13px;color:#444;margin-bottom:6px}.cap-fig svg{max-width:100%;height:auto;border:1px solid #e3e3e3;border-radius:6px}.cap-wide{overflow-x:auto}.cap-table td,.cap-table th{white-space:nowrap}.cap-sign td{height:42px;min-width:120px}</style>
+<h2>1. Laporan Uji Kapasitas</h2>
+<div class='note'><p>Bagian ini adalah laporan penyelesaian uji kapasitas. Beban dinaikkan bertahap sampai sistem mencapai batasnya, kapasitas maksimum dikonfirmasi dengan pengulangan, lalu hasilnya dibandingkan dengan kriteria penerimaan bila kriteria itu ditetapkan.</p></div>
+<h3>1.1 Ringkasan Eksekutif</h3>
+<p>Sistem yang diuji melayani kapasitas maksimum 118.2 RPS pada beban 120 request/detik dengan latency p95 190 ms dan tingkat error 0.0%. Pengujian berhenti karena sistem tidak lagi menyelesaikan laju yang ditawarkan.</p>
+<p>Kesimpulan: sebagian kriteria penerimaan tidak terpenuhi; lihat bagian kriteria penerimaan.</p>
+<p>Tidak ada HTTP 429 dominan sampai beban 200 request/detik; rate limiter tidak terdeteksi pada jalur yang diuji.</p>
+<div class='cap-wide'><table class=''><thead><tr><th>Indikator</th><th>Nilai</th></tr></thead><tbody><tr><td>Kapasitas maksimum (throughput terkonfirmasi)</td><td>118.2 RPS</td></tr><tr><td>Beban pada kapasitas maksimum</td><td>120 request/detik</td></tr><tr><td>Latency p95 / p99 pada kapasitas maksimum</td><td>190 / 266 ms</td></tr><tr><td>Tingkat error pada kapasitas maksimum</td><td>0.00%</td></tr><tr><td>Apdex pada kapasitas maksimum</td><td>0.97 (Sangat baik)</td></tr><tr><td>Kestabilan hasil (koefisien variasi)</td><td>0.9% (stabil)</td></tr><tr><td>Penyebab pengujian berhenti</td><td>sistem tidak lagi menyelesaikan laju yang ditawarkan</td></tr><tr><td>Titik tekuk latency (p95 melewati 2 kali nilai dasar)</td><td>80 request/detik</td></tr><tr><td>Batas beban operasional yang disarankan</td><td>82.7 RPS</td></tr><tr><td>Kriteria penerimaan</td><td>tidak terpenuhi</td></tr><tr><td>Ketahanan beban berkelanjutan (soak)</td><td>stabil</td></tr><tr><td>Pemulihan setelah lonjakan</td><td>pulih dalam 15 detik</td></tr><tr><td>Pemulihan setelah beban maksimum</td><td>pulih normal</td></tr><tr><td>Rate limiter (allowlist tidak aktif)</td><td>tidak menahan</td></tr></tbody></table></div>
+<h3>1.2 Tujuan, Ruang Lingkup, dan Pendekatan</h3>
+<div class='cap-wide'><table class=''><thead><tr><th>Parameter</th><th>Nilai</th></tr></thead><tbody><tr><td>Tujuan</td><td>Menentukan kapasitas maksimum portal publik pada staging</td></tr><tr><td>Jenis keterlibatan</td><td>Verifikasi terhadap kriteria penerimaan yang disepakati</td></tr><tr><td>Jenis pengujian</td><td>Uji kapasitas (load ramp sampai batas), konfirmasi kapasitas, uji ketahanan (soak), uji lonjakan (spike)</td></tr><tr><td>Dalam ruang lingkup</td><td>GET /, GET /api/produk, GET /api/produk/1</td></tr><tr><td>Di luar ruang lingkup</td><td>Endpoint yang tidak tercantum pada campuran endpoint, alur yang membutuhkan interaksi pengguna, dan komponen pihak ketiga di luar kendali pemilik sistem.</td></tr><tr><td>Batas beban maksimum yang disepakati</td><td>200 request/detik</td></tr><tr><td>Topologi generator beban</td><td>mesin terpisah di jaringan atau data center yang sama (direkomendasikan)</td></tr><tr><td>Kondisi rate limiter</td><td>Dijalankan: allowlist tidak aktif; analisis utama: allowlist tidak aktif</td></tr><tr><td>Otorisasi dan jendela waktu</td><td>SPK/2026/114 (contoh) ; 2026-11-19 22:00-23:00 WIB (contoh)</td></tr></tbody></table></div>
+<p><b>Pendekatan.</b> Model beban terbuka (open model): request datang pada laju tetap yang tidak bergantung pada kecepatan server, seperti pengguna nyata di internet. Latency diukur dari waktu mulai yang dijadwalkan, sehingga antrean di sisi server tetap terlihat (bebas coordinated omission). Pemanasan 10 detik (tidak diukur); tiap tahap berlangsung 30 detik dengan 5 detik pertama tidak diukur; beban naik 1.5 kali per tahap. Pengujian berhenti pada batas pertama yang tercapai: error di atas 1%, p95 di atas 3000 ms, sistem tertinggal dari laju yang ditawarkan, throughput mendatar, HTTP 429, atau batas atas beban. Tahap terbaik diulang 3 kali selama 30 detik untuk konfirmasi.</p>
+<h3>1.3 Lingkungan dan Parameter Uji</h3>
+<div class='cap-wide'><table class=''><thead><tr><th>Parameter</th><th>Nilai</th></tr></thead><tbody><tr><td>Target</td><td>https://dev.contoh.example</td></tr><tr><td>Spesifikasi sistem yang diuji</td><td>2 vCPU, 4 GB RAM, 1 replika aplikasi, database terpisah</td></tr><tr><td>Lokasi mesin penguji</td><td>VM generator di jaringan yang sama, host terpisah</td></tr><tr><td>CPU mesin penguji</td><td>4</td></tr><tr><td>Platform mesin penguji</td><td>Linux (contoh)</td></tr><tr><td>Versi Python</td><td>3.12</td></tr><tr><td>Waktu pengujian (UTC)</td><td>2026-11-19T22:05:00+00:00 - 2026-11-19T22:39:00+00:00</td></tr><tr><td>Durasi total (detik)</td><td>2040</td></tr><tr><td>Model beban</td><td>terbuka (laju kedatangan tetap)</td></tr><tr><td>Beban awal</td><td>5 request/detik</td></tr><tr><td>Batas atas beban</td><td>500 request/detik</td></tr><tr><td>Faktor kenaikan per tahap</td><td>1.5</td></tr><tr><td>Durasi tahap / tidak diukur di awal (detik)</td><td>30 / 5</td></tr><tr><td>Pemanasan (detik)</td><td>10</td></tr><tr><td>Batas tingkat error</td><td>1%</td></tr><tr><td>Batas latency p95 (ms)</td><td>3000</td></tr><tr><td>Kenaikan minimum agar tidak dianggap jenuh</td><td>5%</td></tr><tr><td>Ambang puas Apdex T (ms)</td><td>500</td></tr><tr><td>Timeout request (detik)</td><td>15</td></tr><tr><td>Pengulangan konfirmasi x durasi (detik)</td><td>3 x 30</td></tr><tr><td>Campuran endpoint</td><td>GET / (x5), GET /api/produk (x3), GET /api/produk/1 (x2)</td></tr><tr><td>Metrik server yang dipantau</td><td>app-server: cpu, memory</td></tr></tbody></table></div>
+<h3>1.4 Kriteria Penerimaan</h3>
+<div class='cap-wide'><table class=''><thead><tr><th>Kriteria</th><th>Batas</th><th>Terukur</th><th>Penilaian</th></tr></thead><tbody><tr><td>Kapasitas minimum (RPS)</td><td>150</td><td>118.2</td><td>tidak terpenuhi</td></tr><tr><td>Latency p95 pada beban target (ms)</td><td>500</td><td>780</td><td>tidak terpenuhi</td></tr><tr><td>Tingkat error pada beban target</td><td>1.00%</td><td>0.40%</td><td>terpenuhi</td></tr></tbody></table></div>
+<p>Headroom terhadap target: kapasitas terukur 0.8 kali target 150 RPS.</p>
+<h3>1.5 Hasil Ramp Beban</h3>
+<figure class='cap-fig'><figcaption><b>Gambar 1. Throughput terhadap beban.</b> Kurva yang mendatar atau menjauh dari laju yang ditawarkan menandai jenuh; titik tertinggi yang masih lolos batas adalah kapasitas maksimum.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Throughput terhadap beban</title><desc id='d'>Kurva yang mendatar atau menjauh dari laju yang ditawarkan menandai jenuh; titik tertinggi yang masih lolos batas adalah kapasitas maksimum.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Throughput terhadap beban</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>50</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>100</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>150</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>200</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>250</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Request per detik</text>
+<line x1='495.6' y1='48' x2='495.6' y2='316' stroke='#009E73' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='499.6' y='60' font-size='11' text-anchor='start' fill='#009E73'>Kapasitas maksimum</text>
+<line x1='684.7' y1='48' x2='684.7' y2='316' stroke='#D55E00' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='680.7' y='60' font-size='11' text-anchor='end' fill='#D55E00'>Batas tercapai</text>
+<polyline points='117.3,305.3 211.9,294.6 306.4,273.1 401.0,230.2 495.6,187.4 590.1,144.5 684.7,101.6' fill='none' stroke='#8A8A8A' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='305.3' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 10 (10)</title></circle>
+<circle cx='211.9' cy='294.6' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 20 (20)</title></circle>
+<circle cx='306.4' cy='273.1' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 40 (40)</title></circle>
+<circle cx='401.0' cy='230.2' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 80 (80)</title></circle>
+<circle cx='495.6' cy='187.4' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 120 (120)</title></circle>
+<circle cx='590.1' cy='144.5' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 160 (160)</title></circle>
+<circle cx='684.7' cy='101.6' r='3.6' fill='#fff' stroke='#8A8A8A' stroke-width='2'><title>Ditawarkan: 200 (200)</title></circle>
+<polyline points='117.3,305.3 211.9,294.6 306.4,273.3 401.0,230.8 495.6,189.3 590.1,163.8 684.7,167.0' fill='none' stroke='#0072B2' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='305.3' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 10 (10)</title></circle>
+<circle cx='211.9' cy='294.6' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 20 (20)</title></circle>
+<circle cx='306.4' cy='273.3' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 39.8 (40)</title></circle>
+<circle cx='401.0' cy='230.8' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 79.5 (80)</title></circle>
+<circle cx='495.6' cy='189.3' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 118.2 (120)</title></circle>
+<circle cx='590.1' cy='163.8' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 142 (160)</title></circle>
+<circle cx='684.7' cy='167.0' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Selesai: 139 (200)</title></circle>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#8A8A8A'/>
+<text x='87' y='374' font-size='11' fill='#333'>Ditawarkan</text>
+<rect x='160.0' y='364' width='12' height='12' rx='2' fill='#0072B2'/>
+<text x='177.0' y='374' font-size='11' fill='#333'>Selesai</text>
+</svg></figure>
+<figure class='cap-fig'><figcaption><b>Gambar 2. Persentil latency terhadap beban.</b> Jarak antara p50 dan p99 menunjukkan ketidakmerataan layanan; kenaikan tajam menandai antrean.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Persentil latency terhadap beban</title><desc id='d'>Jarak antara p50 dan p99 menunjukkan ketidakmerataan layanan; kenaikan tajam menandai antrean.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Persentil latency terhadap beban</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>1000</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>2000</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>3000</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>4000</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>5000</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Latency (ms)</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#8A8A8A' stroke-width='1.5' stroke-dasharray='6 4'/>
+<text x='728' y='150.2' font-size='11' text-anchor='end' fill='#8A8A8A'>Batas p95</text>
+<line x1='495.6' y1='48' x2='495.6' y2='316' stroke='#009E73' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='499.6' y='60' font-size='11' text-anchor='start' fill='#009E73'>Kapasitas maksimum</text>
+<line x1='684.7' y1='48' x2='684.7' y2='316' stroke='#D55E00' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='680.7' y='60' font-size='11' text-anchor='end' fill='#D55E00'>Batas tercapai</text>
+<polyline points='117.3,315.2 211.9,315.2 306.4,315.0 401.0,314.3 495.6,312.4 590.1,301.4 684.7,272.9' fill='none' stroke='#009E73' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='315.2' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 14.7 (10)</title></circle>
+<circle cx='211.9' cy='315.2' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 15.7 (20)</title></circle>
+<circle cx='306.4' cy='315.0' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 18.2 (40)</title></circle>
+<circle cx='401.0' cy='314.3' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 30.8 (80)</title></circle>
+<circle cx='495.6' cy='312.4' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 66.5 (120)</title></circle>
+<circle cx='590.1' cy='301.4' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 273 (160)</title></circle>
+<circle cx='684.7' cy='272.9' r='3.6' fill='#fff' stroke='#009E73' stroke-width='2'><title>p50: 805 (200)</title></circle>
+<polyline points='117.3,313.7 211.9,313.6 306.4,313.2 401.0,311.3 495.6,305.8 590.1,274.2 684.7,192.7' fill='none' stroke='#E69F00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='313.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 42 (10)</title></circle>
+<circle cx='211.9' cy='313.6' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 45 (20)</title></circle>
+<circle cx='306.4' cy='313.2' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 52 (40)</title></circle>
+<circle cx='401.0' cy='311.3' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 88 (80)</title></circle>
+<circle cx='495.6' cy='305.8' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 190 (120)</title></circle>
+<circle cx='590.1' cy='274.2' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 780 (160)</title></circle>
+<circle cx='684.7' cy='192.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 2300 (200)</title></circle>
+<polyline points='117.3,312.8 211.9,312.6 306.4,312.1 401.0,309.4 495.6,301.7 590.1,257.5 684.7,143.4' fill='none' stroke='#D55E00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='312.8' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 58.8 (10)</title></circle>
+<circle cx='211.9' cy='312.6' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 63 (20)</title></circle>
+<circle cx='306.4' cy='312.1' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 72.8 (40)</title></circle>
+<circle cx='401.0' cy='309.4' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 123.2 (80)</title></circle>
+<circle cx='495.6' cy='301.7' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 266 (120)</title></circle>
+<circle cx='590.1' cy='257.5' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 1092 (160)</title></circle>
+<circle cx='684.7' cy='143.4' r='3.6' fill='#fff' stroke='#D55E00' stroke-width='2'><title>p99: 3220 (200)</title></circle>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#009E73'/>
+<text x='87' y='374' font-size='11' fill='#333'>p50</text>
+<rect x='115.2' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='132.2' y='374' font-size='11' fill='#333'>p95</text>
+<rect x='160.4' y='364' width='12' height='12' rx='2' fill='#D55E00'/>
+<text x='177.4' y='374' font-size='11' fill='#333'>p99</text>
+</svg></figure>
+<figure class='cap-fig'><figcaption><b>Gambar 3. Tingkat error dan pembatasan 429 per tahap.</b> Garis putus-putus adalah batas error yang menghentikan pengujian.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Tingkat error dan pembatasan 429 per tahap</title><desc id='d'>Garis putus-putus adalah batas error yang menghentikan pengujian.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Tingkat error dan pembatasan 429 per tahap</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>2</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>4</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>6</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>8</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>10</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Persentase (%)</text>
+<line x1='70' y1='289.2' x2='732' y2='289.2' stroke='#8A8A8A' stroke-width='1.5' stroke-dasharray='6 4'/>
+<text x='728' y='284.2' font-size='11' text-anchor='end' fill='#8A8A8A'>Batas error</text>
+<rect x='563.1' y='305.3' width='54.0' height='10.7' fill='#D55E00'><title>Error (5xx, timeout): 0.4 (160)</title></rect>
+<rect x='657.7' y='224.9' width='54.0' height='91.1' fill='#D55E00'><title>Error (5xx, timeout): 3.4 (200)</title></rect>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#D55E00'/>
+<text x='87' y='374' font-size='11' fill='#333'>Error (5xx, timeout)</text>
+<rect x='224.0' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='241.0' y='374' font-size='11' fill='#333'>Dibatasi (429)</text>
+</svg></figure>
+<figure class='cap-fig'><figcaption><b>Gambar 4. Komposisi response per tahap.</b> Persentase response menurut kelas status HTTP; timeout berarti koneksi gagal atau tidak dijawab.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Komposisi response per tahap</title><desc id='d'>Persentase response menurut kelas status HTTP; timeout berarti koneksi gagal atau tidak dijawab.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Komposisi response per tahap</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>20</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>40</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>60</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>80</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>100</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Persentase (%)</text>
+<rect x='90.3' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (10)</title></rect>
+<rect x='184.9' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (20)</title></rect>
+<rect x='279.4' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (40)</title></rect>
+<rect x='374.0' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (80)</title></rect>
+<rect x='468.6' y='48.0' width='54.0' height='268.0' fill='#009E73'><title>2xx/3xx: 100 (120)</title></rect>
+<rect x='563.1' y='49.0' width='54.0' height='267.0' fill='#009E73'><title>2xx/3xx: 99.6 (160)</title></rect>
+<rect x='563.1' y='48.0' width='54.0' height='1.0' fill='#D55E00'><title>5xx: 0.4 (160)</title></rect>
+<rect x='657.7' y='56.8' width='54.0' height='259.2' fill='#009E73'><title>2xx/3xx: 96.7 (200)</title></rect>
+<rect x='657.7' y='48.0' width='54.0' height='8.8' fill='#D55E00'><title>5xx: 3.3 (200)</title></rect>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#009E73'/>
+<text x='87' y='374' font-size='11' fill='#333'>2xx/3xx</text>
+<rect x='140.8' y='364' width='12' height='12' rx='2' fill='#56B4E9'/>
+<text x='157.8' y='374' font-size='11' fill='#333'>4xx</text>
+<rect x='186.0' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='203.0' y='374' font-size='11' fill='#333'>Dibatasi (429)</text>
+<rect x='301.6' y='364' width='12' height='12' rx='2' fill='#D55E00'/>
+<text x='318.6' y='374' font-size='11' fill='#333'>5xx</text>
+<rect x='346.8' y='364' width='12' height='12' rx='2' fill='#CC79A7'/>
+<text x='363.8' y='374' font-size='11' fill='#333'>Timeout</text>
+</svg></figure>
+<figure class='cap-fig'><figcaption><b>Gambar 5. Indeks Apdex per tahap.</b> Skor kepuasan pengguna 0 sampai 1; pita menunjukkan peringkat standar Apdex.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Indeks Apdex per tahap</title><desc id='d'>Skor kepuasan pengguna 0 sampai 1; pita menunjukkan peringkat standar Apdex.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Indeks Apdex per tahap</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0.00</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>0.20</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>0.40</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>0.60</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>0.80</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>1.00</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Skor Apdex</text>
+<rect x='70' y='48.0' width='662' height='16.1' fill='#009E73' opacity='0.14'/>
+<text x='726' y='60.0' font-size='10' text-anchor='end' fill='#555'>Sangat baik</text>
+<rect x='70' y='64.1' width='662' height='24.1' fill='#56B4E9' opacity='0.14'/>
+<text x='726' y='76.1' font-size='10' text-anchor='end' fill='#555'>Baik</text>
+<rect x='70' y='88.2' width='662' height='40.2' fill='#E69F00' opacity='0.14'/>
+<text x='726' y='100.2' font-size='10' text-anchor='end' fill='#555'>Cukup</text>
+<rect x='70' y='128.4' width='662' height='53.6' fill='#D55E00' opacity='0.14'/>
+<text x='726' y='140.4' font-size='10' text-anchor='end' fill='#555'>Buruk</text>
+<rect x='70' y='182.0' width='662' height='134.0' fill='#8A8A8A' opacity='0.14'/>
+<text x='726' y='194.0' font-size='10' text-anchor='end' fill='#555'>Tidak dapat diterima</text>
+<polyline points='117.3,56.0 211.9,56.0 306.4,56.0 401.0,56.0 495.6,56.0 590.1,168.6 684.7,168.6' fill='none' stroke='#0072B2' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='56.0' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.97 (10)</title></circle>
+<circle cx='211.9' cy='56.0' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.97 (20)</title></circle>
+<circle cx='306.4' cy='56.0' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.97 (40)</title></circle>
+<circle cx='401.0' cy='56.0' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.97 (80)</title></circle>
+<circle cx='495.6' cy='56.0' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.97 (120)</title></circle>
+<circle cx='590.1' cy='168.6' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.55 (160)</title></circle>
+<circle cx='684.7' cy='168.6' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>Apdex: 0.55 (200)</title></circle>
+<text x='117.3' y='47.0' font-size='10' text-anchor='middle' fill='#0072B2'>0.97</text>
+<text x='211.9' y='47.0' font-size='10' text-anchor='middle' fill='#0072B2'>0.97</text>
+<text x='306.4' y='47.0' font-size='10' text-anchor='middle' fill='#0072B2'>0.97</text>
+<text x='401.0' y='47.0' font-size='10' text-anchor='middle' fill='#0072B2'>0.97</text>
+<text x='495.6' y='47.0' font-size='10' text-anchor='middle' fill='#0072B2'>0.97</text>
+<text x='590.1' y='159.6' font-size='10' text-anchor='middle' fill='#0072B2'>0.55</text>
+<text x='684.7' y='159.6' font-size='10' text-anchor='middle' fill='#0072B2'>0.55</text>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#0072B2'/>
+<text x='87' y='374' font-size='11' fill='#333'>Apdex</text>
+</svg></figure>
+<p><b>Tabel hasil per tahap</b></p>
+<div class='cap-wide'><table class='cap-table'><thead><tr><th>Tahap</th><th>Beban</th><th>Request</th><th>RPS</th><th>mean</th><th>p50</th><th>p90</th><th>p95</th><th>p99</th><th>max</th><th>Error %</th><th>429 %</th><th>Apdex</th></tr></thead><tbody><tr><td>1</td><td>10</td><td>280</td><td>10.0</td><td>16.8</td><td>14.7</td><td>33.6</td><td>42</td><td>58.8</td><td>92.4</td><td>0.0</td><td>0.0</td><td>0.97</td></tr><tr><td>2</td><td>20</td><td>560</td><td>20.0</td><td>18</td><td>15.7</td><td>36</td><td>45</td><td>63</td><td>99</td><td>0.0</td><td>0.0</td><td>0.97</td></tr><tr><td>3</td><td>40</td><td>1114</td><td>39.8</td><td>20.8</td><td>18.2</td><td>41.6</td><td>52</td><td>72.8</td><td>114.4</td><td>0.0</td><td>0.0</td><td>0.97</td></tr><tr><td>4</td><td>80</td><td>2226</td><td>79.5</td><td>35.2</td><td>30.8</td><td>70.4</td><td>88</td><td>123.2</td><td>193.6</td><td>0.0</td><td>0.0</td><td>0.97</td></tr><tr><td>5*</td><td>120</td><td>3309</td><td>118.2</td><td>76</td><td>66.5</td><td>152</td><td>190</td><td>266</td><td>418</td><td>0.0</td><td>0.0</td><td>0.97</td></tr><tr><td>6</td><td>160</td><td>3991</td><td>142.0</td><td>312</td><td>273</td><td>624</td><td>780</td><td>1092</td><td>1716</td><td>0.4</td><td>0.0</td><td>0.55</td></tr><tr><td>7</td><td>200</td><td>4024</td><td>139.0</td><td>920</td><td>805</td><td>1840</td><td>2300</td><td>3220</td><td>5060</td><td>3.4</td><td>0.0</td><td>0.55</td></tr></tbody></table></div>
+<p><small>Tanda * menandai tahap kapasitas maksimum. RPS adalah request yang selesai per detik pada jendela terukur; latency dalam milidetik.</small></p>
+<h3>1.6 Konfirmasi Kapasitas Maksimum</h3>
+<p>Beban tahap terbaik diulang 3 kali. Median throughput 118.2 RPS (rentang 116.9 sampai 119.4), koefisien variasi 0.9%: hasil stabil terhadap batas 10%.</p>
+<div class='cap-wide'><table class=''><thead><tr><th>Pengulangan</th><th>RPS</th><th>p50</th><th>p95</th><th>p99</th><th>Error %</th></tr></thead><tbody><tr><td>1</td><td>118.2</td><td>66.5</td><td>190</td><td>266</td><td>0.00</td></tr><tr><td>2</td><td>116.9</td><td>69.3</td><td>198</td><td>277.2</td><td>0.00</td></tr><tr><td>3</td><td>119.4</td><td>65.1</td><td>186</td><td>260.4</td><td>0.00</td></tr></tbody></table></div>
+<figure class='cap-fig'><figcaption><b>Gambar 6. Throughput pada pengulangan konfirmasi.</b> Batang yang setinggi menunjukkan hasil yang dapat diulang; selisih besar menandai gangguan lingkungan.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Throughput pada pengulangan konfirmasi</title><desc id='d'>Batang yang setinggi menunjukkan hasil yang dapat diulang; selisih besar menandai gangguan lingkungan.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Throughput pada pengulangan konfirmasi</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>40</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>80</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>120</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>160</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>200</text>
+<text x='180.3' y='334' font-size='11' text-anchor='middle' fill='#555'>1</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>2</text>
+<text x='621.7' y='334' font-size='11' text-anchor='middle' fill='#555'>3</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Pengulangan</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Request per detik</text>
+<rect x='153.3' y='157.6' width='54.0' height='158.4' fill='#0072B2'/>
+<text x='180.3' y='152.6' font-size='10' text-anchor='middle' fill='#333'>118.2</text>
+<rect x='374.0' y='159.4' width='54.0' height='156.6' fill='#0072B2'/>
+<text x='401.0' y='154.4' font-size='10' text-anchor='middle' fill='#333'>116.9</text>
+<rect x='594.7' y='156.0' width='54.0' height='160.0' fill='#0072B2'/>
+<text x='621.7' y='151.0' font-size='10' text-anchor='middle' fill='#333'>119.4</text>
+</svg></figure>
+<h3>1.7 Uji Ketahanan dan Lonjakan</h3>
+<ul><li>Beban 84 request/detik dipertahankan selama 600 detik. Latency p95 berubah +4% antara seperempat awal dan akhir (batas 50%), error maksimum 0.0%: stabil.</li><li>Beban dasar 40 request/detik (p95 52 ms) dilonjakkan ke 120 request/detik selama lonjakan; p95 260 ms dan error 0.0% saat lonjakan. Setelah lonjakan: pulih dalam 15 detik.</li></ul>
+<figure class='cap-fig'><figcaption><b>Gambar 7. Latency p95 selama uji ketahanan.</b> Kenaikan bertahap pada beban tetap menandai resource leak (memori, koneksi, atau file).</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Latency p95 selama uji ketahanan</title><desc id='d'>Kenaikan bertahap pada beban tetap menandai resource leak (memori, koneksi, atau file).</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Latency p95 selama uji ketahanan</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>40</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>80</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>120</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>160</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>200</text>
+<text x='103.1' y='334' font-size='11' text-anchor='middle' fill='#555'>60</text>
+<text x='169.3' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='235.5' y='334' font-size='11' text-anchor='middle' fill='#555'>180</text>
+<text x='301.7' y='334' font-size='11' text-anchor='middle' fill='#555'>240</text>
+<text x='367.9' y='334' font-size='11' text-anchor='middle' fill='#555'>300</text>
+<text x='434.1' y='334' font-size='11' text-anchor='middle' fill='#555'>360</text>
+<text x='500.3' y='334' font-size='11' text-anchor='middle' fill='#555'>420</text>
+<text x='566.5' y='334' font-size='11' text-anchor='middle' fill='#555'>480</text>
+<text x='632.7' y='334' font-size='11' text-anchor='middle' fill='#555'>540</text>
+<text x='698.9' y='334' font-size='11' text-anchor='middle' fill='#555'>600</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Waktu sejak awal fase (detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Latency (ms)</text>
+<polyline points='103.1,194.1 169.3,192.7 235.5,191.4 301.7,190.0 367.9,188.7 434.1,187.4 500.3,186.0 566.5,184.7 632.7,183.3 698.9,182.0' fill='none' stroke='#E69F00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='103.1' cy='194.1' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 91 (60)</title></circle>
+<circle cx='169.3' cy='192.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 92 (120)</title></circle>
+<circle cx='235.5' cy='191.4' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 93 (180)</title></circle>
+<circle cx='301.7' cy='190.0' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 94 (240)</title></circle>
+<circle cx='367.9' cy='188.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 95 (300)</title></circle>
+<circle cx='434.1' cy='187.4' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 96 (360)</title></circle>
+<circle cx='500.3' cy='186.0' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 97 (420)</title></circle>
+<circle cx='566.5' cy='184.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 98 (480)</title></circle>
+<circle cx='632.7' cy='183.3' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 99 (540)</title></circle>
+<circle cx='698.9' cy='182.0' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 100 (600)</title></circle>
+<text x='103.1' y='185.1' font-size='10' text-anchor='middle' fill='#E69F00'>91</text>
+<text x='169.3' y='183.7' font-size='10' text-anchor='middle' fill='#E69F00'>92</text>
+<text x='235.5' y='182.4' font-size='10' text-anchor='middle' fill='#E69F00'>93</text>
+<text x='301.7' y='181.0' font-size='10' text-anchor='middle' fill='#E69F00'>94</text>
+<text x='367.9' y='179.7' font-size='10' text-anchor='middle' fill='#E69F00'>95</text>
+<text x='434.1' y='178.4' font-size='10' text-anchor='middle' fill='#E69F00'>96</text>
+<text x='500.3' y='177.0' font-size='10' text-anchor='middle' fill='#E69F00'>97</text>
+<text x='566.5' y='175.7' font-size='10' text-anchor='middle' fill='#E69F00'>98</text>
+<text x='632.7' y='174.3' font-size='10' text-anchor='middle' fill='#E69F00'>99</text>
+<text x='698.9' y='173.0' font-size='10' text-anchor='middle' fill='#E69F00'>100</text>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='87' y='374' font-size='11' fill='#333'>p95</text>
+</svg></figure>
+<figure class='cap-fig'><figcaption><b>Gambar 8. Latency p95 sebelum, selama, dan setelah lonjakan.</b> Garis putus-putus adalah latency dasar; waktu sampai kurva kembali ke garis itu adalah waktu pemulihan.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Latency p95 sebelum, selama, dan setelah lonjakan</title><desc id='d'>Garis putus-putus adalah latency dasar; waktu sampai kurva kembali ke garis itu adalah waktu pemulihan.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Latency p95 sebelum, selama, dan setelah lonjakan</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>100</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>200</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>300</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>400</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>500</text>
+<text x='125.2' y='334' font-size='11' text-anchor='middle' fill='#555'>5</text>
+<text x='235.5' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='345.8' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='456.2' y='334' font-size='11' text-anchor='middle' fill='#555'>45</text>
+<text x='566.5' y='334' font-size='11' text-anchor='middle' fill='#555'>50</text>
+<text x='676.8' y='334' font-size='11' text-anchor='middle' fill='#555'>55</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Waktu sejak awal fase (detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>Latency (ms)</text>
+<line x1='70' y1='288.1' x2='732' y2='288.1' stroke='#8A8A8A' stroke-width='1.5' stroke-dasharray='6 4'/>
+<text x='728' y='283.1' font-size='11' text-anchor='end' fill='#8A8A8A'>Dasar</text>
+<line x1='345.8' y1='48' x2='345.8' y2='316' stroke='#D55E00' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='349.8' y='60' font-size='11' text-anchor='start' fill='#D55E00'>Lonjakan</text>
+<polyline points='125.2,288.7 235.5,288.1 345.8,176.6 456.2,241.0 566.5,275.8 676.8,287.1' fill='none' stroke='#E69F00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='125.2' cy='288.7' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 51 (5)</title></circle>
+<circle cx='235.5' cy='288.1' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 52 (10)</title></circle>
+<circle cx='345.8' cy='176.6' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 260 (40)</title></circle>
+<circle cx='456.2' cy='241.0' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 140 (45)</title></circle>
+<circle cx='566.5' cy='275.8' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 75 (50)</title></circle>
+<circle cx='676.8' cy='287.1' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>p95: 54 (55)</title></circle>
+<text x='125.2' y='279.7' font-size='10' text-anchor='middle' fill='#E69F00'>51</text>
+<text x='235.5' y='279.1' font-size='10' text-anchor='middle' fill='#E69F00'>52</text>
+<text x='345.8' y='167.6' font-size='10' text-anchor='middle' fill='#E69F00'>260</text>
+<text x='456.2' y='232.0' font-size='10' text-anchor='middle' fill='#E69F00'>140</text>
+<text x='566.5' y='266.8' font-size='10' text-anchor='middle' fill='#E69F00'>75</text>
+<text x='676.8' y='278.1' font-size='10' text-anchor='middle' fill='#E69F00'>54</text>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='87' y='374' font-size='11' fill='#333'>p95</text>
+</svg></figure>
+<h3>1.8 Kondisi Rate Limiter dan Allowlist</h3>
+<p>Pengujian dapat dijalankan dalam dua kondisi. Tanpa allowlist, generator beban melewati rate limiter seperti klien biasa; kondisi ini membuktikan rate limiter menahan banjir request dan layanan tetap sehat. Dengan allowlist, alamat generator dikecualikan dari rate limiter selama jendela uji yang disepakati, sehingga kapasitas aplikasi di baliknya terukur. Analisis utama bab ini memakai kondisi allowlist tidak aktif.</p>
+<p>Tidak ada HTTP 429 dominan sampai beban 200 request/detik; rate limiter tidak terdeteksi pada jalur yang diuji.</p>
+<p>Kondisi allowlist aktif tidak dijalankan; bila rate limiter menahan, kapasitas aplikasi di baliknya belum terukur.</p>
+<div class='cap-wide'><table class=''><thead><tr><th>Kondisi</th><th>Alasan berhenti</th><th>Kapasitas (RPS)</th><th>HTTP 429 pertama</th><th>Error 5xx/timeout maks.</th><th>Pemulihan</th></tr></thead><tbody><tr><td>allowlist tidak aktif</td><td>sistem tidak lagi menyelesaikan laju yang ditawarkan</td><td>118.2</td><td>-</td><td>3.4%</td><td>pulih normal</td></tr></tbody></table></div>
+<h3>1.9 Pemakaian Sumber Daya Server</h3>
+<div class='cap-wide'><table class='cap-table'><thead><tr><th>Tahap</th><th>Beban</th><th>cpu mean / max</th><th>memory mean / max</th></tr></thead><tbody><tr><td>1</td><td>10</td><td>12 / 18 %</td><td>38 / 40 %</td></tr><tr><td>2</td><td>20</td><td>21 / 27 %</td><td>39 / 41 %</td></tr><tr><td>3</td><td>40</td><td>38 / 44 %</td><td>41 / 43 %</td></tr><tr><td>4</td><td>80</td><td>62 / 68 %</td><td>43 / 45 %</td></tr><tr><td>5</td><td>120</td><td>81 / 87 %</td><td>45 / 47 %</td></tr><tr><td>6</td><td>160</td><td>96 / 100 %</td><td>47 / 49 %</td></tr><tr><td>7</td><td>200</td><td>99 / 100 %</td><td>48 / 50 %</td></tr></tbody></table></div>
+<p><small>Nilai rata-rata dan maksimum selama jendela terukur tiap tahap.</small></p>
+<figure class='cap-fig'><figcaption><b>Gambar 9. Pemakaian sumber daya server terhadap beban.</b> Sumber daya yang mendekati 100% saat throughput mendatar adalah bottleneck utama.</figcaption><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 380' role='img' aria-labelledby='t d' width='100%' preserveAspectRatio='xMidYMid meet' font-family='Segoe UI, Helvetica, Arial, sans-serif'>
+<title id='t'>Pemakaian sumber daya server terhadap beban</title><desc id='d'>Sumber daya yang mendekati 100% saat throughput mendatar adalah bottleneck utama.</desc>
+<rect x='0' y='0' width='760' height='380' fill='#FFFFFF'/>
+<text x='70' y='26' font-size='15' font-weight='600' fill='#222222'>Pemakaian sumber daya server terhadap beban</text>
+<line x1='70' y1='316.0' x2='732' y2='316.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='320.0' font-size='11' text-anchor='end' fill='#555'>0</text>
+<line x1='70' y1='262.4' x2='732' y2='262.4' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='266.4' font-size='11' text-anchor='end' fill='#555'>20</text>
+<line x1='70' y1='208.8' x2='732' y2='208.8' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='212.8' font-size='11' text-anchor='end' fill='#555'>40</text>
+<line x1='70' y1='155.2' x2='732' y2='155.2' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='159.2' font-size='11' text-anchor='end' fill='#555'>60</text>
+<line x1='70' y1='101.6' x2='732' y2='101.6' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='105.6' font-size='11' text-anchor='end' fill='#555'>80</text>
+<line x1='70' y1='48.0' x2='732' y2='48.0' stroke='#E3E3E3' stroke-width='1'/>
+<text x='62' y='52.0' font-size='11' text-anchor='end' fill='#555'>100</text>
+<text x='117.3' y='334' font-size='11' text-anchor='middle' fill='#555'>10</text>
+<text x='211.9' y='334' font-size='11' text-anchor='middle' fill='#555'>20</text>
+<text x='306.4' y='334' font-size='11' text-anchor='middle' fill='#555'>40</text>
+<text x='401.0' y='334' font-size='11' text-anchor='middle' fill='#555'>80</text>
+<text x='495.6' y='334' font-size='11' text-anchor='middle' fill='#555'>120</text>
+<text x='590.1' y='334' font-size='11' text-anchor='middle' fill='#555'>160</text>
+<text x='684.7' y='334' font-size='11' text-anchor='middle' fill='#555'>200</text>
+<line x1='70' y1='316' x2='732' y2='316' stroke='#555' stroke-width='1'/>
+<line x1='70' y1='48' x2='70' y2='316' stroke='#555' stroke-width='1'/>
+<text x='401.0' y='356' font-size='12' text-anchor='middle' fill='#333'>Laju yang ditawarkan (request/detik)</text>
+<text transform='translate(16 182.0) rotate(-90)' font-size='12' text-anchor='middle' fill='#333'>%</text>
+<line x1='495.6' y1='48' x2='495.6' y2='316' stroke='#009E73' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='499.6' y='60' font-size='11' text-anchor='start' fill='#009E73'>Kapasitas maksimum</text>
+<line x1='684.7' y1='48' x2='684.7' y2='316' stroke='#D55E00' stroke-width='1.5' stroke-dasharray='3 3'/>
+<text x='680.7' y='60' font-size='11' text-anchor='end' fill='#D55E00'>Batas tercapai</text>
+<polyline points='117.3,283.8 211.9,259.7 306.4,214.2 401.0,149.8 495.6,98.9 590.1,58.7 684.7,50.7' fill='none' stroke='#0072B2' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='283.8' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 12 (10)</title></circle>
+<circle cx='211.9' cy='259.7' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 21 (20)</title></circle>
+<circle cx='306.4' cy='214.2' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 38 (40)</title></circle>
+<circle cx='401.0' cy='149.8' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 62 (80)</title></circle>
+<circle cx='495.6' cy='98.9' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 81 (120)</title></circle>
+<circle cx='590.1' cy='58.7' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 96 (160)</title></circle>
+<circle cx='684.7' cy='50.7' r='3.6' fill='#fff' stroke='#0072B2' stroke-width='2'><title>cpu (%): 99 (200)</title></circle>
+<polyline points='117.3,214.2 211.9,211.5 306.4,206.1 401.0,200.8 495.6,195.4 590.1,190.0 684.7,187.4' fill='none' stroke='#E69F00' stroke-width='2.4' stroke-linejoin='round'/>
+<circle cx='117.3' cy='214.2' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 38 (10)</title></circle>
+<circle cx='211.9' cy='211.5' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 39 (20)</title></circle>
+<circle cx='306.4' cy='206.1' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 41 (40)</title></circle>
+<circle cx='401.0' cy='200.8' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 43 (80)</title></circle>
+<circle cx='495.6' cy='195.4' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 45 (120)</title></circle>
+<circle cx='590.1' cy='190.0' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 47 (160)</title></circle>
+<circle cx='684.7' cy='187.4' r='3.6' fill='#fff' stroke='#E69F00' stroke-width='2'><title>memory (%): 48 (200)</title></circle>
+<rect x='70' y='364' width='12' height='12' rx='2' fill='#0072B2'/>
+<text x='87' y='374' font-size='11' fill='#333'>cpu (%)</text>
+<rect x='140.8' y='364' width='12' height='12' rx='2' fill='#E69F00'/>
+<text x='157.8' y='374' font-size='11' fill='#333'>memory (%)</text>
+</svg></figure>
+<h3>1.10 Rincian per Endpoint pada Kapasitas Maksimum</h3>
+<div class='cap-wide'><table class=''><thead><tr><th>Endpoint</th><th>Request</th><th>RPS</th><th>p50</th><th>p95</th><th>Error %</th></tr></thead><tbody><tr><td>Beranda</td><td>1654</td><td>59.1</td><td>66.5</td><td>218.5</td><td>0.0</td></tr><tr><td>Daftar produk</td><td>992</td><td>35.5</td><td>66.5</td><td>199.5</td><td>0.0</td></tr><tr><td>Detail produk</td><td>661</td><td>23.6</td><td>66.5</td><td>190</td><td>0.0</td></tr></tbody></table></div>
+<h3>1.11 Analisis dan Interpretasi</h3>
+<ul><li>Sistem tidak lagi menyelesaikan laju yang ditawarkan: request menumpuk dalam antrean. Ini batas throughput yang sebenarnya pada model terbuka.</li><li>Latency p95 melewati dua kali nilai dasar pada beban 80 request/detik. Di atas titik ini antrean mulai terbentuk, sehingga pengalaman pengguna memburuk sebelum sistem benar-benar gagal.</li><li>Peringkat Apdex pada kapasitas maksimum: Sangat baik (0.97).</li><li>Sumber daya tertinggi pada tahap terakhir: cpu rata-rata 99% (maksimum 100%).</li><li>Setelah beban dihentikan, layanan kembali menjawab normal; tidak ditemukan kerusakan yang bertahan.</li></ul>
+<h3>1.12 Rekomendasi</h3>
+<ol><li>Rencanakan beban operasional di bawah 82.7 RPS (70% dari kapasitas maksimum) agar tersedia ruang cadangan untuk lonjakan, dan pasang alarm pemantauan pada ambang tersebut.</li><li>Identifikasi sumber daya yang jenuh dengan data pemantauan server, lalu optimalkan atau tambah kapasitasnya (scale up atau scale out).</li><li>Jadikan hasil ini garis dasar dan ulangi uji kapasitas setelah setiap perubahan arsitektur, dependency besar, atau perubahan infrastruktur.</li></ol>
+<h3>1.13 Risiko, Keterbatasan, dan Deviasi</h3>
+<ul><li>Kapasitas hanya berlaku untuk lingkungan yang diuji. Angka dari lingkungan dengan sumber daya lebih kecil daripada produksi tidak dapat dipakai langsung sebagai kapasitas produksi.</li><li>Latency mencakup jaringan antara mesin penguji dan target. Pengujian dari lokasi lain dapat memberi angka berbeda.</li><li>Hasil dipengaruhi cache, kondisi jaringan, dan beban lain pada lingkungan yang sama. Pengulangan konfirmasi mengurangi, tetapi tidak menghilangkan, pengaruh tersebut.</li><li>Hanya endpoint dan campuran yang dikonfigurasi yang diukur; endpoint lain dapat memiliki batas yang berbeda.</li></ul>
+<h3>1.14 Acuan dan Standar</h3>
+<ul><li>ISO/IEC 25010:2011, efisiensi kinerja: perilaku waktu, pemanfaatan sumber daya, dan kapasitas</li><li>ISO/IEC 25023:2016, pengukuran kualitas produk</li><li>ISO/IEC/IEEE 29119-3:2021, dokumentasi pengujian (rencana dan laporan penyelesaian uji)</li><li>ISTQB Certified Tester Performance Testing, model beban terbuka dan tertutup serta profil beban</li><li>OWASP API Security Top 10 2023, API4 Unrestricted Resource Consumption</li><li>CWE-400 Uncontrolled Resource Consumption</li><li>NIST SP 800-53 Rev. 5, kontrol SC-5 Denial-of-Service Protection</li><li>Spesifikasi Apdex untuk indeks kepuasan pengguna</li><li>Hukum Little (L = λW) untuk memeriksa keterbatasan generator beban</li></ul>
+<h3>1.15 Daftar Istilah</h3>
+<p>Istilah teknis yang dipakai pada laporan ini.</p>
+<div class='cap-wide'><table class=''><thead><tr><th>Istilah</th><th>Penjelasan</th></tr></thead><tbody><tr><td>Throughput (RPS)</td><td>Jumlah request yang diselesaikan sistem per detik (requests per second).</td></tr><tr><td>Kapasitas maksimum</td><td>Throughput tertinggi yang masih memenuhi batas error dan latency yang ditetapkan.</td></tr><tr><td>Latency</td><td>Waktu sejak request seharusnya dikirim sampai jawaban lengkap diterima, dalam milidetik (ms).</td></tr><tr><td>Persentil (p50, p90, p95, p99)</td><td>Nilai latency yang tidak dilampaui oleh persentase request tertentu. p95 = 500 ms berarti 95% request selesai dalam 500 ms atau kurang; p50 adalah median. Persentil lebih jujur daripada rata-rata karena tidak menyembunyikan request yang lambat.</td></tr><tr><td>Tingkat error</td><td>Persentase request yang dijawab 5xx, timeout, atau koneksinya ditolak. Jawaban 4xx tidak dihitung sebagai error sistem.</td></tr><tr><td>Timeout</td><td>Request yang tidak mendapat jawaban dalam batas waktu yang ditetapkan, atau koneksinya gagal.</td></tr><tr><td>HTTP 429 / rate limiting</td><td>Pembatasan jumlah request per sumber. Jawaban 429 berarti pembatas laju menolak request, sehingga yang terukur adalah batas pembatas itu, bukan kapasitas aplikasi.</td></tr><tr><td>Allowlist</td><td>Daftar alamat sumber yang dikecualikan dari rate limiter. Dalam uji kapasitas hanya berisi alamat generator beban, hanya selama jendela uji yang disepakati, lalu dikosongkan kembali.</td></tr><tr><td>Apdex</td><td>Indeks kepuasan pengguna 0 sampai 1 berdasarkan ambang T: request &lt;= T dianggap puas, &lt;= 4T ditoleransi (dihitung setengah), di atasnya tidak puas. Peringkat: &gt;= 0,94 sangat baik, &gt;= 0,85 baik, &gt;= 0,70 cukup, &gt;= 0,50 buruk, di bawahnya tidak dapat diterima.</td></tr><tr><td>Model beban terbuka (open model)</td><td>Request datang pada laju tetap tanpa menunggu jawaban sebelumnya, seperti pengguna internet yang datang terus-menerus. Model ini menunjukkan antrean saat sistem melambat.</td></tr><tr><td>Model beban tertutup (closed model)</td><td>Sejumlah pengguna tetap yang masing-masing menunggu jawaban (dan jeda berpikir) sebelum mengirim request berikutnya.</td></tr><tr><td>Coordinated omission</td><td>Kesalahan pengukuran ketika alat uji ikut melambat bersama server sehingga request yang seharusnya tertunda tidak tercatat lambat. Modul ini menghindarinya dengan mengukur latency dari waktu mulai yang dijadwalkan.</td></tr><tr><td>Tahap (stage) dan ramp</td><td>Ramp adalah kenaikan beban bertahap; tiap tahap mempertahankan satu tingkat beban selama durasi tertentu.</td></tr><tr><td>Pemanasan dan jendela terukur</td><td>Pemanasan adalah beban awal yang tidak diukur agar cache dan pool koneksi siap. Detik pertama tiap tahap juga tidak diukur; sisanya adalah jendela terukur.</td></tr><tr><td>Titik tekuk (knee)</td><td>Beban saat latency mulai naik tajam (di sini: p95 melewati dua kali nilai tahap pertama). Di atas titik ini antrean terbentuk.</td></tr><tr><td>Saturasi (jenuh)</td><td>Kondisi ketika menambah beban tidak lagi menambah throughput karena satu sumber daya (CPU, koneksi database, I/O) sudah penuh.</td></tr><tr><td>Bottleneck</td><td>Komponen atau sumber daya yang paling dulu jenuh dan membatasi kapasitas seluruh sistem.</td></tr><tr><td>Headroom</td><td>Ruang cadangan antara beban yang direncanakan atau target dan kapasitas maksimum.</td></tr><tr><td>Batas beban operasional</td><td>Beban yang disarankan untuk operasi sehari-hari, umumnya sekitar 70% dari kapasitas maksimum, agar tersisa ruang untuk lonjakan.</td></tr><tr><td>Koefisien variasi (CV)</td><td>Simpangan baku dibagi rata-rata dari hasil pengulangan. Nilai kecil (di sini &lt;= 10%) berarti hasil dapat diulang.</td></tr><tr><td>Uji ketahanan (soak test)</td><td>Beban tetap di bawah kapasitas yang dipertahankan lama untuk menemukan resource leak dan degradasi bertahap.</td></tr><tr><td>Uji lonjakan (spike test)</td><td>Kenaikan beban mendadak di atas kapasitas lalu kembali normal, untuk mengukur dampak dan waktu pemulihan.</td></tr><tr><td>Pemulihan (recovery)</td><td>Kemampuan layanan kembali menjawab normal setelah beban berlebih berhenti, tanpa intervensi manual.</td></tr><tr><td>Generator beban</td><td>Mesin dan perangkat lunak yang mengirim request uji. Generator yang kurang kuat atau terletak jauh dapat menjadi bottleneck sendiri.</td></tr><tr><td>Topologi pengujian</td><td>Letak generator beban terhadap sistem: di host yang sama, mesin terpisah di jaringan yang sama, atau jarak jauh lewat VPN atau internet.</td></tr><tr><td>Hukum Little</td><td>L = λ x W: jumlah request yang sedang berjalan sama dengan throughput dikali latency rata-rata. Dipakai untuk memeriksa apakah generator beban benar-benar memberi beban sebesar yang dikonfigurasi.</td></tr><tr><td>Kriteria penerimaan</td><td>Batas yang disepakati sebelum pengujian (target throughput, batas p95, batas error) untuk menilai lulus atau tidak; biasanya diturunkan dari kebutuhan non-fungsional (NFR) atau SLA/SLO.</td></tr><tr><td>SLA / SLO / NFR</td><td>SLA: perjanjian tingkat layanan dengan pengguna atau pelanggan. SLO: sasaran internal yang terukur, misalnya p95 &lt; 1 detik. NFR: kebutuhan non-fungsional sistem seperti kinerja dan ketersediaan.</td></tr><tr><td>Uji verifikasi dan garis dasar (baseline)</td><td>Uji verifikasi menilai hasil terhadap kriteria yang disepakati. Uji garis dasar mengukur kapasitas tanpa kriteria, sebagai pembanding untuk pengujian berikutnya.</td></tr><tr><td>Denial of Service (DoS)</td><td>Gangguan ketersediaan akibat beban berlebih. Uji kapasitas adalah DoS terkontrol, sehingga wajib memiliki persetujuan tertulis, jendela waktu, dan batas beban yang disepakati.</td></tr></tbody></table></div>
+<h3>1.16 Pengesahan</h3>
+<div class='cap-wide'><table class='cap-sign'><thead><tr><th>Role</th><th>Nama</th><th>Tanda tangan</th><th>Tanggal</th></tr></thead><tbody><tr><td>Penguji</td><td>Budi Santoso</td><td></td><td></td></tr><tr><td>Peninjau</td><td>Sari Wulandari</td><td></td><td></td></tr><tr><td>Pemberi persetujuan (pemilik sistem)</td><td>Agus Prasetyo</td><td></td><td></td></tr></tbody></table></div>
+<h2>2. Technology and Environment</h2><p>Detected berarti dibaca langsung dari target oleh modul uji. Declared berarti dinyatakan oleh pemilik sistem dan tidak diverifikasi oleh pengujian. Test tools mencatat versi alat yang menghasilkan data laporan ini, agar hasil dapat ditelusuri dan diulang.</p><table><thead><tr><th>Category</th><th>Value</th><th>Target</th><th>Origin</th><th>Source</th></tr></thead><tbody><tr><td>Web server</td><td>nginx/1.24.0</td><td><code>dev.contoh.example</code></td><td>Detected</td><td>load</td></tr><tr><td>Runtime/framework</td><td>PHP/8.2.12</td><td><code>dev.contoh.example</code></td><td>Detected</td><td>load</td></tr><tr><td>TLS protocol</td><td>TLSv1.3 (TLS_AES_256_GCM_SHA384)</td><td><code>dev.contoh.example</code></td><td>Detected</td><td>load</td></tr><tr><td>Database</td><td>PostgreSQL 16</td><td><code>-</code></td><td>Declared</td><td>targets.yml</td></tr><tr><td><i>Cache</i></td><td>Redis 7</td><td><code>-</code></td><td>Declared</td><td>targets.yml</td></tr><tr><td>System specification</td><td>2 vCPU, 4 GB RAM, 1 replika aplikasi, database terpisah</td><td><code>-</code></td><td>Declared</td><td>plan.system</td></tr></tbody></table><p><b>Test tools</b></p><table><thead><tr><th>Tool</th><th>Version</th><th>Source</th></tr></thead><tbody><tr><td>Security Audit Kit</td><td>1.0.0</td><td>CITATION.cff</td></tr><tr><td>Python</td><td>3.12.3</td><td>runtime</td></tr></tbody></table>
+<h2>3. Temuan Uji Kapasitas</h2>
+<table><thead><tr><th>ID</th><th>Alert</th><th>Risk</th><th>CVSS v3.1</th><th>Confidence</th><th>Instance</th></tr></thead>
+<tbody><tr><td><a href='#alert-1'>SAK-001</a></td><td>Hasil uji kapasitas tidak memenuhi kriteria penerimaan</td><td><span class='badge' style='background:#2f6feb'>LOW</span></td><td>3.7</td><td>High</td><td>2</td></tr></tbody></table>
+
+        <div class="finding" id="alert-1">
+          <h3><span class="badge" style="background:#2f6feb">LOW</span>
+              SAK-001 — Hasil uji kapasitas tidak memenuhi kriteria penerimaan</h3>
+          <p><b>Severity:</b> LOW &nbsp;·&nbsp;
+             <b>CVSS v3.1 (indicative):</b> 3.7 — CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L<br>
+             <b>Confidence:</b> High<br>
+             <b>Status:</b> Open</p>
+          <p><b>Source/plugin:</b> load (<code>load-below-target</code>)
+             &nbsp;·&nbsp; <b>CVE/CWE:</b> -</p>
+          <p><b>Description.</b> Hasil uji kapasitas tidak memenuhi kriteria penerimaan yang ditetapkan untuk sistem: kapasitas di bawah target throughput, atau latency p95 maupun tingkat <i>error</i> pada beban target melewati batas.</p>
+          <p><b>Instance yang diuji (2):</b></p>
+          <table class="inst"><thead><tr><th>#</th><th>Tested endpoint (evidence)</th>
+            <th>Context</th><th>HTTP</th><th>Catatan</th></tr></thead>
+            <tbody><tr><td>1</td><td><code>https://dev.contoh.example</code></td><td>beban: kriteria penerimaan, kapasitas</td><td>-</td><td>Nilai terukur 118.2 terhadap batas 150: tidak memenuhi.</td></tr><tr><td>2</td><td><code>https://dev.contoh.example</code></td><td>beban: kriteria penerimaan, latency p95</td><td>-</td><td>Nilai terukur 780 terhadap batas 500: tidak memenuhi.</td></tr></tbody></table>
+          <p><b>Impact.</b> Sistem tidak sanggup melayani beban yang diharapkan, sehingga kinerja menurun atau layanan terganggu pada jam sibuk.</p>
+          <p><b>Severity justification.</b> <i>Likelihood</i> sedang (beban puncak diperkirakan terjadi) x <i>Impact</i> rendah (penurunan kinerja, bukan exposure data).</p>
+          <p><b>Recommendation &amp; sample fix.</b></p><ul><li>Profilkan titik jenuh (CPU, query database, I/O, pool koneksi) lalu optimalkan bagian yang paling membatasi, mis. indeks database, <i>cache</i>, dan query yang berulang.</li><li>Tambah kapasitas (scale up atau scale out) bila optimasi belum cukup.</li><li>Ulangi uji kapasitas pada lingkungan yang setara produksi untuk memastikan target tercapai.</li></ul>
+          <p class="ref"><b>References:</b> OWASP API Security Top 10 2023 API4 Unrestricted Resource Consumption; CWE-400; ISO/IEC 25010:2011 efisiensi kinerja (kapasitas)</p>
+        </div>
+<h2>Kontrol yang Lolos (PASS: 13)</h2><p>Pemeriksaan yang diuji dan berperilaku benar (bukan temuan) — bukti cakupan uji.</p><table><thead><tr><th>Pemeriksaan</th><th>Modul</th><th>Tested endpoint</th><th>HTTP</th></tr></thead><tbody><tr><td>beban: tahap 1, 10 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: tahap 2, 20 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: tahap 3, 40 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: tahap 4, 80 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: tahap 5, 120 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: tahap 6, 160 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: tahap 7, 200 request/detik</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: kapasitas maksimum</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: konfirmasi kapasitas</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: kriteria penerimaan, tingkat <i>error</i></td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: ketahanan beban berkelanjutan (soak)</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: pemulihan setelah lonjakan</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr><tr><td>beban: pemulihan setelah beban maksimum</td><td>load</td><td><code>https://dev.contoh.example</code></td><td>-</td></tr></tbody></table>
+<h2>4. Lampiran</h2>
+<div class="note"><p><b>Catatan CVSS.</b> Skor CVSS bersifat indikatif (pemetaan kualitatif dari OWASP Risk Rating + vektor v3.1 representatif per jenis temuan); skor+vektor final tetap perlu diverifikasi manual per konteks target.</p></div>
+</main>
+</html>

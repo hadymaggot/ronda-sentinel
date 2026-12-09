@@ -18,7 +18,7 @@ FAMILIES = {
     "glossary": [f"docs/glosarium{s}.md" for s in ("", ".en", ".de")],
     "capacity-test": [f"docs/uji-kapasitas{s}.md" for s in ("", ".en", ".de")],
 }
-ALL_DOCS = [p for fam in FAMILIES.values() for p in fam] + ["docs/contoh-laporan.md", "worker/README.md"]
+ALL_DOCS = [p for fam in FAMILIES.values() for p in fam] + ["docs/contoh-laporan.md", "docs/contoh-laporan-kapasitas.md", "worker/README.md"]
 FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.S | re.M)
 
 

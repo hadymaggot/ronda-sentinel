@@ -162,11 +162,11 @@ def test_report_meta_default():
     m = RP.report_meta({})
     assert m["by"] == "Sapto Hadi" and m["org"] == "PT. Wahana Reka Tekindo"
     assert m["line"] == "Sapto Hadi — PT. Wahana Reka Tekindo (wahanarekatekindo@gmail.com)"
-    assert m["version"] == "1.0"
+    assert m["version"] == ""        # empty: the document version is numbered automatically
 
 
 def test_report_meta_from_config_and_empty_org():
-    m = RP.report_meta({"report": {"prepared_by": "Budi", "organization": "PT Contoh",
+    m = RP.report_meta({"report": {"operator": "Budi", "organization": "PT Contoh",
                                    "contact": "sec@contoh.id", "version": "2.1"}})
     assert m["line"] == "Budi — PT Contoh (sec@contoh.id)" and m["version"] == "2.1"
     assert RP.report_meta({"report": {"organization": ""}})["line"] == "Sapto Hadi"
@@ -175,21 +175,27 @@ def test_report_meta_from_config_and_empty_org():
 def test_report_meta_default_contact_only_for_default_org():
     assert RP.report_meta({"report": {"organization": "PT Lain"}})["line"] == "Sapto Hadi — PT Lain"
     assert RP.report_meta({"report": {"contact": ""}})["line"] == "Sapto Hadi — PT. Wahana Reka Tekindo"
-    assert RP.report_meta({"report": {"prepared_by": "Budi"}})["line"] == \
+    assert RP.report_meta({"report": {"operator": "Budi"}})["line"] == \
         "Budi — PT. Wahana Reka Tekindo (wahanarekatekindo@gmail.com)"
+    # `prepared_by` is the older name of `operator` and still works; `operator` wins when both are set
+    assert RP.report_meta({"report": {"prepared_by": "Lama", "organization": ""}})["line"] == "Lama"
+    assert RP.report_meta({"report": {"prepared_by": "Lama", "operator": "Baru", "organization": ""}})["line"] == "Baru"
 
 
 def test_report_meta_env_overrides_config(monkeypatch):
-    monkeypatch.setenv("SAK_REPORT_AUTHOR", "Ani")
+    monkeypatch.setenv("SAK_REPORT_OPERATOR", "Ani")
     monkeypatch.setenv("SAK_REPORT_ORG", "CV Lain")
-    m = RP.report_meta({"report": {"prepared_by": "Budi", "organization": "PT Contoh"}})
+    m = RP.report_meta({"report": {"operator": "Budi", "organization": "PT Contoh"}})
     assert m["line"] == "Ani — CV Lain"
+    monkeypatch.delenv("SAK_REPORT_OPERATOR")
+    monkeypatch.setenv("SAK_REPORT_AUTHOR", "Lama")       # older env name still works
+    assert RP.report_meta({})["line"] == "Lama — CV Lain"
 
 
-def test_report_reads_project_targets_and_writes_credit(tmp_path, monkeypatch):
+def test_report_reads_project_targets_and_writes_operator(tmp_path, monkeypatch):
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "targets.yml").write_text(
-        "name: Proyek A\nbase_url: http://a.local\nreport:\n  prepared_by: Budi\n  organization: PT Contoh\n",
+        "name: Proyek A\nbase_url: http://a.local\nreport:\n  operator: Budi\n  organization: PT Contoh\n",
         encoding="utf-8")
     monkeypatch.setenv("SAK_PROJECT_DIR", str(tmp_path))
     assert RP.read_target() == ("Proyek A", "http://a.local")
@@ -199,8 +205,19 @@ def test_report_reads_project_targets_and_writes_credit(tmp_path, monkeypatch):
     md = (out / "laporan.md").read_text(encoding="utf-8")
     html = (out / "laporan.html").read_text(encoding="utf-8")
     slides = (out / "laporan-slides.html").read_text(encoding="utf-8")
-    assert "| Disusun oleh | Budi — PT Contoh |" in md
-    assert "| Alat | Security Audit Kit — dibuat oleh hadymaggot" in md      # kit credit is kept
-    assert "Budi — PT Contoh" in html and "dibuat oleh <b>hadymaggot</b>" in html
+    assert "| Operator | Budi — PT Contoh |" in md and "Disusun oleh" not in md
+    assert "| Alat | Security Audit Kit |" in md and "hadymaggot" not in md   # tool name only, no credit line
+    assert "<td>Operator</td><td>Budi — PT Contoh</td>" in html and "<td>Alat</td><td>Security Audit Kit</td>" in html
+    assert "hadymaggot" not in html and "Dibuat pada" in html
     assert "PT Contoh · Dibuat" in html                                     # organization in the header
-    assert "Disusun oleh Budi — PT Contoh" in slides
+    assert "Operator Budi — PT Contoh" in slides
+    assert "| Versi dokumen | 1 |" in md and "<td>Versi dokumen</td><td>1</td>" in html
+
+
+def test_module_list_runs_each_module_in_order(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(AU, "mod_report", lambda: calls.append("report") or 0)
+    monkeypatch.setattr(AU, "mod_clean", lambda: calls.append("clean") or 0)
+    assert AU.main(["--project", str(tmp_path), "report,clean,report"]) == 0
+    assert calls == ["report", "clean", "report"]
+    assert AU.main(["--project", str(tmp_path), "report,nonexistent"]) == 2

@@ -34,36 +34,95 @@ Expected: each header is printed as `ok`, `MISS`, or `LEAK` (exit code 1 if anyt
 
 Run with `python audit.py --project my-app <module>`. `all` runs every module that has a config, then the report and rollback.
 
-| Module | Checks | Credentials? |
-|---|---|---|
-| `headers` | Missing security headers; `Server`/`X-Powered-By` disclosure | No |
-| `tls` | Outdated TLS protocols/ciphers and TLS vulnerabilities (testssl.sh) | No |
-| `webstack` | Version from `Server`/`X-Powered-By` banners mapped to CVEs | No |
-| `zap` | OWASP ZAP: `baseline` (passive), `api` from OpenAPI, `full` (active) | Optional |
-| `deps` | Dependency CVEs (Trivy), SAST (semgrep), committed secrets (gitleaks) | No |
-| `recon` | Passive OSINT (subfinder, dnsx, httpx); port scan and nuclei only if enabled in config | No |
-| `clientleak` | Sensitive response caching, secrets/source maps in JS and HTML, exposed files (`.env`, `.git/`) | Optional |
-| `cookie-flags` | `HttpOnly`, `Secure`, `SameSite`, and cookie lifetime | Optional |
-| `cors` | Reflected origin, wildcard with credentials, Origin `null` | Optional |
-| `open-redirect` | Redirect parameters (`next`, `url`, `redirect`) pointing to external hosts | Optional |
-| `response-leak` | Sensitive keys, secrets, stack traces, and internal IPs in API responses | Optional |
-| `openapi-coverage` | GET operations protected per OpenAPI but open without login | No |
-| `captcha` | Captcha answers leaked in the challenge response | No |
-| `auth-policy` | Password strength, captcha must change every time | Optional |
-| `authz` | Per-role access control: privilege escalation, IDOR, forged `X-Auth-*` headers | Yes |
-| `upload` | Rejection of dangerous uploads: PDF with JS, polyglot, double extension | Optional |
-| `injection` | SQL injection: error-based, boolean-based, and time-based (optional) | Optional |
-| `jwt` | `none` algorithm, weak secrets, forged tokens or tokens without `exp` | Yes |
-| `ssrf` | Endpoints that accept URLs, tested with a local canary listener | Optional |
-| `role-escalation` | A limited admin account must not grant roles above its own authority (create and update accounts); test accounts are deleted | Optional |
-| `bola` | Access to objects of another tenant (read, list, download, upload) by an account of a different tenant | Optional |
-| `llm-injection` | Prompt injection on LLM-based endpoints or directly on the model (canary token, system prompt markers, payloads that evade input filters) | Optional |
-| `load` | Capacity test up to the maximum: open workload model, confirmation, soak, spike, server metrics, acceptance criteria; run explicitly and only with written approval ([guide](docs/uji-kapasitas.en.md)) | Optional |
-| `mass-assignment` | Forbidden fields (`role`, `is_admin`) on your own objects; restored automatically | Yes |
-| `ratelimit` | Rate limit, account lockout, and account enumeration on a disposable test account | Yes |
-| `session-mgmt` | Sessions revoked after logout and password change | Yes |
+| Module | Checks | Nature | In `all` | Credentials required? | Notes |
+|---|---|---|:---:|:---:|---|
+| `headers` | Missing security headers; `Server`/`X-Powered-By` disclosure | Passive | ✅ | ❌ | — |
+| `tls` | Outdated TLS protocols/ciphers and TLS vulnerabilities (testssl.sh) | Passive | ❌ | ❌ | Docker (testssl.sh) |
+| `webstack` | Version from `Server`/`X-Powered-By` banners mapped to CVEs | Passive | ✅ | ❌ | — |
+| `zap` | OWASP ZAP: `baseline` (passive), `api` from OpenAPI, `full` (active) | Passive (`baseline`); active (`api`, `full`) | ✅ | ❌ | Only `baseline` is part of `all`; Docker; `full` uses the `snapshot` block when set |
+| `deps` | Dependency CVEs (Trivy), SAST (semgrep), committed secrets (gitleaks) | Passive (static analysis, does not touch the target) | ✅ | ❌ | Docker |
+| `recon` | Passive OSINT (subfinder, dnsx, httpx); port scan and nuclei only if enabled in config | Passive; active with `--active` | ✅ | ❌ | `--active` adds naabu and nuclei |
+| `clientleak` | Sensitive response caching, secrets/source maps in JS and HTML, exposed files (`.env`, `.git/`) | Passive | ✅ | ❌ | Playwright optional |
+| `cookie-flags` | `HttpOnly`, `Secure`, `SameSite`, and cookie lifetime | Passive | ✅ | ❌ | — |
+| `cors` | Reflected origin, wildcard with credentials, Origin `null` | Active, read-only | ✅ | ❌ | — |
+| `open-redirect` | Redirect parameters (`next`, `url`, `redirect`) pointing to external hosts | Active, read-only | ✅ | ❌ | Redirects are not followed |
+| `response-leak` | Sensitive keys, secrets, stack traces, and internal IPs in API responses | Passive | ✅ | ❌ | Sensitive values are never printed to the report |
+| `openapi-coverage` | GET operations protected per OpenAPI but open without login | Passive | ✅ | ❌ | Anonymous GET only; write operations are analyzed statically |
+| `captcha` | Captcha answers leaked in the challenge response | Passive | ✅ | ❌ | Does not solve or submit captchas |
+| `auth-policy` | Password strength, captcha must change every time | Active, read-only | ✅ | ❌ | No brute force; saves no data |
+| `authz` | Per-role access control: privilege escalation, IDOR, forged `X-Auth-*` headers | Active | ✅ | ✅ | Write methods only if listed in the matrix |
+| `upload` | Rejection of dangerous uploads: PDF with JS, polyglot, double extension | Active, can write | ✅ | ❌ | Accepted test files are deleted through `cleanup` |
+| `injection` | SQL injection: error-based, boolean-based, and time-based (optional) | Active, read-only | ✅ | ❌ | `time_based` is off by default |
+| `jwt` | `none` algorithm, weak secrets, forged tokens or tokens without `exp` | Active, read-only | ✅ | ✅ | Only for APIs that use JWT |
+| `ssrf` | Endpoints that accept URLs, tested with a local canary listener | Active, read-only | ✅ | ❌ | Local canary listener; no internal host scan and no cloud metadata calls |
+| `role-escalation` | A limited admin account must not grant roles above its own authority (create and update accounts); test accounts are deleted | Active, can write | ✅ | ❌ | Accounts that were created are deleted afterwards |
+| `bola` | Access to objects of another tenant (read, list, download, upload) by an account of a different tenant | Active, can write | ✅ | ❌ | Accepted write requests are cleaned up through `cleanup` |
+| `llm-injection` | Prompt injection on LLM-based endpoints or directly on the model (canary token, system prompt markers, payloads that evade input filters) | Active, read-only | ✅ | ❌ | — |
+| `load` | Capacity test up to the maximum: open workload model, confirmation, soak, spike, server metrics, acceptance criteria; run explicitly and only with written approval ([guide](docs/uji-kapasitas.en.md)) | Active, load (controlled DoS) | ❌ | ❌ | Runs only when called explicitly; needs written approval; refused in bounty mode |
+| `mass-assignment` | Forbidden fields (`role`, `is_admin`) on your own objects; restored automatically | Active, writes data (automatic rollback) | ✅ | ✅ | Rollback journal; restored as the last phase |
+| `ratelimit` | Rate limit, account lockout, and account enumeration on a disposable test account | Active, writes data (automatic rollback) | ✅ | ✅ | Disposable test account; real accounts are never locked |
+| `session-mgmt` | Sessions revoked after logout and password change | Active, writes data (automatic rollback) | ✅ | ✅ | Disposable test account |
+
+- ✅ under **In `all`**: run by `all`. Apart from `headers`, `deps`, and `zap baseline`, a module runs only when `tests/<module>/<module>.yml` exists in the project (create it with `init <module>`). ❌: must be run explicitly.
+- ✅ under **Credentials required?**: the module does not run without a test account. ❌: not required; for modules that can log in, credentials are optional and widen the coverage.
+- **Passive**: only reads ordinary responses (GET, banners, headers, static analysis). **Active, read-only**: sends test input that resembles an attack without changing target data. **Active, can write** and **writes data**: can create or change data on the target; modules marked *automatic rollback* are restored as the last phase, the others clean up through `cleanup` or delete their test accounts.
 
 Other commands: `init`, `report`, `rollback`, `clean`. Full list: `python audit.py --help`. Scanner results still need verification; business-logic flaws are only detected if a test is written for that case.
+
+## Commands and arguments
+
+General form: `python audit.py [global options] <command> [arguments]`. Global options can be placed anywhere. On Windows use `.\audit.ps1 <command> -Project <name>`, on Linux/macOS `make <target> PROJECT=<name>`; both forward to `audit.py`.
+
+**Global options**
+
+| Option | Purpose |
+|---|---|
+| `--project <name\|folder>` | Use the config and `reports/` of a project. A bare name means `projects/<name>`. Without it the kit folder itself is used. Env: `SAK_PROJECT_DIR`. |
+| `--lang id\|en\|de` | Report and glossary language; default `id`. Env: `SAK_LANG`. |
+| `--color auto\|always\|never`, `--no-color` | Console colors; default `auto` (interactive terminals only). Env: `SAK_COLOR`, `NO_COLOR`. |
+| `--operator <name>`, `--org <name>`, `--contact <email>` | Fill the Operator row of the report; overrides `targets.yml`. An empty value (`--org ""`) hides the field. Env: `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, `SAK_REPORT_CONTACT`. |
+| `--redact` | Masks the version numbers of the detected stack and of the tools in the report; component names stay. Env: `SAK_REDACT=1`. |
+| `-h`, `--help` | List the commands. |
+
+**Commands**
+
+| Command | Purpose |
+|---|---|
+| `init [module,module]` | Creates the project folder, `config/targets.yml`, and the example config of the named modules, e.g. `init authz,upload`. Existing files are not overwritten. Requires `--project`. |
+| `all` | Runs every module whose config exists, then builds the report and runs the rollback. Never runs `load`. |
+| `<command>,<command>` | Several commands in order on one line, e.g. `all,load`. Put `load` last so the test load does not disturb the pentest results. |
+| `zap [baseline\|api\|full]` | OWASP ZAP; default `baseline` (passive). `api` uses `openapi` in `targets.yml`. `full` is an active scan, for your own dev/staging only. |
+| `deps [gitleaks\|semgrep\|trivy]` | A single tool; without an argument all three run. |
+| `headers`, `tls`, `webstack`, `clientleak`, `cookie-flags`, `cors`, `open-redirect`, `response-leak`, `openapi-coverage`, `captcha`, `auth-policy`, `authz`, `upload`, `injection`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, `mass-assignment`, `ratelimit`, `session-mgmt` | One test module (table above). The report is built afterwards; modules that write data are restored automatically. |
+| `load` | Capacity test up to the system limit; runs only when called explicitly and with written approval. Rate limiter condition: env `SAK_LOAD_SCENARIO=without-allowlist\|with-allowlist\|both`. |
+| `recon [target] [-d osint\|infra\|full] [-m fast\|stealth\|full\|owasp] [--active] [--config <file>] [--json <file>] [--scope-file <file>]` | Passive recon. `--active` enables the intrusive phases (naabu and nuclei) for that run. |
+| `scope [host\|URL]` | Without an argument: shows the active scope. With a host or URL: answers *in scope* or *out of scope* (exit code 1). |
+| `report` | Builds the report from all results in `reports/`. |
+| `rollback` | Restores the target from the rollback journal. |
+| `clean` | Deletes the files in `reports/`; `versi-dokumen.json` is kept. |
+
+`install` exists only in the wrappers: `.\audit.ps1 install` or `make install` runs `pip install -r requirements.txt`. Other `make` targets: `audit`, `zap-api`, `zap-full`, `init PROJECT=<name> MODULES=<a,b>`.
+
+**Report output.** `report` writes two separate documents to `reports/`: the pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) and the capacity test (`laporan-kapasitas.html`, `laporan-kapasitas.md`, only when `load` ran). The document version is numbered automatically from 1 and goes up by one each time a run changes the report content; the number is kept in `reports/versi-dokumen.json`.
+
+**Environment variables**
+
+| Variable | Purpose |
+|---|---|
+| `SAK_PROJECT_DIR` | Same as `--project`. |
+| `SAK_LANG`, `SAK_COLOR`, `NO_COLOR`, `SAK_REDACT` | Same as `--lang`, `--color`, and `--redact`. |
+| `SAK_LOAD_SCENARIO` | Rate limiter condition for `load`. |
+| `SAK_INSECURE_TLS=1` | Skips TLS certificate verification (targets with a self-signed certificate). |
+| `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, `SAK_REPORT_CONTACT` | The Operator row of the report; overrides the `report:` block in `targets.yml`. Default operator: Sapto Hadi. |
+
+**Autonomous runner** (`python runner.py <command>`, [documentation](docs/runner.en.md))
+
+| Command | Purpose |
+|---|---|
+| `init [--config <file>]` | Creates the config skeleton of a new project. |
+| `check [--config <file>]` | Validates the config. |
+| `run --target <name>` | Runs the whole flow: scan, dynamic tests, report. Options: `--config`, `--repo-root`, `--work-dir`, `--env-file`, `--out`, `--only a,b`, `--skip a,b`, `--roles-limit N`, `--no-up`, `--down-after`, `--rebuild`, `--openapi <location>`, `--lang id\|en\|de`, `--force-active`. |
+| `up [--target <name>] [--rebuild]`, `down [--target <name>]` | Starts or stops the target stack. |
 
 ## Requirements
 
@@ -82,6 +141,7 @@ Other commands: `init`, `report`, `rollback`, `clean`. Full list: `python audit.
 | [Methodology](docs/metodologi.en.md) | Test stages and standards reference (OWASP, ASVS) |
 | [Finding-to-test mapping](docs/temuan-to-test-mapping.en.md) | Turning pentest findings into test cases |
 | [Example report](docs/contoh-laporan.md) | Sample output with fictional data ([HTML](docs/contoh-laporan.html), [slides](docs/contoh-laporan-slides.html)) |
+| [Capacity test example report](docs/contoh-laporan-kapasitas.md) | Sample capacity test output with fictional data ([HTML](docs/contoh-laporan-kapasitas-html.html)) |
 | [Contributing](CONTRIBUTING.en.md) | Contribution flow and how to add a check |
 | [Site](https://hadymaggot.github.io/security-audit-kit/) | Project page and passive open scanner ([Worker setup](worker/README.md)) |
 

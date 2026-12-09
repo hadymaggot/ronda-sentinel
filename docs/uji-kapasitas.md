@@ -11,7 +11,7 @@ Modul `load` menaikkan beban secara bertahap sampai sistem mencapai batasnya, me
 - Memeriksa ketahanan pada beban berkelanjutan (soak) dan pemulihan setelah lonjakan (spike).
 - Membandingkan kapasitas sebelum dan sesudah perubahan arsitektur, *dependency* besar, atau infrastruktur.
 
-Uji kapasitas adalah serangan *Denial of Service* (DoS) terkontrol. Karena itu modul ini tidak ikut dijalankan oleh `audit.py all` maupun pipeline *runner* bawaan, dinonaktifkan di mode *bounty*, dan menolak target selain *loopback* bila `plan.approval` kosong.
+Uji kapasitas adalah serangan *Denial of Service* (DoS) terkontrol. Karena itu modul ini tidak termasuk yang dijalankan oleh `audit.py all` maupun pipeline *runner* bawaan, dinonaktifkan di mode *bounty*, dan menolak target selain *loopback* bila `plan.approval` kosong.
 
 ## Aturan keterlibatan (*rules of engagement*)
 
@@ -36,10 +36,10 @@ Letak generator beban menentukan apakah angka yang terukur adalah kapasitas sist
 |---|---|---|
 | `same-network` | **Direkomendasikan** untuk uji formal | Mesin terpisah (VM) di jaringan atau *data center* yang sama dengan sistem, dengan spesifikasi cukup (mis. 4 vCPU atau lebih), yang memukul *entry point* yang sama dengan pengguna (domain dan *reverse proxy*) |
 | `remote-internet` | Pelengkap | Mengukur pengalaman pengguna dari luar, termasuk CDN dan WAF; jalankan dengan batas beban yang lebih rendah dan koordinasikan dengan penyedia CDN atau WAF |
-| `remote-vpn` | Terbatas | Bila sistem hanya dapat diakses lewat VPN atau *tunnel*; VPN sering menjadi *bottleneck* lebih dulu daripada sistem |
+| `remote-vpn` | Terbatas | Bila sistem hanya dapat diakses melalui VPN atau *tunnel*; VPN sering menjadi *bottleneck* terlebih dahulu daripada sistem |
 | `same-host` | **Tidak direkomendasikan** | Hanya untuk mencoba modul atau mendiagnosis komponen; generator berebut CPU dan memori dengan aplikasi dan melewati jalur jaringan pengguna, sehingga laporan menandai hasilnya bias |
 
-Pola yang lazim: satu putaran formal dari `same-network` untuk kapasitas aplikasi, lalu bila perlu satu putaran dari `remote-internet` dengan beban lebih rendah untuk jalur *end-to-end*. Laptop penguji yang terhubung lewat Wi-Fi, VPN, atau WARP hanya cocok untuk uji coba kecil, karena *uplink* laptop akan jenuh lebih dulu. Laporan memeriksa gejala ini (hukum Little dan jeda penjadwalan) dan memberi peringatan bila generator beban kemungkinan menjadi *bottleneck*.
+Pola yang lazim: satu putaran formal dari `same-network` untuk kapasitas aplikasi, lalu bila perlu satu putaran dari `remote-internet` dengan beban lebih rendah untuk jalur *end-to-end*. Laptop penguji yang terhubung melalui Wi-Fi, VPN, atau WARP hanya cocok untuk uji coba kecil, karena *uplink* laptop akan jenuh terlebih dahulu. Laporan memeriksa gejala ini (hukum Little dan jeda penjadwalan) dan memberi peringatan bila generator beban kemungkinan menjadi *bottleneck*.
 
 ## Dengan atau tanpa kesepakatan kapasitas
 
@@ -57,7 +57,7 @@ Pola yang lazim: satu putaran formal dari `same-network` untuk kapasitas aplikas
 | `with-allowlist` | Alamat generator dikecualikan dari *rate limiter* selama jendela uji | Kapasitas aplikasi yang sebenarnya di balik *rate limiter* |
 | `both` | `with-allowlist` dahulu, lalu *allowlist* dimatikan dan `without-allowlist` dijalankan | Keduanya, sekaligus bukti bahwa *rate limiter* sudah aktif kembali setelah uji |
 
-Skenario dapat diganti per putaran lewat *environment variable* `SAK_LOAD_SCENARIO`. Putaran satu kondisi digabung dengan putaran kondisi lain terhadap target yang sama, sehingga laporan tetap membandingkan keduanya walau dijalankan terpisah. Isi `expected: true` bila target memang wajib memakai *rate limiter*: *rate limiter* yang tidak pernah menahan menjadi temuan. Tanpa itu, hasilnya hanya informatif.
+Skenario dapat diganti per putaran melalui *environment variable* `SAK_LOAD_SCENARIO`. Putaran satu kondisi digabung dengan putaran kondisi lain terhadap target yang sama, sehingga laporan tetap membandingkan keduanya walau dijalankan terpisah. Isi `expected: true` bila target memang wajib memakai *rate limiter*: *rate limiter* yang tidak pernah menahan menjadi temuan. Tanpa itu, hasilnya hanya informatif.
 
 Pada skenario `both`, `allowlist_on` dan `allowlist_off` dijalankan di mesin generator untuk mengubah *allowlist* di target, misalnya *script* yang mengisi variabel *allowlist* aplikasi lalu me-*restart* layanan. Bila keduanya kosong, modul meminta operator mengubahnya secara manual. *Allowlist* selalu dimatikan di akhir, termasuk saat uji dihentikan dengan Ctrl+C.
 
@@ -70,7 +70,7 @@ rate_limit:
   allowlist_off: "./allowlist.sh off"
 ```
 
-*Allowlist* hanya berisi alamat generator, hanya berlaku selama jendela uji yang disepakati, dan dicatat di `rate_limit.note` agar tampil di laporan. *Rate limiter* untuk *login* dan anti-spam sebaiknya tidak ikut dikecualikan.
+*Allowlist* hanya berisi alamat generator, hanya berlaku selama jendela uji yang disepakati, dan dicatat di `rate_limit.note` agar tampil di laporan. *Rate limiter* untuk *login* dan anti-spam sebaiknya tidak turut dikecualikan.
 
 ## Persiapan
 
@@ -95,7 +95,9 @@ python audit.py --project my-app load
 python audit.py --project my-app report
 ```
 
-Selama berjalan, setiap tahap mencetak beban, RPS, p95, dan tingkat *error*. Urutan fasenya: pemanasan, ramp sampai batas pertama tercapai, konfirmasi kapasitas, soak dan spike bila diaktifkan, lalu pemeriksaan pemulihan. Laporan `reports/laporan.html` dan `reports/laporan.md` memuat bab uji kapasitas beserta grafik SVG.
+Selama berjalan, setiap tahap mencetak beban, RPS, p95, dan tingkat *error*. Urutan fasenya: pemanasan, ramp sampai batas pertama tercapai, konfirmasi kapasitas, soak dan spike bila diaktifkan, lalu pemeriksaan pemulihan. Contoh keluaran dengan data fiktif: [contoh-laporan-kapasitas.md](contoh-laporan-kapasitas.md) dan [HTML](contoh-laporan-kapasitas-html.html). Hasilnya ditulis ke laporan terpisah, `reports/laporan-kapasitas.html` dan `reports/laporan-kapasitas.md`, lengkap dengan grafik SVG. Laporan pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) tidak memuat hasil uji kapasitas, sehingga kedua laporan dapat diserahkan secara terpisah.
+
+Pentest dan uji kapasitas dapat dijalankan dalam satu perintah, mis. `python audit.py --project my-app all,load`. Modul dijalankan berurutan sesuai daftar, dan `all` tidak pernah menjalankan `load` dengan sendirinya. Letakkan `load` di akhir agar beban uji tidak memengaruhi hasil pentest.
 
 ## Menghentikan uji (*abort*)
 

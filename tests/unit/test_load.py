@@ -531,3 +531,40 @@ def test_report_flags_a_missing_run_without_allowlist(monkeypatch):
     data = report_data(condition="with-allowlist")
     md = "\n".join(CAP.capacity_md(data, 6))
     assert "The run without allowlist was not done" in md and "scenario without-allowlist or both" in md
+
+
+# ── pentest and capacity reports stay separate ──────────────────────────────
+def _separate_reports(tmp_path, monkeypatch):
+    import json
+    import report as RP
+    data = report_data()
+    data["results"] = [{"check": "Capacity below target", "ok": False, "kind": "load-below-target", "note": "low"}]
+    (tmp_path / "load.json").write_text(json.dumps(data, default=str), encoding="utf-8")
+    (tmp_path / "authz.json").write_text(json.dumps([{"endpoint": "Admin panel", "role": "anon", "status": 200,
+                                                      "ok": False, "note": "open"}]), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(tmp_path)])
+    RP.main()
+    return RP
+
+
+def test_report_separates_pentest_and_capacity(tmp_path, monkeypatch):
+    _separate_reports(tmp_path, monkeypatch)
+    read = lambda n: (tmp_path / n).read_text(encoding="utf-8")  # noqa: E731
+    for pentest, capacity in (("laporan.md", "laporan-kapasitas.md"), ("laporan.html", "laporan-kapasitas.html")):
+        p, c = read(pentest), read(capacity)
+        assert "Admin panel" in p and "Capacity below target" not in p and "Uji Kapasitas" not in p
+        assert "Capacity below target" in c and "Admin panel" not in c
+    assert "## 1. " in read("laporan-kapasitas.md") and "### 1.16 " in read("laporan-kapasitas.md")
+    assert "Daftar CVE" not in read("laporan-kapasitas.md")
+    assert "Capacity below target" not in read("laporan-slides.html")
+    state = __import__("json").loads(read("versi-dokumen.json"))
+    assert state["pentest"]["version"] == 1 and state["capacity"]["version"] == 1   # numbered per report
+
+
+def test_report_drops_stale_capacity_report(tmp_path, monkeypatch):
+    RP = _separate_reports(tmp_path, monkeypatch)
+    assert (tmp_path / "laporan-kapasitas.html").exists()
+    (tmp_path / "load.json").unlink()
+    RP.main()
+    assert not (tmp_path / "laporan-kapasitas.html").exists() and not (tmp_path / "laporan-kapasitas.md").exists()
+    assert (tmp_path / "laporan.md").exists()

@@ -253,8 +253,8 @@ def test_url_appears_as_instance_evidence(tmp_path):
     RP.write_html(tmp_path / "m.html", findings, counts, "2026-01-01", [])
     md = (tmp_path / "m.md").read_text(encoding="utf-8")
     h = (tmp_path / "m.html").read_text(encoding="utf-8")
-    assert "Endpoint diuji" in md and "http://t:18008/api/activity-logs" in md
-    assert "Endpoint diuji" in h and "http://t:18008/api/activity-logs" in h
+    assert "Tested endpoint" in md and "http://t:18008/api/activity-logs" in md
+    assert "Tested endpoint" in h and "http://t:18008/api/activity-logs" in h
 
 
 def test_screenshot_embedded_in_all_formats(tmp_path):
@@ -272,7 +272,7 @@ def test_screenshot_embedded_in_all_formats(tmp_path):
     md = (tmp_path / "m.md").read_text(encoding="utf-8")
     h = (tmp_path / "m.html").read_text(encoding="utf-8")
     s = (tmp_path / "s.html").read_text(encoding="utf-8")
-    assert "![bukti](evidence/cache_account.png)" in md                 # MD: image link
+    assert "![evidence](evidence/cache_account.png)" in md                 # MD: image link
     assert "<img class='shot' src='evidence/cache_account.png'" in h    # HTML: thumbnail
     assert "evidence/cache_account.png" in s                            # slide: image
 
@@ -293,7 +293,7 @@ def test_missing_url_renders_dash(tmp_path):
     findings = RP.collect(tmp_path)
     RP.write_md(tmp_path / "m.md", findings, RP.summarize(findings), "2026-01-01", [])
     md = (tmp_path / "m.md").read_text(encoding="utf-8")
-    assert "Endpoint diuji" in md and "| `-` |" in md   # no url -> '-' cell
+    assert "Tested endpoint" in md and "| `-` |" in md   # no url -> '-' cell
 
 
 # ZAP style: alerts grouped by kind, confidence, author credit
@@ -312,14 +312,14 @@ def test_group_alerts_by_kind_with_instances():
     ]
     alerts = RP.group_alerts(failed)
     assert [a["kind"] for a in alerts] == ["forged-header", "idor"]   # critical first
-    assert len(alerts[0]["instances"]) == 2 and alerts[0]["confidence"] == "Tinggi"
+    assert len(alerts[0]["instances"]) == 2 and alerts[0]["confidence"] == "High"
     assert alerts[0]["name"] == RP.KIND_LABEL["forged-header"]
 
 
 def test_zap_module_confidence_is_medium():
-    assert RP._confidence({"zap"}) == "Sedang"
-    assert RP._confidence({"authz-matrix"}) == "Tinggi"
-    assert RP._confidence({"zap", "authz-matrix"}) == "Tinggi"
+    assert RP._confidence({"zap"}) == "Medium"
+    assert RP._confidence({"authz-matrix"}) == "High"
+    assert RP._confidence({"zap", "authz-matrix"}) == "High"
 
 
 def test_professional_structure_present(tmp_path):
@@ -365,7 +365,7 @@ def test_write_slides_selfcontained(tmp_path):
     h = (tmp_path / "s.html").read_text(encoding="utf-8")
     assert "id=\"deck\"" in h and "class=\"slide cover\"" in h      # deck structure
     assert "SAK-001" in h and "Ringkasan Eksekutif" in h           # finding slide and exec summary
-    assert RP.KIT_AUTHOR in h and RP.CLASSIFICATION in h              # credit and classification
+    assert RP.CLASSIFICATION in h and "class=\"credit\"" not in h      # classification; no footer credit
     assert "cdn" not in h.lower() and "src=\"http" not in h        # no external dependency
 
 
@@ -373,18 +373,45 @@ def test_write_slides_empty(tmp_path):
     # Without findings it still produces a valid deck (cover, summary, closing).
     RP.write_slides(tmp_path / "s.html", [], RP.summarize([]), "2026-01-01", [])
     h = (tmp_path / "s.html").read_text(encoding="utf-8")
-    assert "Ringkasan Risiko" in h and RP.KIT_AUTHOR in h
+    assert "Ringkasan Risiko" in h and "class=\"credit\"" not in h
 
 
-def test_credit_always_in_every_report(tmp_path):
-    # Even with no findings at all, the author credit stays in MD and HTML.
+def test_operator_and_tool_rows_in_every_report(tmp_path):
+    # Even with no findings at all, the meta table has the operator (default Sapto Hadi) and the tool name.
     findings = RP.collect(tmp_path)   # empty directory -> zero findings
     RP.write_md(tmp_path / "m.md", findings, RP.summarize(findings), "2026-01-01", [])
     RP.write_html(tmp_path / "m.html", findings, RP.summarize(findings), "2026-01-01", [])
     md = (tmp_path / "m.md").read_text(encoding="utf-8")
     h = (tmp_path / "m.html").read_text(encoding="utf-8")
-    assert RP.KIT_AUTHOR in md and RP.KIT_URL in md
-    assert RP.KIT_AUTHOR in h and RP.KIT_URL in h
+    assert "| Operator | Sapto Hadi — PT. Wahana Reka Tekindo" in md and "| Alat | Security Audit Kit |" in md
+    assert "<td>Operator</td><td>Sapto Hadi" in h and "<td>Alat</td><td>Security Audit Kit</td>" in h
+    assert RP.KIT_AUTHOR not in md and RP.KIT_AUTHOR not in h and "Disusun oleh" not in md
+
+
+def test_document_version_counts_up_only_when_the_result_changes(tmp_path, monkeypatch):
+    monkeypatch.delenv("SAK_PROJECT_DIR", raising=False)
+    monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(tmp_path)])
+    authz = tmp_path / "authz.json"
+    row = {"endpoint": "Admin", "role": "anon", "status": 200, "ok": False, "note": "open"}
+
+    def run():
+        RP.main()
+        return (tmp_path / "laporan.md").read_text(encoding="utf-8")
+
+    authz.write_text(json.dumps([row]), encoding="utf-8")
+    assert "| Versi dokumen | 1 |" in run()                    # first run starts at 1
+    assert "| Versi dokumen | 1 |" in run()                    # same result rebuilt: unchanged
+    authz.write_text(json.dumps([dict(row, status=403, ok=True)]), encoding="utf-8")
+    assert "| Versi dokumen | 2 |" in run()                    # fix + rerun: +1
+    authz.write_text(json.dumps([dict(row, note="other wording")]), encoding="utf-8")
+    assert "| Versi dokumen | 3 |" in run()                    # finding is back: +1 again
+    state = json.loads((tmp_path / "versi-dokumen.json").read_text(encoding="utf-8"))
+    assert state["pentest"]["version"] == 3
+
+
+def test_configured_version_overrides_the_numbering(tmp_path):
+    assert RP.doc_version(tmp_path, "pentest", "x", "2.1") == "2.1"
+    assert not (tmp_path / "versi-dokumen.json").exists()
 
 
 # client-leak runner: timeout-skip and SPA-fallback guards without network

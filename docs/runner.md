@@ -26,7 +26,7 @@ Hasil: folder report bernama unik di `project.output`, lengkap dengan HTML, Mark
 ## Alur yang dijalankan
 
 1. Memeriksa prasyarat dan memuat config.
-2. Target `stack`: menyalakan stack lewat langkah `stack.up`. Langkah bersifat idempotent, layanan yang sudah sehat dibiarkan.
+2. Target `stack`: menyalakan stack melalui langkah `stack.up`. Langkah bersifat idempotent, layanan yang sudah sehat dibiarkan.
 3. Login semua akun dengan pacing terhadap rate limit login, lalu membaca permission aktual tiap akun.
 4. Membangkitkan config modul dan matriks akses dari permission tersebut.
 5. Menjalankan modul sesuai `pipeline`. Satu modul yang gagal tidak menghentikan modul lain.
@@ -61,7 +61,7 @@ modules:
 
 ## Target dan tingkat keamanan
 
-- **`stack`:** runner menyalakan stack lalu menguji. Akun dibaca dari database lewat kueri pada `accounts.stack`.
+- **`stack`:** runner menyalakan stack lalu menguji. Akun dibaca dari database melalui kueri pada `accounts.stack`.
 - **`remote`:** menguji host yang sudah ada. URL, tingkat, dan akun dibaca dari berkas env target: `APP_USER_<ROLE>` dan `APP_PASS_<ROLE>`.
 - **Tingkat `prod`:** hanya modul pasif yang berjalan (`safety.passive_modules`). Gunakan `--force-active` hanya bila Anda pemilik sistem dan memiliki izin tertulis.
 - **Modul yang menulis data:** `upload`, `mass-assignment`, `ssrf`, `role-escalation`, `bola`, `session`, `auth-policy`, dan `zap` hanya dijalankan pada target yang Anda aktifkan sendiri di config, dan umumnya hanya pada `stack`.
@@ -78,7 +78,7 @@ Setiap run membuat folder dan berkas baru dengan pola `security-audit-kit_<proje
 
 ## Rate limit dan kuota login
 
-Login ke aplikasi yang membatasi percobaan dapat gagal dengan HTTP 429. Runner membaca `Retry-After` dan menunggu, dan `authz` mengulang request yang kena 429 alih-alih menandainya sebagai temuan. Untuk target dengan puluhan akun, run bisa memakan waktu karena menunggu jendela rate limit. Gunakan `--roles-limit` bila hanya butuh sebagian akun.
+Login ke aplikasi yang membatasi percobaan dapat gagal dengan HTTP 429. Runner membaca `Retry-After` dan menunggu, dan `authz` mengulang request yang kena 429 alih-alih menandainya sebagai temuan. Untuk target dengan puluhan akun, run dapat memakan waktu karena menunggu jendela rate limit. Gunakan `--roles-limit` bila hanya butuh sebagian akun.
 
 ## Menambah project baru
 

@@ -95,7 +95,7 @@ def test_kb_entry_translates_text_and_keeps_severity_and_references():
 
 
 @pytest.mark.parametrize("lang,title,heading,label", [
-    ("id", "Laporan Hasil Uji Keamanan", "Ringkasan Eksekutif", "Dampak"),
+    ("id", "Laporan Hasil Uji Keamanan", "Ringkasan Eksekutif", "Impact"),
     ("en", "Security Test Report", "Executive Summary", "Impact"),
     ("de", "Bericht zum Sicherheitstest", "Management Summary", "Auswirkung"),
 ])

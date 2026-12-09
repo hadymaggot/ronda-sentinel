@@ -95,7 +95,9 @@ python audit.py --project my-app load
 python audit.py --project my-app report
 ```
 
-Während des Laufs gibt jede Stufe Last, RPS, p95 und Fehlerrate aus. Die Phasen: Aufwärmen, Rampe bis zur ersten erreichten Grenze, Kapazitätsbestätigung, Soak und Spike falls aktiviert, danach die Erholungsprüfung. Die Berichte `reports/laporan.html` und `reports/laporan.md` enthalten das Kapitel zum Kapazitätstest mit SVG-Diagrammen.
+Während des Laufs gibt jede Stufe Last, RPS, p95 und Fehlerrate aus. Die Phasen: Aufwärmen, Rampe bis zur ersten erreichten Grenze, Kapazitätsbestätigung, Soak und Spike falls aktiviert, danach die Erholungsprüfung. Beispielausgabe mit fiktiven Daten: [contoh-laporan-kapasitas.md](contoh-laporan-kapasitas.md) und [HTML](contoh-laporan-kapasitas-html.html). Das Ergebnis wird in getrennte Berichte geschrieben, `reports/laporan-kapasitas.html` und `reports/laporan-kapasitas.md`, mit SVG-Diagrammen. Die Pentest-Berichte (`laporan.html`, `laporan.md`, `laporan-slides.html`) enthalten den Kapazitätstest nicht, sodass beide Berichte getrennt übergeben werden können.
+
+Pentest und Kapazitätstest lassen sich in einem Befehl ausführen, z. B. `python audit.py --project my-app all,load`. Die Module laufen in der angegebenen Reihenfolge, und `all` startet `load` nie von selbst. `load` gehört ans Ende, damit die Testlast die Pentest-Ergebnisse nicht beeinflusst.
 
 ## Test abbrechen
 

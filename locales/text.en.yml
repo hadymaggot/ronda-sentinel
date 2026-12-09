@@ -67,13 +67,12 @@ text:
   testssl.sh (TLS): testssl.sh (TLS)
   ? runner internal Security Audit Kit (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection)
   : Security Audit Kit built-in runners (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection)
-  Sedang: Medium
-  Tinggi: High
+  Medium: Medium
+  High: High
   ? Tidak ditemukan temuan pada cakupan yang diuji; seluruh kontrol yang diuji berperilaku sesuai harapan. Pemeriksaan yang lolos dirinci pada bagian Kontrol yang Lolos sebagai bukti cakupan uji.
   : No findings were identified within the tested scope; every tested control behaved as expected. The checks that passed are listed in the Passed Controls section as evidence of test coverage.
   Critical dan High: Critical and High
   Medium dan Low: Medium and Low
-  dibuat oleh: created by
   ? 'Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam {kinds} jenis alert. Temuan berisiko tertinggi: {top}. Perbaikan disarankan memprioritaskan temuan {priority} terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.'
   : 'Testing identified {total} finding instances ({per}) grouped into {kinds} alert types. Highest risk findings: {top}. Remediation should prioritize the {priority} findings first. Technical details, endpoint evidence, and recommendations are in the Finding Details section.'
   Rincian Temuan: Finding Details
@@ -85,46 +84,86 @@ text:
   Daftar CVE: CVE List
   Laporan Uji Keamanan: Security Test Report
   Laporan Hasil Uji Keamanan: Security Test Report
+  Laporan Uji Kapasitas: Capacity Test Report
+  Temuan Uji Kapasitas: Capacity Test Findings
   Dibuat: Created
   Versi dokumen: Document version
   Modul/teknik: Modules/techniques
   Metodologi: Methodology
-  Risiko: Risk
-  Keyakinan: Confidence
+  Risk: Risk
+  Confidence: Confidence
   Paket/Lokasi: Package/Location
   Tooling & acuan: Tooling & references
   Catatan CVSS: CVSS note
   Batasan & pertanggungjawaban: Limitations & accountability
   Presentasi: Presentation
-  Jumlah instance: Instance count
+  "Instance count": Instance count
   kontrol lolos: controls passed
   Modul/teknik yang dijalankan: Modules/techniques run
   Tidak ada temuan — seluruh kontrol yang diuji lolos.: No findings — every tested control passed.
-  indikatif: indicative
-  Terbuka: Open
-  Sumber/plugin: Source/plugin
-  Deskripsi: Description
-  Instance yang diuji: Instances tested
-  Endpoint diuji: Endpoint tested
-  Konteks: Context
-  Bukti: Evidence
-  Dampak: Impact
-  Justifikasi severity: Severity justification
-  Rekomendasi & contoh solusi: Recommendation & sample fix
-  Referensi: References
+  "indicative": indicative
+  Open: Open
+  "Source/plugin": Source/plugin
+  "Description": Description
+  "Tested instances": Tested instances
+  "Tested endpoint": Tested endpoint
+  "Context": Context
+  "Evidence": Evidence
+  "Impact": Impact
+  "Severity justification": Severity justification
+  "Recommendation & sample fix": Recommendation & sample fix
+  "References": References
   Kontrol yang Lolos: Passed Controls
   Pemeriksaan: Check
   Modul: Module
   Tidak ada temuan — semua kontrol yang diuji lolos.: No findings — all tested controls passed.
-  Endpoint diuji (bukti): Endpoint tested (evidence)
+  "Tested endpoint (evidence)": Tested endpoint (evidence)
   Catatan: Note
   Tidak ada CVE terdeteksi.: No CVE detected.
-  Disusun oleh: Prepared by
+  Operator: Operator
+  Dibuat pada: Created on
   Alat: Tool
   instance temuan: finding instances
   Terima kasih: Thank you
   Laporan lengkap: Full report
   Dokumen bersifat: This document is
   Klasifikasi: Classification
-  bukti: evidence
+  "evidence": evidence
   Rekomendasi utama: Main recommendation
+  Test tools: Test tools
+  Version: Version
+  Source: Source
+  Category: Category
+  Value: Value
+  Origin: Origin
+  Technology and Environment: Technology and Environment
+  Detected: Detected
+  Declared: Declared
+  Web server: Web server
+  Runtime/framework: Runtime/framework
+  Proxy/CDN: Proxy/CDN
+  TLS protocol: TLS protocol
+  HTTP/2: HTTP/2
+  System specification: System specification
+  Target: Target
+  ? "Detected berarti dibaca langsung dari target oleh modul uji. Declared berarti dinyatakan oleh pemilik sistem dan tidak diverifikasi oleh pengujian. Test tools mencatat versi alat yang menghasilkan data laporan ini, agar hasil dapat ditelusuri dan diulang."
+  : "Detected means read directly from the target by the test modules. Declared means stated by the system owner and not verified by the testing. Test tools records the versions of the tools that produced the data of this report, so the results can be traced and repeated."
+  ? "Belum ada stack yang terdeteksi. Jalankan modul headers atau webstack, atau isi blok stack di targets.yml."
+  : "No stack was detected yet. Run the headers or webstack module, or fill the stack block in targets.yml."
+  ? "Nomor versi pada stack Detected dan Test tools disamarkan pada laporan ini."
+  : "Version numbers of the Detected stack and of the Test tools are masked in this report."
+  Supported: "Supported"
+  Not supported: "Not supported"
+  Testing approach: Testing approach
+  Approach: Approach
+  Executed: Executed
+  Modules: Modules
+  Definition: Definition
+  ? "Pendekatan pengujian dibedakan menurut informasi yang tersedia bagi penguji (NIST SP 800-115, OWASP WSTG). Tabel ini menunjukkan perspektif yang benar-benar dijalankan pada pengujian ini, berdasarkan modul yang menghasilkan temuan."
+  : "The testing approach is classified by the information available to the tester (NIST SP 800-115, OWASP WSTG). This table shows the perspectives actually run in this test, based on the modules that produced findings."
+  ? "Tanpa informasi internal dan tanpa kredensial; sistem diuji dari luar seperti pihak yang tidak dikenal."
+  : "No internal information and no credentials; the system is tested from outside, like an unknown party."
+  ? "Dengan informasi parsial, yaitu akun uji per role dan atau spesifikasi API, sehingga akses terautentikasi dan otorisasi antar role ikut diuji."
+  : "With partial information, namely test accounts per role and/or the API specification, so authenticated access and authorization between roles are tested as well."
+  ? "Dengan akses ke source code dan dependency; analisis statis (SAST, SCA, secret scan) menemukan kelemahan yang tidak terlihat dari luar."
+  : "With access to the source code and dependencies; static analysis (SAST, SCA, secret scan) finds weaknesses that are not visible from outside."

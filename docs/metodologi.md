@@ -16,6 +16,18 @@ Kit ini mengubah alur pentest berbasis OWASP menjadi automated regression test: 
 | TLS | testssl.sh |
 | SAST dan *secret* yang ter-commit | semgrep, gitleaks |
 
+## Pendekatan pengujian (blackbox, greybox, whitebox)
+
+Laporan pentest memuat bagian *Testing approach* yang ditentukan otomatis oleh kit dari modul yang benar-benar dijalankan. Operator tidak memilihnya, dan tidak ada opsi `--*box`, sehingga laporan tidak dapat menyatakan pendekatan yang tidak dijalankan.
+
+| Pendekatan | Informasi yang dimiliki penguji | Modul yang menandainya |
+|---|---|---|
+| Blackbox | Tidak ada informasi internal dan tidak ada kredensial; sistem diuji dari luar | `headers`, `zap`, `cors`, `webstack`, `injection`, `clientleak`, dan modul lain yang tidak memerlukan akun |
+| Greybox | Informasi parsial: akun uji per *role* dan atau spesifikasi API | `authz`, `upload`, `mass-assignment`, `session-mgmt`, `role-escalation`, `bola` |
+| Whitebox | Akses ke *source code* dan *dependency* | `deps` (Trivy, semgrep, gitleaks) |
+
+Label keseluruhan menggabungkan pendekatan yang berjalan, misalnya *Blackbox + Greybox*. Pendekatan yang tidak berjalan tampil dengan tanda ❌ pada tabel laporan. Dengan demikian, `python audit.py all` pada target yang hanya memiliki konfigurasi tanpa akun dan tanpa `code_path` dilaporkan sebagai Blackbox.
+
 ## Tahapan
 
 **Static scan lebih dahulu:** `python audit.py deps`. Tidak memerlukan target hidup, sehingga aman dijalankan pada PR: CVE *dependency*, SAST OWASP Top 10, dan *secret* yang ter-commit.
@@ -36,7 +48,7 @@ Kit ini mengubah alur pentest berbasis OWASP menjadi automated regression test: 
 | `webstack` | Versi web server dari banner, dipetakan ke CVE yang diketahui (mis. Apache mod_http2, NGINX HTTP/2); non-destruktif. |
 | `tls`, `headers` | Protokol/cipher TLS usang dan security *header* yang kurang. |
 
-**Laporan:** `python audit.py report` merangkai `reports/laporan.html`, `laporan.md`, dan `laporan-slides.html`. Perintah `audit.py all` memanggil report secara otomatis di akhir.
+**Laporan:** `python audit.py report` merangkai `reports/laporan.html`, `laporan.md`, dan `laporan-slides.html`. Perintah `audit.py all` memanggil report secara otomatis di akhir. Hasil uji kapasitas (modul `load`) selalu masuk ke laporan terpisah, `laporan-kapasitas.html` dan `laporan-kapasitas.md`, bukan ke laporan pentest.
 
 Modul lain di `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, serta `recon`. Modul `load` (uji kapasitas) hanya dijalankan eksplisit dengan persetujuan tertulis; tata caranya ada di [panduan uji kapasitas](uji-kapasitas.md).
 

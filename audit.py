@@ -14,6 +14,7 @@ Usage:
     python audit.py authz
     python audit.py upload
     python audit.py auth-policy
+    python audit.py all,load                 # several modules in one command; reports stay separate
 
 Target config lives in config/targets.yml (see config/targets.example.yml).
 Credentials and tokens come from environment variables, never from files.
@@ -50,6 +51,7 @@ SCOPE = None                                # _scope.Scope when `bounty.enabled`
 sys.path.insert(0, str(ROOT / "tests"))
 import _color as C  # noqa: E402  (ANSI colors; auto-off for pipes/CI, honors NO_COLOR)
 import glossary  # noqa: E402  (per-language technical glossary)
+import stack as STACK  # noqa: E402  (technology inventory shared with the report)
 import _scope  # noqa: E402  (bug bounty scope guard)
 import _throttle  # noqa: E402  (scope + rate limit enforced at the HTTP transport)
 ENV_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
@@ -135,6 +137,21 @@ def pop_color_arg(argv: list[str]) -> tuple[str | None, list[str]]:
             continue
         out.append(a)
         i += 1
+    return val, out
+
+
+def pop_value_arg(argv: list[str], name: str) -> tuple[str | None, list[str]]:
+    """Pull `name X` / `name=X` out of argv; an empty value is valid (it hides the field in the report)."""
+    out, val, i = [], None, 0
+    while i < len(argv):
+        a = argv[i]
+        if a == name and i + 1 < len(argv):
+            val, i = argv[i + 1], i + 2
+        elif a.startswith(name + "="):
+            val, i = a.split("=", 1)[1], i + 1
+        else:
+            out.append(a)
+            i += 1
     return val, out
 
 
@@ -442,7 +459,8 @@ def mod_headers(tgt):
                             "ok": True, "note": ""})
     import json
     with open(reports_dir() / "headers.json", "w", encoding="utf-8") as f:
-        json.dump({"module": "headers", "failures": miss, "results": results},
+        json.dump({"module": "headers", "failures": miss, "results": results,
+                   "stack": STACK.detect(url, headers, os.environ.get("SAK_INSECURE_TLS") == "1")},
                   f, ensure_ascii=False, indent=2)
     return 1 if miss else 0
 
@@ -757,11 +775,12 @@ def mod_init(modules_csv: str):
 
 
 def mod_clean():
-    """Delete files in the active project's reports/ (subfolders such as evidence/ and snapshots/ are kept)."""
+    """Delete files in the active project's reports/ (subfolders such as evidence/ and snapshots/ and the document
+    version file versi-dokumen.json are kept)."""
     d = reports_dir()
     n = 0
     for f in d.iterdir():
-        if f.is_file() and f.name != ".gitkeep":
+        if f.is_file() and f.name not in (".gitkeep", "versi-dokumen.json"):   # numbering of the documents continues
             f.unlink()
             n += 1
     print(f"{d} dibersihkan ({n} file).")
@@ -773,6 +792,14 @@ def main(argv=None):
     color, argv = pop_color_arg(argv)
     if color:
         os.environ["SAK_COLOR"] = color        # inherited by runners and report.py
+    if "--redact" in argv:                     # mask version numbers of the stack and tools in the reports
+        argv = [a for a in argv if a != "--redact"]
+        os.environ["SAK_REDACT"] = "1"
+    for opt, env in (("--operator", "SAK_REPORT_OPERATOR"), ("--org", "SAK_REPORT_ORG"),
+                     ("--contact", "SAK_REPORT_CONTACT")):
+        val, argv = pop_value_arg(argv, opt)       # report identity; wins over targets.yml
+        if val is not None:
+            os.environ[env] = val.strip()
     lang, argv = pop_lang_arg(argv)
     if lang:
         os.environ["SAK_LANG"] = lang
@@ -787,13 +814,32 @@ def main(argv=None):
     # so it is intercepted before the strict argparse.
     if argv and argv[0] == "recon":
         return mod_recon(argv[1:])
+    # `all,load`: several modules in one command, run in the given order (each rebuilds the reports, which stay
+    # separate: laporan.* for the pentest, laporan-kapasitas.* for the capacity test).
+    if argv and "," in argv[0] and argv[0] != "init":
+        names = [n for n in argv[0].split(",") if n]
+        known = {"all", "zap", "tls", "headers", "deps", *PY_MODULES, "rollback", "report", "clean"}
+        bad = [n for n in names if n not in known]
+        if bad or not names:
+            print(f"Modul tak dikenal: {', '.join(bad) or argv[0]}. Pisahkan dengan koma, mis. all,load.",
+                  file=sys.stderr)
+            return 2
+        extra = argv[1:]
+        base = ["--project", str(PROJECT)] if PROJECT != ROOT else []
+        rc = 0
+        for n in names:
+            rc |= main(base + [n] + extra) or 0
+        return rc
     ap = argparse.ArgumentParser(
         description="Security Audit Kit — lintas-platform",
         epilog="Opsi global: --project <nama|folder> (atau env SAK_PROJECT_DIR) untuk memakai "
                "config & reports milik project tsb; nama saja = <kit>/projects/<nama>. "
                "--color auto|always|never (atau --no-color; env SAK_COLOR / NO_COLOR) mengatur "
                "warna keluaran; bawaan auto = hanya di terminal interaktif. "
-               "--lang id|en|de (atau env SAK_LANG) memilih bahasa report dan glosarium istilah teknis; bawaan id.")
+               "--lang id|en|de (atau env SAK_LANG) memilih bahasa report dan glosarium istilah teknis; bawaan id. "
+               "--redact (atau env SAK_REDACT=1) menyamarkan nomor versi stack terdeteksi dan tool di report. "
+               "--operator, --org, --contact <nilai> (atau env SAK_REPORT_OPERATOR/ORG/CONTACT) mengisi identitas "
+               "di report; nilai kosong menyembunyikan field.")
     ap.add_argument("module", choices=["all", "init", "zap", "tls", "headers", "deps", *PY_MODULES,
                                        "recon", "rollback", "report", "clean", "scope"])
     ap.add_argument("sub", nargs="?", default="baseline",

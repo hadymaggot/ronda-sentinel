@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import html
 import json
 import os
@@ -27,6 +28,7 @@ import capacity_report as CAP
 import glossary
 import i18n
 import remediation as R
+import stack as STACK
 from i18n import T
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
@@ -233,6 +235,9 @@ def summarize(findings):
     return c
 
 
+CAPACITY_MD = "laporan-kapasitas.md"
+CAPACITY_HTML = "laporan-kapasitas.html"
+
 METHODOLOGY = (
     "Pengujian dijalankan secara otomatis dan non-destruktif terhadap target yang "
     "berwenang diuji. Acuannya OWASP Top 10 2021, OWASP ASVS, dan OWASP Risk Rating "
@@ -251,23 +256,20 @@ LIMITATIONS = (
     "ada di reports/rollback.json, dan `python audit.py rollback` memulihkan ulang bila perlu."
 )
 
-# Kit author credit: included in EVERY report (the "Alat" row and footer) regardless of who uses
+# Kit author credit: included in EVERY report (the "Alat" row) regardless of who uses
 # it. Hardcoded here, not in config, so configuration cannot remove it.
 # The report preparer (tester/organization) is separate and dynamic: see report_meta().
 KIT_NAME = "Security Audit Kit"
 KIT_AUTHOR = "hadymaggot"
 KIT_URL = "https://github.com/hadymaggot/security-audit-kit"
-CREDIT = f"{KIT_NAME} — dibuat oleh {KIT_AUTHOR} · {KIT_URL}"
 
 
-def credit_text():
-    """Kit credit line in the report language."""
-    return f"{KIT_NAME} — {T('dibuat oleh')} {KIT_AUTHOR} · {KIT_URL}"
+VERSION_FILE = "versi-dokumen.json"      # in reports/; `audit.py clean` keeps it so the numbering continues
 
-# Default report preparer, organization and contact; override per project in targets.yml
-# (`report:` block) or via env SAK_REPORT_AUTHOR / SAK_REPORT_ORG / SAK_REPORT_CONTACT.
+# Default report operator, organization and contact; override per project in targets.yml
+# (`report:` block) or via env SAK_REPORT_OPERATOR / SAK_REPORT_ORG / SAK_REPORT_CONTACT.
 # DEFAULT_CONTACT applies only when the organization is also DEFAULT_ORG (it is that organization's contact).
-DEFAULT_AUTHOR = "Sapto Hadi"
+DEFAULT_OPERATOR = "Sapto Hadi"
 DEFAULT_ORG = "PT. Wahana Reka Tekindo"
 DEFAULT_CONTACT = "wahanarekatekindo@gmail.com"
 
@@ -329,7 +331,7 @@ KIND_LABEL = {
 def _confidence(modules):
     """Confidence: deterministic checks (direct request/response) = Tinggi; passive scanner
     findings (ZAP) = Sedang (need manual verification)."""
-    return T("Sedang") if modules == {"zap"} else T("Tinggi")
+    return T("Medium") if modules == {"zap"} else T("High")
 
 
 def group_alerts(failed):
@@ -474,10 +476,12 @@ def read_target():
 
 
 def report_meta(cfg=None):
-    """Report preparer and organization, dynamic per project.
+    """Report operator and organization, dynamic per project.
 
-    Sources (by priority): env SAK_REPORT_AUTHOR / SAK_REPORT_ORG / SAK_REPORT_CONTACT, then the
-    `report:` block in targets.yml (prepared_by, organization, contact, version). The organization
+    Sources (by priority): env SAK_REPORT_OPERATOR / SAK_REPORT_ORG / SAK_REPORT_CONTACT, then the
+    `report:` block in targets.yml (operator, organization, contact, version). `prepared_by` and
+    SAK_REPORT_AUTHOR still work as older names of the operator. `version` is optional: without it the
+    document version is numbered automatically, see doc_version(). The organization
     defaults to DEFAULT_ORG when not set at all; set an empty string to hide it. The contact
     defaults to DEFAULT_CONTACT only when the organization is DEFAULT_ORG and no contact is set."""
     rc = ((read_config() if cfg is None else cfg) or {}).get("report") or {}
@@ -488,14 +492,163 @@ def report_meta(cfg=None):
             return os.environ[env].strip()
         return str(rc[key]).strip() if key in rc and rc[key] is not None else default
 
-    by = pick("SAK_REPORT_AUTHOR", "prepared_by", DEFAULT_AUTHOR)
+    legacy = pick("SAK_REPORT_AUTHOR", "prepared_by", DEFAULT_OPERATOR)
+    by = pick("SAK_REPORT_OPERATOR", "operator", legacy)
     org = pick("SAK_REPORT_ORG", "organization", DEFAULT_ORG)
     contact = pick("SAK_REPORT_CONTACT", "contact", DEFAULT_CONTACT if org == DEFAULT_ORG else "")
     line = " — ".join(x for x in (by, org) if x)
     if line and contact:
         line = f"{line} ({contact})"
-    return {"by": by, "org": org, "line": line, "version": str(rc.get("version") or "1.0"),
+    return {"by": by, "org": org, "line": line, "version": str(rc.get("version") or ""),
             "custom": bool(line)}
+
+
+def _digest(payload):
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+                          .encode("utf-8")).hexdigest()
+
+
+def findings_digest(findings):
+    """Fingerprint of what a report states (not of its volatile evidence text): a fix changes it, a rerun with the
+    same outcome does not."""
+    return _digest(sorted([f["module"], f["title"], f["kind"], bool(f["passed"]), f["severity"],
+                           f["status"], f["url"]] for f in findings))
+
+
+def doc_version(d, key, digest, configured=""):
+    """Document version of one report ("pentest" or "capacity"): 1 for the first run, +1 each time a run
+    changes what the report states (digest differs), unchanged when the same result is only rebuilt.
+    `report.version` in targets.yml overrides the numbering. State lives in reports/versi-dokumen.json."""
+    if configured:
+        return configured
+    path = Path(d) / VERSION_FILE
+    state = load(path) or {}
+    state = state if isinstance(state, dict) else {}
+    cur = state.get(key) if isinstance(state.get(key), dict) else {}
+    ver = int(cur.get("version") or 0)
+    if not ver:
+        ver = 1
+    elif cur.get("digest") != digest:
+        ver += 1
+    state[key] = {"version": ver, "digest": digest}
+    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    return str(ver)
+
+
+STACK_KIND = {"server": "Web server", "runtime": "Runtime/framework", "proxy": "Proxy/CDN", "tls": "TLS protocol",
+              "http2": "HTTP/2", "system": "System specification"}
+
+
+def stack_table(inv):
+    """Rows (category, value, target, origin, source) of the technology table, detected first, then declared."""
+    rows = []
+    for row in (inv.get("detected") or []) + (inv.get("declared") or []):
+        label = row.get("label") or T(STACK_KIND.get(row["kind"], row["kind"]))
+        value = T("Supported" if row["value"] == "yes" else "Not supported") if row["kind"] == "http2" else row["value"]
+        rows.append((label, value, row.get("target") or "-",
+                     T("Detected" if row["origin"] == "detected" else "Declared"), row["source"]))
+    return rows
+
+
+def stack_md(inv, redacted):
+    """Markdown body of the technology and environment section (no heading)."""
+    I = glossary.italic_md
+    L = [I(T(STACK_INTRO)), ""]
+    if redacted:
+        L += ["_" + T(STACK_REDACTED) + "_", ""]
+    rows = stack_table(inv)
+    if rows:
+        L += [f"| {T('Category')} | {T('Value')} | {T('Target')} | {T('Origin')} | {T('Source')} |", "|---|---|---|---|---|"]
+        L += [f"| {I(a)} | {b.replace('|', '/')} | {t} | {c} | {d} |" for a, b, t, c, d in rows] + [""]
+    else:
+        L += [T(STACK_EMPTY), ""]
+    L += [f"**{T('Test tools')}**", "", f"| Tool | {T('Version')} | {T('Source')} |", "|---|---|---|"]
+    L += [f"| {t['tool']} | {t['version']} | {t['source']} |" for t in inv.get("tools") or []] + [""]
+    return L
+
+
+def stack_html(inv, redacted):
+    """HTML body of the technology and environment section (no heading)."""
+    esc = html.escape
+    out = [f"<p>{glossary.italic_html(esc(T(STACK_INTRO)))}</p>"]
+    if redacted:
+        out.append(f"<p><em>{esc(T(STACK_REDACTED))}</em></p>")
+    rows = stack_table(inv)
+    if rows:
+        body = "".join(f"<tr><td>{glossary.italic_html(esc(a))}</td><td>{esc(b)}</td><td><code>{esc(t)}</code></td>"
+                       f"<td>{esc(c)}</td><td>{esc(d)}</td></tr>" for a, b, t, c, d in rows)
+        out.append(f"<table><thead><tr><th>{esc(T('Category'))}</th><th>{esc(T('Value'))}</th><th>{esc(T('Target'))}</th>"
+                   f"<th>{esc(T('Origin'))}</th><th>{esc(T('Source'))}</th></tr></thead><tbody>{body}</tbody></table>")
+    else:
+        out.append(f"<p>{esc(T(STACK_EMPTY))}</p>")
+    body = "".join(f"<tr><td>{esc(t['tool'])}</td><td>{esc(t['version'])}</td><td>{esc(t['source'])}</td></tr>"
+                   for t in inv.get("tools") or [])
+    out.append(f"<p><b>{esc(T('Test tools'))}</b></p><table><thead><tr><th>Tool</th><th>{esc(T('Version'))}</th>"
+               f"<th>{esc(T('Source'))}</th></tr></thead><tbody>{body}</tbody></table>")
+    return "".join(out)
+
+
+STACK_INTRO = ("Detected berarti dibaca langsung dari target oleh modul uji. Declared berarti dinyatakan oleh pemilik "
+               "sistem dan tidak diverifikasi oleh pengujian. Test tools mencatat versi alat yang menghasilkan data "
+               "laporan ini, agar hasil dapat ditelusuri dan diulang.")
+STACK_EMPTY = ("Belum ada stack yang terdeteksi. Jalankan modul headers atau webstack, atau isi blok stack di "
+               "targets.yml.")
+STACK_REDACTED = "Nomor versi pada stack Detected dan Test tools disamarkan pada laporan ini."
+
+# Testing approach: which knowledge level each module worked at. Grey = needs test accounts (authenticated access),
+# white = reads the source code or its dependencies; every other module probes from outside (black).
+APPROACH_GREY = {"authz-matrix", "upload-safety", "mass-assignment", "session-mgmt", "role-escalation", "bola"}
+APPROACH_WHITE = {"gitleaks", "semgrep", "trivy-cve"}
+APPROACH_LEVELS = ("blackbox", "greybox", "whitebox")
+APPROACH_LABEL = {"blackbox": "Blackbox", "greybox": "Greybox", "whitebox": "Whitebox"}
+APPROACH_INTRO = ("Pendekatan pengujian dibedakan menurut informasi yang tersedia bagi penguji (NIST SP 800-115, "
+                  "OWASP WSTG). Tabel ini menunjukkan perspektif yang benar-benar dijalankan pada pengujian ini, "
+                  "berdasarkan modul yang menghasilkan temuan.")
+APPROACH_DEF = {
+    "blackbox": "Tanpa informasi internal dan tanpa kredensial; sistem diuji dari luar seperti pihak yang tidak "
+                "dikenal.",
+    "greybox": "Dengan informasi parsial, yaitu akun uji per role dan atau spesifikasi API, sehingga akses "
+               "terautentikasi dan otorisasi antar role ikut diuji.",
+    "whitebox": "Dengan akses ke source code dan dependency; analisis statis (SAST, SCA, secret scan) menemukan "
+                "kelemahan yang tidak terlihat dari luar.",
+}
+
+
+def approach_info(findings):
+    """Testing approach of a pentest: (label, rows). Rows are (level label, executed, modules, definition).
+    Derived from the modules that produced findings, never set by the operator: the label lists the levels
+    that actually ran."""
+    mods = {f["module"] for f in findings}
+    used = {"greybox": sorted(mods & APPROACH_GREY), "whitebox": sorted(mods & APPROACH_WHITE)}
+    used["blackbox"] = sorted(mods - APPROACH_GREY - APPROACH_WHITE)
+    rows = [(APPROACH_LABEL[k], bool(used[k]), used[k], APPROACH_DEF[k]) for k in APPROACH_LEVELS]
+    return " + ".join(r[0] for r in rows if r[1]), rows
+
+
+def approach_md(findings):
+    I = glossary.italic_md
+    label, rows = approach_info(findings)
+    if not findings:
+        return []
+    L = [f"### {T('Testing approach')}", "", f"**{T('Approach')}:** {label}", "", I(T(APPROACH_INTRO)), "",
+         f"| {T('Approach')} | {T('Executed')} | {T('Modules')} | {T('Definition')} |", "|---|---|---|---|"]
+    L += [f"| {n} | {'✅' if ok else '❌'} | {', '.join(m) or '-'} | {I(T(APPROACH_DEF[k]))} |"
+          for (n, ok, m, _), k in zip(rows, APPROACH_LEVELS)]
+    return L + [""]
+
+
+def approach_html(findings):
+    esc = html.escape
+    if not findings:
+        return ""
+    label, rows = approach_info(findings)
+    body = "".join(f"<tr><td>{esc(n)}</td><td>{'✅' if ok else '❌'}</td><td>{esc(', '.join(m) or '-')}</td>"
+                   f"<td>{glossary.italic_html(esc(T(APPROACH_DEF[k])))}</td></tr>"
+                   for (n, ok, m, _), k in zip(rows, APPROACH_LEVELS))
+    return (f"<h3>{esc(T('Testing approach'))}</h3><p><b>{esc(T('Approach'))}.</b> {esc(label)}</p>"
+            f"<p>{glossary.italic_html(esc(T(APPROACH_INTRO)))}</p><table><thead><tr><th>{esc(T('Approach'))}</th>"
+            f"<th>{esc(T('Executed'))}</th><th>{esc(T('Modules'))}</th><th>{esc(T('Definition'))}</th></tr></thead>"
+            f"<tbody>{body}</tbody></table>")
 
 
 def exec_summary(alerts, counts):
@@ -517,7 +670,10 @@ def exec_summary(alerts, counts):
              ).format(total=total, per=per, kinds=len(alerts), top=top, priority=priority)
 
 
-def write_md(path, findings, counts, when, cves, capacity=None):
+def write_md(path, findings, counts, when, cves, capacity=None, scope="pentest", version=None, inventory=None,
+             redacted=False):
+    """Markdown report. scope="capacity" renders the standalone capacity test report instead of the pentest one."""
+    cap_mode = scope == "capacity"
     I = glossary.italic_md  # technical terms in *italics*; see glosarium.yml
     failed = [f for f in findings if not f["passed"]]
     alerts = group_alerts(failed)
@@ -525,16 +681,23 @@ def write_md(path, findings, counts, when, cves, capacity=None):
     meta = report_meta()
     modules = sorted({f["module"] for f in findings})
     L = [
-        "# " + T("Laporan Hasil Uji Keamanan"),
+        "# " + (T("Laporan Uji Kapasitas") if cap_mode else T("Laporan Hasil Uji Keamanan")),
         "", f"**{T('Klasifikasi')}:** {T(CLASSIFICATION)}", "",
         "| | |", "|---|---|",
-        f"| {T('Dibuat')} | {when} |",
-        f"| {T('Disusun oleh')} | {meta['line'] or credit_text()} |",
-    ] + ([f"| {T('Alat')} | {credit_text()} |"] if meta["custom"] else []) + [
+        f"| {T('Dibuat pada')} | {when} |",
+    ] + ([f"| {T('Operator')} | {meta['line']} |"] if meta["line"] else []) + [
+        f"| {T('Alat')} | {KIT_NAME} |",
         f"| Target | {tgt_name} ({tgt_url}) |",
-        f"| {T('Versi dokumen')} | {meta['version']} |", "",
+        f"| {T('Versi dokumen')} | {version or meta['version'] or '1'} |", "",
+    ]
+    if cap_mode:    # the capacity chapter is the body; the findings of the load module follow it
+        L += CAP.capacity_md(capacity, 1) if capacity else []
+        L += ["## 2. " + T("Technology and Environment"), ""] + (stack_md(inventory, redacted) if inventory else [])
+        L += ["## 3. " + T("Temuan Uji Kapasitas"), ""]
+    else:
+        L += [
         "## 1. " + T("Ringkasan Eksekutif"), "", I(exec_summary(alerts, counts)), "",
-        f"| Severity | {T('Jumlah instance')} |", "|---|---|",
+        f"| Severity | {T('Instance count')} |", "|---|---|",
         f"| {SEV_EMOJI['critical']} Critical | {counts['critical']} |",
         f"| {SEV_EMOJI['high']} High | {counts['high']} |",
         f"| {SEV_EMOJI['medium']} Medium | {counts['medium']} |",
@@ -546,11 +709,13 @@ def write_md(path, findings, counts, when, cves, capacity=None):
         f"- **Target:** {tgt_name} ({tgt_url}).",
         f"- **{T('Modul/teknik yang dijalankan')}:** {', '.join(modules) if modules else '-'}.",
         f"- **{T('Metodologi')}:** " + I(T(METHODOLOGY)), "",
+        *approach_md(findings),
+        f"### {T('Technology and Environment')}", "", *(stack_md(inventory, redacted) if inventory else []),
         "## 3. " + T("Ringkasan Risiko"), "",
     ]
     # Alert list (ToC): finding ID, risk, indicative CVSS, confidence, instances.
     if alerts:
-        L += [f"| ID | Alert | {T('Risiko')} | CVSS v3.1 | {T('Keyakinan')} | Instance |",
+        L += [f"| ID | Alert | {T('Risk')} | CVSS v3.1 | {T('Confidence')} | Instance |",
               "|---|---|---|---|---|---|"]
         for i, a in enumerate(alerts, 1):
             L.append(f"| {finding_id(i)} | {I(a['name'])} | {SEV_EMOJI.get(a['severity'], '')} "
@@ -560,18 +725,20 @@ def write_md(path, findings, counts, when, cves, capacity=None):
     else:
         L += ["_" + T("Tidak ada temuan — seluruh kontrol yang diuji lolos.") + "_", ""]
 
-    L += ["## 4. " + T("Rincian Temuan"), ""]
+    if not cap_mode:
+        L += ["## 4. " + T("Rincian Temuan"), ""]
     for i, a in enumerate(alerts, 1):
         kb = a["kb"]
         L += [
             f"### {finding_id(i)} — {SEV_EMOJI.get(a['severity'], '')} {I(a['name'])}", "",
-            f"- **Severity:** {a['severity'].upper()} &nbsp; **CVSS v3.1 ({T('indikatif')}):** "
-            f"{cvss_full(a['kind'], a['severity'])} &nbsp; **{T('Keyakinan')}:** {a['confidence']} &nbsp; "
-            f"**Status:** {T('Terbuka')}",
-            f"- **{T('Sumber/plugin')}:** {', '.join(a['modules'])} (`{a['kind']}`)",
-            f"- **{T('Deskripsi')}:** {I(kb['description'])}",
-            f"- **{T('Instance yang diuji')} ({len(a['instances'])}):**", "",
-            f"  | # | {T('Endpoint diuji')} | {T('Konteks')} | HTTP | {T('Bukti')} |",
+            f"- **Severity:** {a['severity'].upper()} &nbsp; **CVSS v3.1 ({T('indicative')}):** "
+            f"{cvss_full(a['kind'], a['severity'])}",
+            f"- **{T('Confidence')}:** {a['confidence']}",
+            f"- **Status:** {T('Open')}",
+            f"- **{T('Source/plugin')}:** {', '.join(a['modules'])} (`{a['kind']}`)",
+            f"- **{T('Description')}:** {I(kb['description'])}",
+            f"- **{T('Tested instances')} ({len(a['instances'])}):**", "",
+            f"  | # | {T('Tested endpoint')} | {T('Context')} | HTTP | {T('Evidence')} |",
             "  |---|---|---|---|---|",
         ]
         for j, inst in enumerate(a["instances"], 1):
@@ -579,22 +746,22 @@ def write_md(path, findings, counts, when, cves, capacity=None):
             st = inst["status"] if inst["status"] not in (None, "") else "-"
             ev = (inst.get("evidence") or "").replace("|", "\\|").replace("\n", " ")[:160]
             if inst.get("screenshot"):
-                ev = (ev + f" ![{T('bukti')}]({inst['screenshot']})").strip()
+                ev = (ev + f" ![{T('evidence')}]({inst['screenshot']})").strip()
             url = (inst.get("url") or "-").replace("|", "\\|")
             L.append(f"  | {j} | `{url}` | {ctx} | {st} | {ev} |")
         L += [
             "",
             (f"- **CVE/CWE:** {', '.join(a['cve'])}" if a["cve"] else "- **CVE/CWE:** -"),
-            f"- **{T('Dampak')}:** {I(kb['impact'])}",
-            f"- **{T('Justifikasi severity')}:** {I(kb['severity_basis'])}",
-            f"- **{T('Rekomendasi & contoh solusi')}:**",
+            f"- **{T('Impact')}:** {I(kb['impact'])}",
+            f"- **{T('Severity justification')}:** {I(kb['severity_basis'])}",
+            f"- **{T('Recommendation & sample fix')}:**",
         ]
         for rec in kb["recommendation"]:
             if "\n" in rec or "    " in rec:
                 L += ["", "  ```", *("  " + ln for ln in rec.splitlines()), "  ```", ""]
             else:
                 L.append(f"  - {I(rec)}")
-        L.append(f"- **{T('Referensi')}:** {'; '.join(kb['references'])}")
+        L.append(f"- **{T('References')}:** {'; '.join(kb['references'])}")
         L.append("")
 
     # Passed controls: evidence of test coverage.
@@ -602,32 +769,34 @@ def write_md(path, findings, counts, when, cves, capacity=None):
     if passed:
         L += [f"### {T('Kontrol yang Lolos')} (PASS: {len(passed)})", "",
               T("Pemeriksaan yang diuji dan berperilaku benar (bukan temuan) — bukti cakupan uji."), "",
-              f"| {T('Pemeriksaan')} | {T('Modul')} | {T('Endpoint diuji')} | HTTP |", "|---|---|---|---|"]
+              f"| {T('Pemeriksaan')} | {T('Modul')} | {T('Tested endpoint')} | HTTP |", "|---|---|---|---|"]
         for f in passed:
             url = (f.get("url") or "-").replace("|", "\\|")
             st = f["status"] if f["status"] not in (None, "") else "-"
             L.append(f"| {I(f['title'])} | {f['module']} | `{url}` | {st} |")
         L.append("")
-    if cves:
+    if cves and not cap_mode:
         L += ["## 5. " + T("Daftar CVE"), "", f"| CVE | {T('Paket/Lokasi')} | Severity |", "|---|---|---|"]
         for c in cves:
             L.append(f"| {c['id']} | {c['where']} | {SEV_EMOJI.get(c['sev'], '')} {c['sev'].upper()} |")
         L.append("")
-    n_app = 6
-    if capacity:  # the capacity test chapter comes before the appendix
-        L += CAP.capacity_md(capacity, 6)
-        n_app = 7
-    L += [
-        f"## {n_app}. " + T("Lampiran"), "",
-        f"**{T('Tooling & acuan')}.** " + "; ".join(T(x) for x in TOOLS) + ". " + T(REFERENCE_NOTE), "",
-        f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), "",
-        f"**{T('Batasan & pertanggungjawaban')}.** " + I(T(LIMITATIONS)), "",
-        "---", "", f"_{credit_text()}_", "",
-    ]
+    if cap_mode:    # the pentest tooling and limitations do not apply to a capacity test
+        L += ["## 4. " + T("Lampiran"), "", f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), ""]
+    else:
+        L += [
+            "## 6. " + T("Lampiran"), "",
+            f"**{T('Tooling & acuan')}.** " + "; ".join(T(x) for x in TOOLS) + ". " + T(REFERENCE_NOTE), "",
+            f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), "",
+            f"**{T('Batasan & pertanggungjawaban')}.** " + I(T(LIMITATIONS)), "",
+        ]
     path.write_text("\n".join(L), encoding="utf-8")
 
 
-def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
+def write_html(path, findings, counts, when, cves, capacity=None, charts=None, scope="pentest", version=None,
+               inventory=None, redacted=False):
+    """HTML report. scope="capacity" renders the standalone capacity test report instead of the pentest one."""
+    cap_mode = scope == "capacity"
+
     def esc(x):
         return html.escape(str(x))
 
@@ -636,8 +805,8 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
 
     failed = [f for f in findings if not f["passed"]]
     alerts = group_alerts(failed)
-    capacity_block = CAP.capacity_html(capacity, 6, charts) if capacity and charts else ""
-    n_app = 7 if capacity_block else 6
+    capacity_block = CAP.capacity_html(capacity, 1, charts) if cap_mode and capacity and charts else ""
+    n_app = 4 if cap_mode else 6
 
     cards = "".join(
         f"<div class='card{' zero' if not counts[s] else ''}'>"
@@ -668,7 +837,7 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
             ss = inst.get("screenshot")
             if ss:
                 cell += (f"<div class='shotwrap'><a href='{esc(ss)}' target='_blank' "
-                         f"rel='noopener'><img class='shot' src='{esc(ss)}' alt='{esc(T('bukti'))}'></a></div>")
+                         f"rel='noopener'><img class='shot' src='{esc(ss)}' alt='{esc(T('evidence'))}'></a></div>")
             return cell
         inst_rows = "".join(
             f"<tr><td>{j}</td><td><code>{esc(inst.get('url') or '-')}</code></td>"
@@ -683,20 +852,20 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
           <h3><span class="badge" style="background:{col}">{esc(a['severity'].upper())}</span>
               {esc(finding_id(i))} — {rich(a['name'])}</h3>
           <p><b>Severity:</b> {esc(a['severity'].upper())} &nbsp;·&nbsp;
-             <b>CVSS v3.1 ({esc(T('indikatif'))}):</b> {esc(cvss_full(a['kind'], a['severity']))} &nbsp;·&nbsp;
-             <b>{esc(T('Keyakinan'))}:</b> {esc(a['confidence'])} &nbsp;·&nbsp;
-             <b>Status:</b> {esc(T('Terbuka'))}</p>
-          <p><b>{esc(T('Sumber/plugin'))}:</b> {esc(', '.join(a['modules']))} (<code>{esc(a['kind'])}</code>)
+             <b>CVSS v3.1 ({esc(T('indicative'))}):</b> {esc(cvss_full(a['kind'], a['severity']))}<br>
+             <b>{esc(T('Confidence'))}:</b> {esc(a['confidence'])}<br>
+             <b>Status:</b> {esc(T('Open'))}</p>
+          <p><b>{esc(T('Source/plugin'))}:</b> {esc(', '.join(a['modules']))} (<code>{esc(a['kind'])}</code>)
              &nbsp;·&nbsp; <b>CVE/CWE:</b> {esc(cve)}</p>
-          <p><b>{esc(T('Deskripsi'))}.</b> {rich(kb['description'])}</p>
-          <p><b>{esc(T('Instance yang diuji'))} ({len(a['instances'])}):</b></p>
-          <table class="inst"><thead><tr><th>#</th><th>{esc(T('Endpoint diuji (bukti)'))}</th>
-            <th>{esc(T('Konteks'))}</th><th>HTTP</th><th>{esc(T('Catatan'))}</th></tr></thead>
+          <p><b>{esc(T('Description'))}.</b> {rich(kb['description'])}</p>
+          <p><b>{esc(T('Tested instances'))} ({len(a['instances'])}):</b></p>
+          <table class="inst"><thead><tr><th>#</th><th>{esc(T('Tested endpoint (evidence)'))}</th>
+            <th>{esc(T('Context'))}</th><th>HTTP</th><th>{esc(T('Catatan'))}</th></tr></thead>
             <tbody>{inst_rows}</tbody></table>
-          <p><b>{esc(T('Dampak'))}.</b> {rich(kb['impact'])}</p>
-          <p><b>{esc(T('Justifikasi severity'))}.</b> {rich(kb['severity_basis'])}</p>
-          <p><b>{esc(T('Rekomendasi & contoh solusi'))}.</b></p><ul>{recs}</ul>
-          <p class="ref"><b>{esc(T('Referensi'))}:</b> {esc('; '.join(kb['references']))}</p>
+          <p><b>{esc(T('Impact'))}.</b> {rich(kb['impact'])}</p>
+          <p><b>{esc(T('Severity justification'))}.</b> {rich(kb['severity_basis'])}</p>
+          <p><b>{esc(T('Recommendation & sample fix'))}.</b></p><ul>{recs}</ul>
+          <p class="ref"><b>{esc(T('References'))}:</b> {esc('; '.join(kb['references']))}</p>
         </div>"""
     if not alerts:
         blocks = "<p>" + esc(T("Tidak ada temuan — semua kontrol yang diuji lolos.")) + "</p>"
@@ -711,7 +880,7 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
         f"<h2>{esc(T('Kontrol yang Lolos'))} (PASS: {len(passed)})</h2>"
         "<p>" + esc(T("Pemeriksaan yang diuji dan berperilaku benar (bukan temuan) — bukti cakupan uji.")) + "</p>"
         f"<table><thead><tr><th>{esc(T('Pemeriksaan'))}</th><th>{esc(T('Modul'))}</th>"
-        f"<th>{esc(T('Endpoint diuji'))}</th><th>HTTP</th></tr></thead><tbody>{passed_rows}</tbody></table>"
+        f"<th>{esc(T('Tested endpoint'))}</th><th>HTTP</th></tr></thead><tbody>{passed_rows}</tbody></table>"
     ) if passed else ""
 
     cve_rows = "".join(
@@ -720,16 +889,49 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
         f"<td><span class='badge' style='background:{SEV_COLOR.get(c['sev'],'#555')}'>{esc(c['sev'].upper())}</span></td></tr>"
         for c in cves) or "<tr><td colspan='3'>" + esc(T("Tidak ada CVE terdeteksi.")) + "</td></tr>"
 
-    credit_html = (f"{esc(KIT_NAME)} — {esc(T('dibuat oleh'))} <b>{esc(KIT_AUTHOR)}</b> · "
-                   f"<a href='{esc(KIT_URL)}' target='_blank' rel='noopener'>{esc(KIT_URL)}</a>")
+    page_title = T("Laporan Uji Kapasitas") if cap_mode else T("Laporan Hasil Uji Keamanan")
+    tab_title = T("Laporan Uji Kapasitas") if cap_mode else T("Laporan Uji Keamanan")
     meta = report_meta()
-    author_rows = (f"<tr><td>{esc(T('Disusun oleh'))}</td><td>{esc(meta['line'])}</td></tr>"
-                   f"<tr><td>{esc(T('Alat'))}</td><td>{credit_html}</td></tr>"
-                   if meta["custom"] else f"<tr><td>{esc(T('Disusun oleh'))}</td><td>{credit_html}</td></tr>")
+    author_rows = (f"<tr><td>{esc(T('Dibuat pada'))}</td><td>{esc(when)}</td></tr>"
+                   + (f"<tr><td>{esc(T('Operator'))}</td><td>{esc(meta['line'])}</td></tr>" if meta["line"] else "")
+                   + f"<tr><td>{esc(T('Alat'))}</td><td>{esc(KIT_NAME)}</td></tr>")
+
+    tech_html = stack_html(inventory, redacted) if inventory else ""
+    cvss_note = f"<p><b>{esc(T('Catatan CVSS'))}.</b> {esc(T(CVSS_NOTE))}</p>"
+    appendix_body = (  # the pentest tooling and limitations do not apply to a capacity test
+        f'<div class="note">{cvss_note}</div>' if cap_mode else
+        f"""<div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
+{cvss_note}
+<p><b>{esc(T('Batasan & pertanggungjawaban'))}.</b> {glossary.italic_html(html.escape(T(LIMITATIONS)))}</p></div>""")
+    if cap_mode:
+        main_body = f"""{capacity_block}
+<h2>2. {esc(T('Technology and Environment'))}</h2>{tech_html}
+<h2>3. {esc(T('Temuan Uji Kapasitas'))}</h2>
+<table><thead><tr><th>ID</th><th>Alert</th><th>{esc(T('Risk'))}</th><th>CVSS v3.1</th><th>{esc(T('Confidence'))}</th><th>Instance</th></tr></thead>
+<tbody>{toc_rows}</tbody></table>
+{blocks}
+{passed_section}"""
+    else:
+        main_body = f"""<h2>1. {esc(T('Ringkasan Eksekutif'))}</h2>
+<div class="exec">{rich(exec_summary(alerts, counts))}</div>
+<div class="cards">{cards}</div>
+<p>Total alert: <b>{len(alerts)}</b> · Total CVE: <b>{len(cves)}</b>.</p>
+<h2>2. {esc(T('Ruang Lingkup & Metodologi'))}</h2>
+<div class="note"><p><b>Target.</b> {esc(tgt_name)} (<code>{esc(tgt_url)}</code>)</p>
+<p><b>{esc(T('Modul/teknik'))}.</b> {esc(', '.join(modules) if modules else '-')}</p>
+<p><b>{esc(T('Metodologi'))}.</b> {glossary.italic_html(html.escape(T(METHODOLOGY)))}</p></div>
+{approach_html(findings)}<h3>{esc(T('Technology and Environment'))}</h3>{tech_html}
+<h2>3. {esc(T('Ringkasan Risiko'))}</h2>
+<table><thead><tr><th>ID</th><th>Alert</th><th>{esc(T('Risk'))}</th><th>CVSS v3.1</th><th>{esc(T('Confidence'))}</th><th>Instance</th></tr></thead>
+<tbody>{toc_rows}</tbody></table>
+<h2>4. {esc(T('Rincian Temuan'))}</h2>{blocks}
+{passed_section}
+<h2>5. {esc(T('Daftar CVE'))}</h2>
+<table><thead><tr><th>CVE</th><th>{esc(T('Paket/Lokasi'))}</th><th>Severity</th></tr></thead><tbody>{cve_rows}</tbody></table>"""
 
     doc = f"""<!doctype html><html lang="{i18n.language()}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(T('Laporan Uji Keamanan'))}</title>
+<title>{esc(tab_title)}</title>
 <style>
  body{{font-family:system-ui,Segoe UI,sans-serif;margin:0;background:#f6f7f9;color:#1b1f24;line-height:1.5}}
  header{{background:#14233b;color:#fff;padding:24px 20px}} h1{{margin:0;font-size:20px}}
@@ -751,43 +953,23 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None):
  table.inst td{{font-size:13px}} table.inst code{{background:#f3f5f8}}
  .shot{{max-width:280px;max-height:170px;border:1px solid #ccd;border-radius:6px;margin-top:6px;display:block}}
  .shotwrap{{margin-top:4px}}
- footer{{max-width:1000px;margin:0 auto;padding:16px 20px 40px;color:#555;font-size:12px;border-top:1px solid #e3e7ec}}
- footer a{{color:#14233b}}
  .klas{{display:inline-block;background:#b4232a;color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;padding:3px 10px;border-radius:4px;margin-top:8px}}
  .meta td{{font-size:13px}} .meta td:first-child{{color:#555;width:160px;white-space:nowrap}}
  .exec{{background:#fff;border:1px solid #e3e7ec;padding:14px 16px;border-radius:6px;font-size:14px}}
 </style>
-<header><h1>{esc(T('Laporan Hasil Uji Keamanan'))}</h1>
+<header><h1>{esc(page_title)}</h1>
 <div class="sub">{(esc(meta['org']) + ' · ') if meta['org'] else ''}{esc(T('Dibuat'))} {esc(when)}</div>
 <div class="klas">{esc(T(CLASSIFICATION))}</div></header>
 <main>
 <table class="meta"><tbody>
 {author_rows}
 <tr><td>Target</td><td>{esc(tgt_name)} (<code>{esc(tgt_url)}</code>)</td></tr>
-<tr><td>{esc(T('Versi dokumen'))}</td><td>{esc(meta['version'])}</td></tr>
+<tr><td>{esc(T('Versi dokumen'))}</td><td>{esc(version or meta['version'] or '1')}</td></tr>
 </tbody></table>
-<h2>1. {esc(T('Ringkasan Eksekutif'))}</h2>
-<div class="exec">{rich(exec_summary(alerts, counts))}</div>
-<div class="cards">{cards}</div>
-<p>Total alert: <b>{len(alerts)}</b> · Total CVE: <b>{len(cves)}</b>.</p>
-<h2>2. {esc(T('Ruang Lingkup & Metodologi'))}</h2>
-<div class="note"><p><b>Target.</b> {esc(tgt_name)} (<code>{esc(tgt_url)}</code>)</p>
-<p><b>{esc(T('Modul/teknik'))}.</b> {esc(', '.join(modules) if modules else '-')}</p>
-<p><b>{esc(T('Metodologi'))}.</b> {glossary.italic_html(html.escape(T(METHODOLOGY)))}</p></div>
-<h2>3. {esc(T('Ringkasan Risiko'))}</h2>
-<table><thead><tr><th>ID</th><th>Alert</th><th>{esc(T('Risiko'))}</th><th>CVSS v3.1</th><th>{esc(T('Keyakinan'))}</th><th>Instance</th></tr></thead>
-<tbody>{toc_rows}</tbody></table>
-<h2>4. {esc(T('Rincian Temuan'))}</h2>{blocks}
-{passed_section}
-<h2>5. {esc(T('Daftar CVE'))}</h2>
-<table><thead><tr><th>CVE</th><th>{esc(T('Paket/Lokasi'))}</th><th>Severity</th></tr></thead><tbody>{cve_rows}</tbody></table>
-{capacity_block}
+{main_body}
 <h2>{n_app}. {esc(T('Lampiran'))}</h2>
-<div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
-<p><b>{esc(T('Catatan CVSS'))}.</b> {esc(T(CVSS_NOTE))}</p>
-<p><b>{esc(T('Batasan & pertanggungjawaban'))}.</b> {glossary.italic_html(html.escape(T(LIMITATIONS)))}</p></div>
+{appendix_body}
 </main>
-<footer>{credit_html}</footer>
 </html>"""
     path.write_text(doc, encoding="utf-8")
 
@@ -807,15 +989,14 @@ def write_slides(path, findings, counts, when, cves):
     alerts = group_alerts([f for f in findings if not f["passed"]])
     tgt_name, tgt_url = read_target()
     meta = report_meta()
-    by_html = f"<p class='meta'>{esc(T('Disusun oleh'))} {esc(meta['line'])}</p>" if meta["custom"] else ""
+    by_html = f"<p class='meta'>{esc(T('Operator'))} {esc(meta['line'])}</p>" if meta["line"] else ""
     total = sum(counts[s] for s in ("critical", "high", "medium", "low", "info"))
 
     slides = [f"""<section class="slide cover">
       <div class="klas">{esc(T(CLASSIFICATION))}</div>
       <h1>{esc(T('Laporan Hasil Uji Keamanan'))}</h1>
       <p class="tgt">{esc(tgt_name)} <span class="u">{esc(tgt_url)}</span></p>
-      <p class="meta">{esc(when)}</p>{by_html}
-      <p class="credit">{esc(credit_text())}</p></section>"""]
+      <p class="meta">{esc(when)}</p>{by_html}</section>"""]
 
     cards = "".join(
         f"<div class='scard'>"
@@ -836,19 +1017,18 @@ def write_slides(path, findings, counts, when, cves):
         shot = next((inst["screenshot"] for inst in a["instances"]
                      if inst.get("screenshot")), "")
         shot_html = (f"<div class='shotwrap'><img class='shot' src='{esc(shot)}' "
-                     f"alt='{esc(T('bukti'))}'></div>" if shot else "")
+                     f"alt='{esc(T('evidence'))}'></div>" if shot else "")
         slides.append(f"""<section class="slide" style="border-top:7px solid {col}">
           <div class="fid">{esc(finding_id(i))} &nbsp;·&nbsp;
             <span class="badge" style="background:{col}">{esc(a['severity'].upper())}</span>
             &nbsp;·&nbsp; CVSS {esc(cvss_score(a['kind'], a['severity']))} &nbsp;·&nbsp;
             {len(a['instances'])} instance</div>
           <h2>{rich(a['name'])}</h2>
-          <p><b>{esc(T('Dampak'))}.</b> {rich(kb['impact'])}</p>
+          <p><b>{esc(T('Impact'))}.</b> {rich(kb['impact'])}</p>
           <p><b>{esc(T('Rekomendasi utama'))}.</b> {rec1}</p>{shot_html}</section>""")
 
     slides.append(f"""<section class="slide cover"><h2>{esc(T('Terima kasih'))}</h2>
-      <p class="meta">{esc(T('Laporan lengkap'))}: <code>laporan.html</code>. {esc(T('Dokumen bersifat'))} {esc(T(CLASSIFICATION))}.</p>
-      <p class="credit">{esc(credit_text())}</p></section>""")
+      <p class="meta">{esc(T('Laporan lengkap'))}: <code>laporan.html</code>. {esc(T('Dokumen bersifat'))} {esc(T(CLASSIFICATION))}.</p></section>""")
 
     deck = "".join(slides)
     doc = f"""<!doctype html><html lang="{i18n.language()}"><meta charset="utf-8">
@@ -863,7 +1043,7 @@ def write_slides(path, findings, counts, when, cves):
  .slide p{{font-size:2.6vh;line-height:1.5;max-width:60ch}} .slide .big{{font-size:3vh;font-weight:600}}
  .klas{{display:inline-block;background:#b4232a;color:#fff;font-size:1.8vh;font-weight:700;letter-spacing:.08em;padding:4px 12px;border-radius:4px}}
  .tgt{{font-size:3vh;font-weight:600}} .tgt .u{{opacity:.7;font-weight:400;font-size:2.2vh}}
- .meta{{opacity:.8}} .credit{{opacity:.75;font-size:2vh}}
+ .meta{{opacity:.8}}
  .scards{{display:flex;gap:2vw;margin:3vh 0}}
  .scard{{flex:1;background:#fff;border:1px solid #e3e7ec;border-radius:10px;padding:2.5vh 2vw;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.08)}}
  .scard .n{{font-size:6vh;font-weight:800}} .scard .l{{font-size:1.6vh;letter-spacing:.05em;color:#555}}
@@ -889,7 +1069,10 @@ def write_slides(path, findings, counts, when, cves):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=str(Path(os.environ.get("SAK_PROJECT_DIR") or ".") / "reports"))
+    ap.add_argument("--redact", action="store_true", help="mask version numbers of the detected stack and the tools")
     args = ap.parse_args()
+    if args.redact:
+        os.environ["SAK_REDACT"] = "1"
     d = Path(args.dir)
     d.mkdir(parents=True, exist_ok=True)
     # Include the UTC offset so the report time is unambiguous across regions.
@@ -899,7 +1082,18 @@ def main():
     tzname = now.strftime("%Z")
     when = now.strftime("%Y-%m-%d %H:%M") + f" ({off_fmt}" + (f" {tzname}" if tzname else "") + ")"
 
-    findings = collect(d)
+    # The capacity test (module "load") is a separate engagement: it never mixes into the pentest report.
+    all_findings = collect(d)
+    cfg = read_config()
+    redacted = STACK.redact_enabled(cfg)
+    inv = STACK.collect(d, cfg)
+    capacity = CAP.load_capacity(d)
+    cap_inv = STACK.collect(d, cfg, capacity, sources=("load", "headers", "webstack"), scanners=False)
+    if redacted:    # one pass: the banner versions found by the modules also leave the findings that quote them
+        STACK.apply_redaction(STACK.collect(d, cfg, capacity, sources=("load", "headers", "webstack")), all_findings)
+        inv, cap_inv = STACK.apply_redaction(inv, []), STACK.apply_redaction(cap_inv, [])
+    findings = [f for f in all_findings if f["module"] != "load"]
+    load_findings = [f for f in all_findings if f["module"] == "load"]
     counts = summarize(findings)
     # Unique CVEs for the table.
     cves = []
@@ -910,16 +1104,32 @@ def main():
                 seen.add(c)
                 cves.append({"id": c, "where": f["title"], "sev": f["severity"]})
 
-    capacity = CAP.load_capacity(d)
-    charts = CAP.build_charts(capacity) if capacity else None
-    if charts:
-        CAP.write_chart_files(d, charts)
-    write_md(d / "laporan.md", findings, counts, when, cves, capacity)
-    write_html(d / "laporan.html", findings, counts, when, cves, capacity, charts)
+    configured = report_meta()["version"]
+    ver = doc_version(d, "pentest", findings_digest(findings), configured)
+    write_md(d / "laporan.md", findings, counts, when, cves, version=ver, inventory=inv, redacted=redacted)
+    write_html(d / "laporan.html", findings, counts, when, cves, version=ver, inventory=inv, redacted=redacted)
     write_slides(d / "laporan-slides.html", findings, counts, when, cves)
 
+    capacity_files, versions = "", f"pentest {ver}"
+    if capacity or load_findings:
+        charts = CAP.build_charts(capacity) if capacity else None
+        if charts:
+            CAP.write_chart_files(d, charts)
+        raw = (d / "load.json").read_bytes() if (d / "load.json").exists() else b""
+        cap_ver = doc_version(d, "capacity", hashlib.sha256(raw).hexdigest(), configured)
+        write_md(d / CAPACITY_MD, load_findings, summarize(load_findings), when, [], capacity, scope="capacity",
+                 version=cap_ver, inventory=cap_inv, redacted=redacted)
+        write_html(d / CAPACITY_HTML, load_findings, summarize(load_findings), when, [], capacity, charts,
+                   scope="capacity", version=cap_ver, inventory=cap_inv, redacted=redacted)
+        capacity_files = f"\nLaporan kapasitas: {d/CAPACITY_HTML} & {d/CAPACITY_MD}"
+        versions += f", kapasitas {cap_ver}"
+    else:   # no capacity test in this project any more: drop the report of an earlier run
+        for name in (CAPACITY_MD, CAPACITY_HTML):
+            (d / name).unlink(missing_ok=True)
+
     failed = sum(1 for f in findings if not f["passed"])
-    print(f"Laporan: {d/'laporan.html'} & {d/'laporan.md'} & {d/'laporan-slides.html'}")
+    print(f"Laporan: {d/'laporan.html'} & {d/'laporan.md'} & {d/'laporan-slides.html'}" + capacity_files)
+    print(f"Versi dokumen: {versions}")
     needs_action = C.bad(failed) if failed else C.good(failed)
     print(f"Total {len(findings)} item, {needs_action} perlu tindak lanjut, {len(cves)} CVE.")
     # Color a severity only when it has findings; dim the zero ones.

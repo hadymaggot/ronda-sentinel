@@ -10,7 +10,7 @@
  .slide p{font-size:2.6vh;line-height:1.5;max-width:60ch} .slide .big{font-size:3vh;font-weight:600}
  .klas{display:inline-block;background:#b4232a;color:#fff;font-size:1.8vh;font-weight:700;letter-spacing:.08em;padding:4px 12px;border-radius:4px}
  .tgt{font-size:3vh;font-weight:600} .tgt .u{opacity:.7;font-weight:400;font-size:2.2vh}
- .meta{opacity:.8} .credit{opacity:.75;font-size:2vh}
+ .meta{opacity:.8}
  .scards{display:flex;gap:2vw;margin:3vh 0}
  .scard{flex:1;background:#fff;border:1px solid #e3e7ec;border-radius:10px;padding:2.5vh 2vw;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.08)}
  .scard .n{font-size:6vh;font-weight:800} .scard .l{font-size:1.6vh;letter-spacing:.05em;color:#555}
@@ -25,7 +25,7 @@
       <h1>Laporan Hasil Uji Keamanan</h1>
       <p class="tgt">Contoh Aplikasi (demo) <span class="u">https://dev.contoh.example</span></p>
       <p class="meta">2026-11-19 (contoh)</p>
-      <p class="credit">Security Audit Kit — dibuat oleh hadymaggot · https://github.com/hadymaggot/security-audit-kit</p></section><section class="slide"><h2>Ringkasan Risiko</h2>
+      <p class="meta">Operator Budi Santoso — PT Contoh Aman (audit@contoh.example)</p></section><section class="slide"><h2>Ringkasan Risiko</h2>
       <div class="scards"><div class='scard'><div class='n' style='color:#c0392b'>1</div><div class='l'>CRITICAL</div></div><div class='scard'><div class='n' style='color:#e8710a'>3</div><div class='l'>HIGH</div></div><div class='scard'><div class='n' style='color:#d4a017'>1</div><div class='l'>MEDIUM</div></div><div class='scard'><div class='n' style='color:#2f6feb'>1</div><div class='l'>LOW</div></div><div class='scard'><div class='n' style='color:#6b7280'>0</div><div class='l'>INFO</div></div></div>
       <p class="big">6 instance temuan · 6 alert · 1 CVE · 2 kontrol lolos</p></section><section class="slide"><h2>Ringkasan Eksekutif</h2>
       <p class="exec">Pengujian menemukan 6 instance temuan (1 Critical, 3 High, 1 Medium, 1 Low) yang tergolong dalam 6 jenis alert. Temuan berisiko tertinggi: Kontrol akses rusak (role rendah membuka area terbatas); SQL Injection (A03); Web server versi rentan (CVE diketahui). Perbaikan disarankan memprioritaskan temuan Critical dan High terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.</p></section><section class="slide" style="border-top:7px solid #c0392b">
@@ -34,45 +34,44 @@
             &nbsp;·&nbsp; CVSS 9.1 &nbsp;·&nbsp;
             1 instance</div>
           <h2>Kontrol akses rusak (role rendah membuka area terbatas)</h2>
-          <p><b>Dampak.</b> Peningkatan hak akses (privilege escalation), pembuatan/penghapusan akun, perubahan data kritikal — berpotensi pengambilalihan sistem.</p>
+          <p><b>Impact.</b> Peningkatan hak akses (privilege escalation), pembuatan/penghapusan akun, perubahan data kritikal — berpotensi pengambilalihan sistem.</p>
           <p><b>Rekomendasi utama.</b> Tegakkan otorisasi di SISI SERVER pada setiap endpoint, bukan hanya menyembunyikan menu di klien.</p><div class='shotwrap'><img class='shot' src='contoh-evidence.png' alt='bukti'></div></section><section class="slide" style="border-top:7px solid #e8710a">
           <div class="fid">SAK-002 &nbsp;·&nbsp;
             <span class="badge" style="background:#e8710a">HIGH</span>
             &nbsp;·&nbsp; CVSS 9.8 &nbsp;·&nbsp;
             1 instance</div>
           <h2>SQL Injection (A03)</h2>
-          <p><b>Dampak.</b> Pembacaan/perubahan data di luar wewenang, bypass autentikasi, hingga potensi RCE tergantung konfigurasi DBMS.</p>
+          <p><b>Impact.</b> Pembacaan/perubahan data di luar wewenang, bypass autentikasi, hingga potensi RCE tergantung konfigurasi DBMS.</p>
           <p><b>Rekomendasi utama.</b> Gunakan prepared statement / parameterized query (bind parameter), jangan merangkai string query dari input.</p></section><section class="slide" style="border-top:7px solid #e8710a">
           <div class="fid">SAK-003 &nbsp;·&nbsp;
             <span class="badge" style="background:#e8710a">HIGH</span>
             &nbsp;·&nbsp; CVSS 7.5 &nbsp;·&nbsp;
             1 instance</div>
           <h2>Web server versi rentan (CVE diketahui)</h2>
-          <p><b>Dampak.</b> Bergantung CVE-nya, berpotensi remote code execution, DoS, atau memory corruption pada server yang terekspos.</p>
+          <p><b>Impact.</b> Bergantung CVE-nya, berpotensi remote code execution, DoS, atau memory corruption pada server yang terekspos.</p>
           <p><b>Rekomendasi utama.</b> Update ke versi yang sudah diperbaiki sesuai advisory vendor (mis. Apache httpd 2.4.71+, NGINX 1.30.7+/1.31.9+).</p></section><section class="slide" style="border-top:7px solid #e8710a">
           <div class="fid">SAK-004 &nbsp;·&nbsp;
             <span class="badge" style="background:#e8710a">HIGH</span>
             &nbsp;·&nbsp; CVSS 8.6 &nbsp;·&nbsp;
             1 instance</div>
           <h2>Kredensial/secret bocor di source/aset</h2>
-          <p><b>Dampak.</b> Secret yang bocor dapat dipakai menyalahgunakan layanan pihak ketiga, mengakses data, atau pivot ke sistem internal.</p>
+          <p><b>Impact.</b> Secret yang bocor dapat dipakai menyalahgunakan layanan pihak ketiga, mengakses data, atau pivot ke sistem internal.</p>
           <p><b>Rekomendasi utama.</b> Cabut (revoke) dan rotasi segera secret yang bocor; anggap sudah terkompromi.</p></section><section class="slide" style="border-top:7px solid #d4a017">
           <div class="fid">SAK-005 &nbsp;·&nbsp;
             <span class="badge" style="background:#d4a017">MEDIUM</span>
             &nbsp;·&nbsp; CVSS 6.5 &nbsp;·&nbsp;
             1 instance</div>
           <h2>CORS salah konfigurasi</h2>
-          <p><b>Dampak.</b> Situs jahat yang dibuka korban bisa mengirim request berkredensial ke API dan membaca responsnya — pencurian data terautentikasi lintas-origin.</p>
+          <p><b>Impact.</b> Situs jahat yang dibuka korban bisa mengirim request berkredensial ke API dan membaca responsnya — pencurian data terautentikasi lintas-origin.</p>
           <p><b>Rekomendasi utama.</b> Jangan pantulkan Origin mentah. Pakai allowlist origin yang tepercaya saja.</p></section><section class="slide" style="border-top:7px solid #2f6feb">
           <div class="fid">SAK-006 &nbsp;·&nbsp;
             <span class="badge" style="background:#2f6feb">LOW</span>
             &nbsp;·&nbsp; CVSS 3.7 &nbsp;·&nbsp;
             1 instance</div>
           <h2>Header keamanan tidak diset</h2>
-          <p><b>Dampak.</b> Memudahkan clickjacking, MIME sniffing, XSS, dan fingerprinting server.</p>
+          <p><b>Impact.</b> Memudahkan clickjacking, MIME sniffing, XSS, dan fingerprinting server.</p>
           <p><b>Rekomendasi utama.</b> Set header di reverse proxy/framework:</p></section><section class="slide cover"><h2>Terima kasih</h2>
-      <p class="meta">Laporan lengkap: <code>laporan.html</code>. Dokumen bersifat RAHASIA / CONFIDENTIAL.</p>
-      <p class="credit">Security Audit Kit — dibuat oleh hadymaggot · https://github.com/hadymaggot/security-audit-kit</p></section></div>
+      <p class="meta">Laporan lengkap: <code>laporan.html</code>. Dokumen bersifat RAHASIA / CONFIDENTIAL.</p></section></div>
 <div id="nav"><button onclick="go(-1)">‹</button> <span id="pg"></span> <button onclick="go(1)">›</button></div>
 <script>
  var s=[].slice.call(document.querySelectorAll('.slide')),i=0;
