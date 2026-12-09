@@ -154,3 +154,17 @@ def test_testing_approach_is_derived_from_modules():
     md = "\n".join(RP.approach_md(mods("headers", "authz-matrix")))
     assert "### Testing approach" in md and "| Greybox | ✅ | authz-matrix |" in md and "| Whitebox | ❌ | - |" in md
     assert "Testing approach" in RP.approach_html(mods("headers"))
+
+
+def test_audit_identity_options_set_the_environment(tmp_path, monkeypatch):
+    import os
+    for k in ("SAK_REPORT_OPERATOR", "SAK_REPORT_ORG", "SAK_REPORT_CONTACT"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(AU, "mod_report", lambda: 0)
+    assert AU.main(["--project", str(tmp_path), "--operator", "Jane Doe", "--org=", "--contact",
+                    "a@example.com", "report"]) == 0
+    assert os.environ["SAK_REPORT_OPERATOR"] == "Jane Doe"
+    assert os.environ["SAK_REPORT_ORG"] == "" and os.environ["SAK_REPORT_CONTACT"] == "a@example.com"
+    assert RP.report_meta({})["line"] == "Jane Doe (a@example.com)"
+    for k in ("SAK_REPORT_OPERATOR", "SAK_REPORT_ORG", "SAK_REPORT_CONTACT"):
+        monkeypatch.delenv(k, raising=False)

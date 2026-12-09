@@ -140,6 +140,21 @@ def pop_color_arg(argv: list[str]) -> tuple[str | None, list[str]]:
     return val, out
 
 
+def pop_value_arg(argv: list[str], name: str) -> tuple[str | None, list[str]]:
+    """Pull `name X` / `name=X` out of argv; an empty value is valid (it hides the field in the report)."""
+    out, val, i = [], None, 0
+    while i < len(argv):
+        a = argv[i]
+        if a == name and i + 1 < len(argv):
+            val, i = argv[i + 1], i + 2
+        elif a.startswith(name + "="):
+            val, i = a.split("=", 1)[1], i + 1
+        else:
+            out.append(a)
+            i += 1
+    return val, out
+
+
 def pop_lang_arg(argv: list[str]) -> tuple[str | None, list[str]]:
     """Pull `--lang X` / `--lang=X` out of argv; exit 2 if X is not a glossary language."""
     out, val, i = [], None, 0
@@ -780,6 +795,11 @@ def main(argv=None):
     if "--redact" in argv:                     # mask version numbers of the stack and tools in the reports
         argv = [a for a in argv if a != "--redact"]
         os.environ["SAK_REDACT"] = "1"
+    for opt, env in (("--operator", "SAK_REPORT_OPERATOR"), ("--org", "SAK_REPORT_ORG"),
+                     ("--contact", "SAK_REPORT_CONTACT")):
+        val, argv = pop_value_arg(argv, opt)       # report identity; wins over targets.yml
+        if val is not None:
+            os.environ[env] = val.strip()
     lang, argv = pop_lang_arg(argv)
     if lang:
         os.environ["SAK_LANG"] = lang
@@ -817,7 +837,9 @@ def main(argv=None):
                "--color auto|always|never (atau --no-color; env SAK_COLOR / NO_COLOR) mengatur "
                "warna keluaran; bawaan auto = hanya di terminal interaktif. "
                "--lang id|en|de (atau env SAK_LANG) memilih bahasa report dan glosarium istilah teknis; bawaan id. "
-               "--redact (atau env SAK_REDACT=1) menyamarkan nomor versi stack terdeteksi dan tool di report.")
+               "--redact (atau env SAK_REDACT=1) menyamarkan nomor versi stack terdeteksi dan tool di report. "
+               "--operator, --org, --contact <nilai> (atau env SAK_REPORT_OPERATOR/ORG/CONTACT) mengisi identitas "
+               "di report; nilai kosong menyembunyikan field.")
     ap.add_argument("module", choices=["all", "init", "zap", "tls", "headers", "deps", *PY_MODULES,
                                        "recon", "rollback", "report", "clean", "scope"])
     ap.add_argument("sub", nargs="?", default="baseline",

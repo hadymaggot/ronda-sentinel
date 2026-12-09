@@ -307,6 +307,7 @@ report:
 ```
 
 - Nicht gesetzte Felder übernehmen die Standardwerte des Kits: Autor „Sapto Hadi", Firma „PT. Wahana Reka Tekindo", Kontakt „wahanarekatekindo@gmail.com" (der Kontakt gilt nur für die Standardfirma). Den Block oben ausfüllen, damit Berichte Ihre Identität tragen.
+- Die Optionen `--operator`, `--org` und `--contact` überschreiben `targets.yml` und die Env für einen Lauf, z. B. `python audit.py --operator "Jane Doe" --org "Example Corp" --contact audit@example.com report`. Ein leerer Wert (`--org ""`) blendet das Feld aus.
 - Die Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG` und `SAK_REPORT_CONTACT` überschreiben `targets.yml`. Die älteren Namen `prepared_by` und `SAK_REPORT_AUTHOR` funktionieren weiterhin.
 - Die **Dokumentversion** wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert, z. B. nach einer Korrektur und einem erneuten Lauf. Ein erneuter Lauf mit demselben Ergebnis erhöht die Nummer nicht. Pentest- und Kapazitätsbericht werden getrennt nummeriert. Die Nummer liegt in `reports/versi-dokumen.json`, das `clean` beibehält; die Datei löschen, um wieder bei 1 zu beginnen. Mit `version` in `targets.yml` lässt sich die Nummer manuell festlegen.
 

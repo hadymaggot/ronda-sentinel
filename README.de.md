@@ -80,6 +80,7 @@ Allgemeine Form: `python audit.py [globale Optionen] <Befehl> [Argumente]`. Glob
 | `--project <Name\|Ordner>` | Nutzt Config und `reports/` eines Projekts. Ein bloßer Name bedeutet `projects/<Name>`. Ohne die Option wird der Kit-Ordner selbst verwendet. Env: `SAK_PROJECT_DIR`. |
 | `--lang id\|en\|de` | Sprache von Bericht und Glossar; Standard `id`. Env: `SAK_LANG`. |
 | `--color auto\|always\|never`, `--no-color` | Konsolenfarben; Standard `auto` (nur im interaktiven Terminal). Env: `SAK_COLOR`, `NO_COLOR`. |
+| `--operator <Name>`, `--org <Name>`, `--contact <E-Mail>` | Füllt die Zeile Operator im Bericht; überschreibt `targets.yml`. Ein leerer Wert (`--org ""`) blendet das Feld aus. Env: `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, `SAK_REPORT_CONTACT`. |
 | `--redact` | Maskiert die Versionsnummern des erkannten Stacks und der Werkzeuge im Bericht; die Komponentennamen bleiben. Env: `SAK_REDACT=1`. |
 | `-h`, `--help` | Listet die Befehle auf. |
 

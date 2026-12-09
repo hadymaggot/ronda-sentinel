@@ -80,6 +80,7 @@ Bentuk umum: `python audit.py [opsi global] <perintah> [argumen]`. Opsi global b
 | `--project <nama\|folder>` | Memakai config dan `reports/` milik project. Nama saja berarti `projects/<nama>`. Tanpa opsi ini, folder kit sendiri yang digunakan. Env: `SAK_PROJECT_DIR`. |
 | `--lang id\|en\|de` | Bahasa report dan glosarium; bawaan `id`. Env: `SAK_LANG`. |
 | `--color auto\|always\|never`, `--no-color` | Warna konsol; bawaan `auto` (hanya di terminal interaktif). Env: `SAK_COLOR`, `NO_COLOR`. |
+| `--operator <nama>`, `--org <nama>`, `--contact <email>` | Mengisi baris Operator di report; menimpa `targets.yml`. Nilai kosong (`--org ""`) menyembunyikan field. Env: `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, `SAK_REPORT_CONTACT`. |
 | `--redact` | Menyamarkan nomor versi stack yang terdeteksi dan tool pada report; nama komponen tetap tampil. Env: `SAK_REDACT=1`. |
 | `-h`, `--help` | Daftar perintah. |
 

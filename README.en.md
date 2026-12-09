@@ -80,6 +80,7 @@ General form: `python audit.py [global options] <command> [arguments]`. Global o
 | `--project <name\|folder>` | Use the config and `reports/` of a project. A bare name means `projects/<name>`. Without it the kit folder itself is used. Env: `SAK_PROJECT_DIR`. |
 | `--lang id\|en\|de` | Report and glossary language; default `id`. Env: `SAK_LANG`. |
 | `--color auto\|always\|never`, `--no-color` | Console colors; default `auto` (interactive terminals only). Env: `SAK_COLOR`, `NO_COLOR`. |
+| `--operator <name>`, `--org <name>`, `--contact <email>` | Fill the Operator row of the report; overrides `targets.yml`. An empty value (`--org ""`) hides the field. Env: `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, `SAK_REPORT_CONTACT`. |
 | `--redact` | Masks the version numbers of the detected stack and of the tools in the report; component names stay. Env: `SAK_REDACT=1`. |
 | `-h`, `--help` | List the commands. |
 

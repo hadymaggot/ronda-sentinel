@@ -307,6 +307,7 @@ report:
 ```
 
 - Jika field tidak diisi, laporan memakai nilai bawaan kit: operator "Sapto Hadi", perusahaan "PT. Wahana Reka Tekindo", kontak "wahanarekatekindo@gmail.com" (kontak hanya untuk perusahaan bawaan). Isi blok di atas agar laporan memuat identitas Anda.
+- Opsi `--operator`, `--org`, dan `--contact` menimpa `targets.yml` dan env untuk satu run, misalnya `python audit.py --operator "Jane Doe" --org "Example Corp" --contact audit@example.com report`. Nilai kosong (`--org ""`) menyembunyikan field.
 - Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, dan `SAK_REPORT_CONTACT` menimpa `targets.yml`. Nama lama `prepared_by` dan `SAK_REPORT_AUTHOR` tetap berfungsi.
 - **Versi dokumen** dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi laporan, misalnya setelah perbaikan lalu run ulang. Run ulang dengan hasil yang sama tidak menaikkan nomor. Laporan pentest dan laporan kapasitas dinomori masing-masing. Nomor disimpan di `reports/versi-dokumen.json`, dipertahankan oleh `clean`; hapus berkas itu untuk mulai dari 1 lagi. Isi `version` di `targets.yml` untuk menetapkan nomor secara manual.
 
