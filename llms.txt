@@ -66,7 +66,39 @@ Periksa tiga hal, lalu laporkan ke pengguna:
 - Satu-satunya cara isi laporan berubah adalah menjalankan ulang modul terhadap target, dan
   hal itu selalu disebutkan kepada pengguna beserta alasannya.
 
-### 6. Memperbaiki temuan
+### 6. Meninjau rekomendasi temuan
+- Asal rekomendasi: kit tidak memakai AI. Rekomendasi pentest diambil dari basis pengetahuan
+  statis per jenis temuan (`kind`) di `remediation.py` (terjemahan di `locales/kb.*.yml`),
+  lengkap dengan referensinya (OWASP, ASVS, CWE, BSSN, dan sebagainya). Rekomendasi uji beban
+  disusun dari aturan di `capacity_report.py` berdasarkan angka hasil uji. Keduanya generik dan
+  tidak membaca kode target, jadi perlakukan sebagai titik awal, bukan resep yang langsung
+  diterapkan.
+- Sebelum menerapkan, tinjau tiap rekomendasi terhadap hal berikut, lalu sampaikan hasil
+  tinjauannya kepada pengguna bersama rencana perbaikan:
+  - **Akar masalah**: baca kode target dan bukti temuannya. Perbaiki penyebabnya, bukan hanya
+    gejala yang kebetulan diuji kit.
+  - **Kebutuhan sistem**: alur yang sah tetap berjalan (mis. endpoint yang memang publik,
+    pengguna yang mempertahankan role-nya sendiri). Periksa komponen yang benar-benar melayani
+    fitur di deployment, mis. routing reverse proxy, frontend mana yang melayani halaman
+    tersebut bila ada lebih dari satu, dan service mana yang menangani endpoint-nya.
+  - **Standar keamanan**: perbaikan memenuhi standar yang dirujuk di bagian referensi temuan
+    dan regulasi yang berlaku bagi sistem target.
+  - **Pertahanan berlapis**: jangan menjadikan satu kontrol sebagai satu-satunya pembeda.
+    Pertahankan, atau tambahkan bila belum ada, lapisan pendukung seperti validasi di server,
+    rate limit per IP dan per akun, lockout bertahap, logging, dan deteksi anomali.
+  - **Dampak samping**: kompatibilitas klien, test yang sudah ada, pengalaman pengguna, dan
+    kinerja. Tambahkan test otomatis di repo target yang mereproduksi temuan agar tidak muncul
+    kembali.
+- Pilihan yang menyangkut kebijakan, mis. memakai layanan pihak ketiga (data keluar dari
+  sistem, biaya, ketersediaan), menerima risiko, atau mengubah perilaku bagi pengguna,
+  diputuskan oleh pemilik sistem. Tanyakan, jangan diputuskan sendiri.
+- Bila rekomendasi keliru, terlalu umum, atau ada pendekatan yang lebih tepat, sampaikan
+  alasannya beserta alternatifnya di percakapan. Bila kekurangannya ada di basis pengetahuan
+  kit, perbaiki kit secara generik (dengan unit test). Isi laporan tetap tidak boleh disunting.
+- Rekomendasi uji beban berlaku untuk lingkungan dan topologi saat pengujian. Jangan
+  menerapkannya ke produksi tanpa memperhitungkan perbedaan spesifikasi, data, dan pola trafik.
+
+### 7. Memperbaiki temuan
 - Sebelum mengubah kode, konfigurasi, atau server target, jelaskan rencana perbaikan per
   temuan (berkas, perubahan, risiko) dan minta persetujuan pengguna. Tanpa persetujuan,
   jangan mengubah apa pun di target.
@@ -79,7 +111,7 @@ Periksa tiga hal, lalu laporkan ke pengguna:
 - Setelah pengujian awal lengkap dan sebelum perbaikan pertama, jalankan
   `python audit.py --project <nama> baseline` agar seluruh temuan awal menjadi acuan.
 
-### 7. Formulir perbaikan
+### 8. Formulir perbaikan
 - Dibuat otomatis setiap kali laporan disusun dan ada temuan. Status (Diperbaiki, Dalam
   Proses, Risiko Diterima) dan hasil verifikasi dihitung kit dari uji ulang; jangan diubah.
 - Isian identitas diambil otomatis dari config yang ada (`targets.yml`, `report.*`,
@@ -113,7 +145,7 @@ Periksa tiga hal, lalu laporkan ke pengguna:
 - Laporan kapasitas tidak memakai CVSS dan tidak masuk formulir perbaikan; formulir hanya untuk
   temuan pentest.
 
-### 8. Setelah selesai
+### 9. Setelah selesai
 - Pastikan rollback sudah berjalan (`python audit.py --project <nama> rollback`).
 - Hapus akun uji, token, dan data uji di target, serta kembalikan perubahan sementara di
   server. Laporkan yang sudah dan belum dibersihkan.
