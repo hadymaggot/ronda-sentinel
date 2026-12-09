@@ -62,7 +62,9 @@ delay_seconds: 0
 # one. Build each body so that NOTHING is stored even when the captcha is not enforced:
 # wrong credentials, an unknown email, or a signup that omits another required field.
 # Run it with every development captcha bypass turned off, and keep delay_seconds above the
-# login/register rate limit (e.g. 20 s for 3 requests per minute) or the rows end as skipped.
+# login/register rate limit (e.g. 20 s for 3 requests per minute). On HTTP 429 the request is
+# retried after Retry-After (rate_limit_retries, default 2; rate_limit_wait_seconds without the
+# header, default 61; max_rate_limit_wait_seconds, default 120); only then is the row skipped.
 # enforcement:
 #   token_field: "captcha_token"
 #   forged_token: "sak-forged-captcha-token"

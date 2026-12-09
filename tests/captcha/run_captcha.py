@@ -232,7 +232,8 @@ def evaluate_enforcement(name, variant, status, body, cfg):
             "kind": "captcha-not-enforced"}
     if status == 429:
         return {**base, "ok": True, "skipped": True,
-                "note": "skip: HTTP 429 (rate limit) sebelum captcha diperiksa; ulangi setelah jeda."}
+                "note": "skip: HTTP 429 (rate limit) sebelum captcha diperiksa, juga setelah menunggu "
+                        "jendela rate limit; ulangi setelah jeda."}
     if status is None or status < 0:
         return {**base, "ok": True, "skipped": True, "note": "skip: request gagal terkirim."}
     mentions = re.search(regex, body or "", re.I) is not None
@@ -243,6 +244,28 @@ def evaluate_enforcement(name, variant, status, body, cfg):
            "tidak diwajibkan")
     return {**base, "ok": False,
             "note": f"Request tanpa token captcha yang sah tidak ditolak oleh captcha: {why}."}
+
+
+def send_with_rate_limit_retry(s, method, url, body, headers, block, sleep):
+    """Send one request; on HTTP 429 wait (Retry-After, capped) and retry.
+
+    A rate limiter that answers first must not hide whether the captcha is enforced, so the
+    check is repeated after the limiter window instead of being skipped. Config (in the block):
+    rate_limit_retries (default 2), rate_limit_wait_seconds when no Retry-After (default 61),
+    max_rate_limit_wait_seconds (default 120)."""
+    retries = int(block.get("rate_limit_retries", 2))
+    fallback = float(block.get("rate_limit_wait_seconds", 61))
+    cap = float(block.get("max_rate_limit_wait_seconds", 120))
+    # A missing Retry-After falls back to one full limiter window (per-minute limits).
+    for attempt in range(retries + 1):
+        try:
+            r = s.request(method, url, json=body, headers=headers, timeout=20)
+        except requests.RequestException:
+            return -1, ""
+        if r.status_code != 429 or attempt == retries:
+            return r.status_code, _body_text(r)
+        sleep(retry_after(r, default=fallback, cap=cap) + 1)
+    return -1, ""  # not reached
 
 
 def run_enforcement(cfg, base_url, sess_factory, sleep=lambda s: None):
@@ -259,11 +282,8 @@ def run_enforcement(cfg, base_url, sess_factory, sleep=lambda s: None):
             if token is not None:
                 body[field] = token
             url = base_url + ep["path"]
-            try:
-                r = s.request(ep.get("method", "POST"), url, json=body, headers=headers, timeout=20)
-                status, text = r.status_code, _body_text(r)
-            except requests.RequestException:
-                status, text = -1, ""
+            status, text = send_with_rate_limit_retry(s, ep.get("method", "POST"), url, body,
+                                                      headers, enf, sleep)
             row = evaluate_enforcement(ep.get("name", ep["path"]), variant, status, text, enf)
             row["url"] = f"{ep.get('method', 'POST')} {url}"
             rows.append(row)

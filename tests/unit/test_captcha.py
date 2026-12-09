@@ -203,6 +203,30 @@ def test_run_enforcement_sends_both_variants_without_real_token():
     assert "captcha_token" not in seen[0] and seen[1]["captcha_token"] == "sak-forged-captcha-token"
 
 
+def test_run_enforcement_waits_out_rate_limit_then_checks_captcha():
+    replies = [_Resp(429, {}, headers={"Retry-After": "7"}), _Resp(422, {"message": "captcha wajib"})]
+    waits = []
+
+    def factory():
+        return _Sess(verify=lambda body: replies.pop(0) if replies else _Resp(422, {"message": "captcha wajib"}))
+    cfg = {"enforcement": {"endpoints": [{"name": "login", "path": "/api/login", "body": {}}]}}
+    rows = CP.run_enforcement(cfg, "http://t", factory, sleep=waits.append)
+    assert rows[0]["ok"] is True and not rows[0].get("skipped") and rows[0]["status"] == 422
+    assert waits[0] == 8
+
+
+def test_run_enforcement_skips_when_still_limited_after_retries():
+    waits = []
+
+    def factory():
+        return _Sess(verify=lambda body: _Resp(429, {}))
+    cfg = {"enforcement": {"rate_limit_retries": 1, "rate_limit_wait_seconds": 5,
+                           "endpoints": [{"name": "login", "path": "/api/login", "body": {}}]}}
+    rows = CP.run_enforcement(cfg, "http://t", factory, sleep=waits.append)
+    assert all(r.get("skipped") for r in rows) and "setelah menunggu" in rows[0]["note"]
+    assert waits.count(6) == 2
+
+
 def test_attempt_limit_verdicts():
     cfg = {"max_attempts": 5}
     wrong = (422, '{"verified": false}')
