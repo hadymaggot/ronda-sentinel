@@ -213,6 +213,17 @@ def test_attempt_limit_verdicts():
     assert CP.evaluate_attempt_limit([(200, '{"verified": false}')] * 5 + [(429, "")], cfg)["ok"] is True
 
 
+def test_attempt_limit_reports_actual_cutoff():
+    cfg = {"max_attempts": 5}
+    wrong = (422, '{"verified": false}')
+    strict = CP.evaluate_attempt_limit([wrong] + [(410, "expired")] * 6, cfg)
+    assert strict["ok"] is True and "setelah 1 jawaban salah" in strict["note"] and "ke-2" in strict["note"]
+    first = CP.evaluate_attempt_limit([(410, "")] * 7, cfg)
+    assert first["ok"] is True and "sejak percobaan pertama" in first["note"]
+    reopened = CP.evaluate_attempt_limit([wrong, (429, ""), wrong, wrong], cfg)
+    assert reopened["ok"] is False and "ke-3" in reopened["note"]
+
+
 def test_human_trajectory_shape():
     import random
     tr = CP.human_trajectory(140, random.Random(1))
