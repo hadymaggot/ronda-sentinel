@@ -512,6 +512,54 @@ def run_container_limited(cmd, name, minutes, label, hint, runner=None):
         return 1
 
 
+def linked_git_dirs(code_path: Path):
+    """For a linked git work tree (or submodule) whose `.git` is a FILE pointing elsewhere, return
+    (common_dir, git_dir) as absolute paths; None for a normal repo or when git cannot resolve it.
+
+    Inside a container that `.git` file holds a host path (e.g. `C:/...`) git cannot follow, so
+    gitleaks would silently scan 0 commits and report "no leaks found"."""
+    import subprocess
+    if not (code_path / ".git").is_file():
+        return None
+    try:
+        res = subprocess.run(["git", "-C", str(code_path), "rev-parse", "--path-format=absolute",
+                              "--git-common-dir", "--absolute-git-dir"],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = res.stdout.split()
+    if res.returncode != 0 or len(lines) != 2:
+        return None
+    return Path(lines[0]), Path(lines[1])
+
+
+def gitleaks_command(code_path: Path, repo, out, dirs=None):
+    """Docker command for gitleaks over the git history of code_path.
+
+    In a linked work tree the shared git directory is mounted too and git is pointed at it via
+    GIT_DIR/GIT_WORK_TREE. If it cannot be resolved, only the current files are scanned
+    (`--no-git`) and a warning is printed, never a silent empty scan."""
+    base = ["docker", "run", "--rm", "-v", f"{repo}:/repo:ro", "-v", f"{out}:/out", "-w", "/repo"]
+    args = ["zricethezav/gitleaks:latest", "detect", "--source", "/repo", "--redact", "--no-banner",
+            "--exit-code", "0", "--report-format", "json", "--report-path", "/out/gitleaks.json"]
+    if not (code_path / ".git").exists():
+        return base + args + ["--no-git"]
+    if (code_path / ".git").is_file():
+        dirs = dirs if dirs is not None else linked_git_dirs(code_path)
+        try:
+            rel = dirs[1].relative_to(dirs[0]).as_posix() if dirs else None
+        except ValueError:
+            rel = None
+        if rel is None:
+            print(C.warn("gitleaks: direktori git dari work tree ini tidak dapat dibaca di container; "
+                           "hanya file saat ini yang dipindai (--no-git), tanpa riwayat commit."),
+                  file=sys.stderr)
+            return base + args + ["--no-git"]
+        base += ["-v", f"{dockervol(dirs[0])}:/gitcommon:ro",
+                 "-e", f"GIT_DIR=/gitcommon/{rel}", "-e", "GIT_WORK_TREE=/repo"]
+    return base + args + ["--log-opts=--no-renames"]
+
+
 def deps_selection(sub):
     """Tools to run: just `sub` if it names one, otherwise all (light -> heavy order)."""
     return (sub,) if sub in DEPS_TOOLS else DEPS_TOOLS
@@ -528,10 +576,7 @@ def mod_deps(tgt, sub="all"):
     sel = deps_selection(sub)
     if "gitleaks" in sel:
         print("== gitleaks ==")
-        rc |= run(["docker", "run", "--rm", "-v", f"{repo}:/repo:ro", "-v", f"{out}:/out",
-                   "-w", "/repo", "zricethezav/gitleaks:latest", "detect", "--source", "/repo",
-                   "--redact", "--no-banner", "--exit-code", "0", "--log-opts=--no-renames",
-                   "--report-format", "json", "--report-path", "/out/gitleaks.json"])
+        rc |= run(gitleaks_command(Path(tgt.get("code_path", ".")), repo, out))
     if "semgrep" in sel:
         print("== semgrep ==")
         rc |= run_semgrep(tgt, repo, out)

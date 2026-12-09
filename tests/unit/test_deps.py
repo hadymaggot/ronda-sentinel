@@ -254,3 +254,47 @@ def test_trivy_summary_lists_fixable_high_and_critical(tmp_path, capsys):
     assert "2 kerentanan HIGH/CRITICAL" in out and "CVE-a" in out
     AU.print_trivy_summary(tmp_path / "missing.json")
     assert "tidak ada hasil" in capsys.readouterr().out
+
+
+def test_gitleaks_normal_repo_scans_history(tmp_path):
+    (tmp_path / ".git").mkdir()
+    cmd = AU.gitleaks_command(tmp_path, "R", "O")
+    assert "--log-opts=--no-renames" in cmd and "--no-git" not in cmd
+    assert not any(a.startswith("GIT_DIR=") for a in cmd)
+
+
+def test_gitleaks_linked_worktree_mounts_common_git_dir(tmp_path):
+    (tmp_path / ".git").write_text("gitdir: C:/elsewhere/.git/worktrees/wt\n")
+    common = tmp_path.parent / "main" / ".git"
+    cmd = AU.gitleaks_command(tmp_path, "R", "O", dirs=(common, common / "worktrees" / "wt"))
+    assert f"{AU.dockervol(common)}:/gitcommon:ro" in cmd
+    assert "GIT_DIR=/gitcommon/worktrees/wt" in cmd and "GIT_WORK_TREE=/repo" in cmd
+    assert cmd.index("-e") < cmd.index("zricethezav/gitleaks:latest")
+    assert "--log-opts=--no-renames" in cmd
+
+
+def test_gitleaks_unresolvable_worktree_falls_back_to_files(tmp_path, capsys):
+    (tmp_path / ".git").write_text("gitdir: C:/missing\n")
+    cmd = AU.gitleaks_command(tmp_path, "R", "O", dirs=())
+    assert "--no-git" in cmd and "--log-opts=--no-renames" not in cmd
+    assert "--no-git" in capsys.readouterr().err
+
+
+def test_gitleaks_without_git_scans_files(tmp_path):
+    assert "--no-git" in AU.gitleaks_command(tmp_path, "R", "O")
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_linked_git_dirs_real_worktree(tmp_path):
+    import subprocess
+    main = tmp_path / "main"
+    main.mkdir()
+    run = lambda *a, cwd=main: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True)
+    run("init", "-q")
+    (main / "a.txt").write_text("x")
+    run("add", "a.txt")
+    run("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
+    run("worktree", "add", "-q", str(tmp_path / "wt"))
+    common, gitdir = AU.linked_git_dirs(tmp_path / "wt")
+    assert gitdir.relative_to(common).as_posix().startswith("worktrees/")
+    assert AU.linked_git_dirs(main) is None
