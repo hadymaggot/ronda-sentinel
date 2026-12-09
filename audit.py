@@ -531,23 +531,56 @@ def mod_deps(tgt, sub="all"):
         print("== semgrep ==")
         rc |= run_semgrep(tgt, repo, out)
     if "trivy" in sel:
-        print("== trivy (CVE dependency & rahasia) ==")
+        print("== trivy (CVE dependency) ==")
         cache_dir = trivy_cache_dir(tgt)
         cache = dockervol(cache_dir)
         # The trivy DB cache is shared across projects (saves hundreds of MB); trivy itself does not
         # allow two processes on the same cache, so parallel runs are queued here.
         with file_lock(cache_dir / ".sak-trivy.lock", "trivy project lain"):
-            # Table to the console for direct reading.
-            rc |= run(["docker", "run", "--rm", "-v", f"{repo}:/repo:ro",
-                       "-v", f"{cache}:/root/.cache/trivy", "aquasec/trivy:latest",
-                       "fs", "/repo", "--scanners", "vuln,secret",
-                       "--severity", "HIGH,CRITICAL", "--ignore-unfixed"])
-            # Full JSON (all severities) for the CVE report.
-            run(["docker", "run", "--rm", "-v", f"{repo}:/repo:ro",
-                 "-v", f"{cache}:/root/.cache/trivy", "-v", f"{out}:/out",
-                 "aquasec/trivy:latest", "fs", "/repo", "--scanners", "vuln",
-                 "--format", "json", "--output", "/out/trivy.json"])
+            rc |= run(trivy_command(tgt, repo, cache, out))
+        print_trivy_summary(reports_dir() / "trivy.json")
     return 0  # informational; never fails the run
+
+
+# Installed package folders: their content is already listed by the lockfile next to them, and
+# walking them over a bind mount can take hours on a large monorepo.
+TRIVY_SKIP_DIRS = ("**/node_modules", "**/vendor")
+
+
+def trivy_command(tgt, repo, cache, out):
+    """One trivy pass: dependency CVEs (all severities) as JSON for the report. Secrets are
+    gitleaks' job. Extra folders to skip: `trivy_skip_dirs` in targets.yml."""
+    skip = list(TRIVY_SKIP_DIRS) + [d for d in (tgt or {}).get("trivy_skip_dirs", []) if d]
+    cmd = ["docker", "run", "--rm", "-v", f"{repo}:/repo:ro", "-v", f"{cache}:/root/.cache/trivy",
+           "-v", f"{out}:/out", "aquasec/trivy:latest", "fs", "/repo", "--scanners", "vuln"]
+    for d in skip:
+        cmd += ["--skip-dirs", d]
+    return cmd + ["--format", "json", "--output", "/out/trivy.json"]
+
+
+def trivy_findings(path, severities=("CRITICAL", "HIGH")):
+    """(severity, package, installed, fixed, id, target) of the fixable vulnerabilities in trivy.json."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = []
+    for result in data.get("Results") or []:
+        for v in result.get("Vulnerabilities") or []:
+            if v.get("Severity") in severities and v.get("FixedVersion"):
+                rows.append((v["Severity"], v.get("PkgName", "?"), v.get("InstalledVersion", "?"),
+                             v["FixedVersion"], v.get("VulnerabilityID", "?"), result.get("Target", "?")))
+    return sorted(set(rows), key=lambda r: (severities.index(r[0]), r[1], r[4]))
+
+
+def print_trivy_summary(path):
+    rows = trivy_findings(path)
+    if not Path(path).is_file():
+        print("trivy: tidak ada hasil (trivy.json tidak terbentuk).")
+        return
+    print(f"trivy: {len(rows)} kerentanan HIGH/CRITICAL yang sudah ada versi perbaikannya.")
+    for sev, pkg, ver, fixed, vid, target in rows:
+        print(f"  {sev:<8} {pkg} {ver} -> {fixed}  {vid}  ({target})")
 
 
 def trivy_cache_dir(tgt) -> Path:

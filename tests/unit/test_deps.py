@@ -55,7 +55,7 @@ def test_all_tools_when_no_selection(monkeypatch, tmp_path):
     rc, calls = _run_deps(monkeypatch, tmp_path, "all")
     joined = " ".join(" ".join(c) for c in calls)
     assert all(t in joined for t in ("gitleaks", "semgrep", "trivy"))
-    assert len(calls) == 4                                     # gitleaks, semgrep, trivy table + json
+    assert len(calls) == 3                                     # gitleaks, semgrep, one trivy pass
 
 
 def test_gitleaks_and_semgrep_json_written_to_out(monkeypatch, tmp_path):
@@ -143,3 +143,28 @@ def test_run_semgrep_success_returns_rc(monkeypatch):
     class R:
         returncode = 0
     assert AU.run_semgrep({}, "R", "O", runner=lambda cmd, timeout: R()) == 0
+
+
+# --- trivy: one dependency pass ---
+def test_trivy_runs_one_vuln_pass_and_skips_installed_packages():
+    cmd = AU.trivy_command({"trivy_skip_dirs": ["dumps", ""]}, "/r", "/c", "/o")
+    assert cmd.count("aquasec/trivy:latest") == 1
+    assert cmd[cmd.index("--scanners") + 1] == "vuln"                 # secrets are gitleaks' job
+    skipped = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--skip-dirs"]
+    assert skipped == ["**/node_modules", "**/vendor", "dumps"]
+    assert cmd[-4:] == ["--format", "json", "--output", "/out/trivy.json"]
+
+
+def test_trivy_summary_lists_fixable_high_and_critical(tmp_path, capsys):
+    p = tmp_path / "trivy.json"
+    vuln = lambda sev, pkg, fixed: {"Severity": sev, "PkgName": pkg, "InstalledVersion": "1.0",  # noqa: E731
+                                     "FixedVersion": fixed, "VulnerabilityID": f"CVE-{pkg}"}
+    p.write_text(json.dumps({"Results": [{"Target": "composer.lock", "Vulnerabilities": [
+        vuln("HIGH", "b", "1.1"), vuln("CRITICAL", "a", "2.0"), vuln("HIGH", "c", ""), vuln("LOW", "d", "1.2")]}]}),
+        encoding="utf-8")
+    assert [r[1] for r in AU.trivy_findings(p)] == ["a", "b"]           # critical first; unfixed and low left out
+    AU.print_trivy_summary(p)
+    out = capsys.readouterr().out
+    assert "2 kerentanan HIGH/CRITICAL" in out and "CVE-a" in out
+    AU.print_trivy_summary(tmp_path / "missing.json")
+    assert "tidak ada hasil" in capsys.readouterr().out
