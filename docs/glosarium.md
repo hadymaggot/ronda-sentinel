@@ -17,7 +17,7 @@ Urutan prioritas: opsi `--lang id|en|de`, environment variable `SAK_LANG`, `repo
 python audit.py --project my-app --lang de report
 ```
 
-Glosarium tersedia untuk `id`, `en`, dan `de`. Katalog teks laporan lengkap untuk `id`, `en`, dan `de`. Teks sumbernya bahasa Indonesia di kode; terjemahannya ada di `locales/text.<bahasa>.yml` (teks laporan) dan `locales/kb.<bahasa>.yml` (deskripsi, dampak, dan rekomendasi tiap jenis temuan), dengan cara kerja seperti gettext atau Transifex. Nama pemeriksaan dan bukti per instance yang ditulis modul uji saat berjalan diterjemahkan lewat aturan regex berurutan di `locales/evidence.<bahasa>.yml`, karena kalimatnya memuat nilai seperti URL dan status; contohnya ada di `tests/unit/evidence_examples.yml`. Teks dari alat pihak ketiga (misalnya deskripsi ZAP), data dari config, dan pesan konsol tidak diterjemahkan. Bahasa yang katalognya lengkap didaftarkan di `complete_text` pada `glosarium.yml`.
+Glosarium tersedia untuk `id`, `en`, dan `de`. Katalog teks laporan lengkap untuk `id`, `en`, dan `de`. Teks sumbernya bahasa Indonesia di kode; terjemahannya ada di `locales/text.<bahasa>.yml` (teks laporan) dan `locales/kb.<bahasa>.yml` (deskripsi, dampak, dan rekomendasi tiap jenis temuan), dengan cara kerja seperti gettext atau Transifex. Nama pemeriksaan dan bukti per instance yang ditulis modul uji saat berjalan diterjemahkan melalui aturan regex berurutan di `locales/evidence.<bahasa>.yml`, karena kalimatnya memuat nilai seperti URL dan status; contohnya ada di `tests/unit/evidence_examples.yml`. Teks dari alat pihak ketiga (misalnya deskripsi ZAP), data dari config, dan pesan konsol tidak diterjemahkan. Bahasa yang katalognya lengkap didaftarkan di `complete_text` pada `glosarium.yml`.
 
 ## Isi `glosarium.yml`
 
@@ -26,7 +26,7 @@ Glosarium tersedia untuk `id`, `en`, dan `de`. Katalog teks laporan lengkap untu
 | `default` | Bahasa bawaan (`id`). |
 | `complete_text` | Bahasa yang katalog teks laporan/konsolnya sudah lengkap. |
 | `languages.<kode>.italic` | `false` bila teksnya sudah berbahasa Inggris sehingga tidak ada yang dimiringkan (bawaan `true`). |
-| `languages.<kode>.terms` | Istilah yang dicetak miring; tidak membedakan huruf besar/kecil, bentuk jamak dan frasa beberapa kata ikut dikenali. |
+| `languages.<kode>.terms` | Istilah yang dicetak miring; tidak membedakan huruf besar/kecil, bentuk jamak dan frasa beberapa kata turut dikenali. |
 | `languages.<kode>.map` | Kata lokal menjadi istilah baku; dipakai oleh test penjaga. |
 | `languages.<kode>.phrases` | Pasangan `[regex, pengganti]` berurutan untuk kata yang artinya bergantung konteks. |
 

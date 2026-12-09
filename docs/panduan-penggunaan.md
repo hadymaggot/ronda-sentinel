@@ -65,7 +65,7 @@ Langkah ini memakai modul `headers` yang pasif, murni Python, dan tidak memerluk
 
 ## 4. Konfigurasi
 
-Berkas `*.yml` yang asli sudah masuk `.gitignore`, sehingga kredensial tidak ikut ter-commit.
+Berkas `*.yml` yang asli sudah masuk `.gitignore`, sehingga kredensial tidak ter-commit.
 
 ### targets.yml
 
@@ -94,7 +94,7 @@ python audit.py --project my-app init authz,upload,cors
 - Tanpa `--project`, salin manual: `tests/<folder>/<nama>.example.yml` menjadi `tests/<folder>/<nama>.yml`.
 - Pada `all`, modul tanpa config dilewati. Menjalankan modul langsung tanpa config menghasilkan *error* "belum ada".
 
-### Kredensial: hanya lewat environment variable
+### Kredensial: hanya melalui environment variable
 
 Config merujuk kredensial dengan `${NAMA_VARIABEL}`. Nama variabel tertera pada tiap berkas `.example.yml`.
 Variabel yang belum diset diganti string kosong tanpa peringatan.
@@ -154,8 +154,8 @@ python audit.py all
 | `session-mgmt` | Pencabutan *session* saat *logout* dan ganti *password*; akun uji sekali pakai | Target hidup, config |
 | `captcha` | Analisis statis tantangan captcha: apakah *response* membocorkan jawaban | Target hidup, config |
 | `jwt` | Kelemahan JWT: alg none, exp hilang, *secret* lemah, *token* palsu | Target hidup, config |
-| `ssrf` | SSRF lewat listener canary lokal | Target hidup, config |
-| `role-escalation` | Pemberian *role* di atas kewenangan aktor lewat buat dan ubah akun; akun uji dihapus | Target hidup, config |
+| `ssrf` | SSRF melalui listener canary lokal | Target hidup, config |
+| `role-escalation` | Pemberian *role* di atas kewenangan aktor melalui pembuatan dan perubahan akun; akun uji dihapus | Target hidup, config |
 | `bola` | Akses objek milik *tenant* lain oleh akun *tenant* berbeda | Target hidup, config |
 | `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM atau langsung pada model (*token* canary, penanda *system prompt*, *payload* yang menghindari filter masukan) | Target hidup, config |
 | `load` | Uji kapasitas sampai batas maksimum; tidak dijalankan oleh `all`, menolak target non-*loopback* tanpa `plan.approval` (lihat [panduan uji kapasitas](uji-kapasitas.md)) | Target hidup, config, persetujuan tertulis |
@@ -179,6 +179,7 @@ Setelah `report` atau `all`, hasil ada di `reports/`:
 | `laporan.html` | Laporan lengkap: ringkasan risiko, daftar alert, instance sebagai bukti, tingkat keyakinan, dampak, justifikasi severity, rekomendasi, referensi |
 | `laporan.md` | Isi yang sama dalam Markdown |
 | `laporan-slides.html` | Slide deck mandiri untuk paparan ke stakeholder; navigasi panah kiri/kanan |
+| `laporan-kapasitas.html`, `laporan-kapasitas.md` | Laporan uji kapasitas (modul `load`), terpisah dari laporan pentest; hanya ada bila uji kapasitas dijalankan |
 | `evidence/` | Screenshot bukti (mis. dari `clientleak`); sertakan saat laporan dibagikan |
 
 Severity: Critical, High, Medium, Low, Info. Bagian Kontrol yang Lolos (PASS) berisi pemeriksaan yang berperilaku benar, sebagai bukti cakupan, bukan temuan.
@@ -226,7 +227,7 @@ python audit.py --project client-b headers
 - Nama saja (mis. `my-app`) berarti `projects/<nama>/` di dalam kit (sudah di-gitignore). Path absolut atau relatif berarti folder itu.
 - `init` menyalin `targets.example.yml` dan config modul yang disebut, serta membuat `reports/`.
 - Setara: env `SAK_PROJECT_DIR`, `make <target> PROJECT=<nama|folder>`, `.\audit.ps1 <modul> -Project <nama|folder>`.
-- Kredensial tetap lewat environment variable, sehingga tiap terminal dapat memakai nilai berbeda.
+- Kredensial tetap melalui environment variable, sehingga tiap terminal dapat memakai nilai berbeda.
 
 Saat berjalan bersamaan:
 
@@ -279,7 +280,7 @@ bounty:
 - Modul yang mengirim trafik aktif ditolak: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, serta port scan, nuclei, crawl, dan fuzz di `recon`. Tambahkan namanya ke `allow_active` (`recon-active`, `zap-api`, `zap-full` untuk yang bukan modul Python) hanya jika aturan program mengizinkan. Modul `load` selalu ditolak di mode *bounty*, termasuk bila namanya tercantum di `allow_active`.
 - `recon` membuang *subdomain* di luar scope sebelum probing dan meneruskan `max_rps` ke httpx (`-rl`).
 - Semua modul Python dibatasi otomatis, tanpa konfigurasi per modul: setiap *request* (termasuk tiap *redirect* dan retry) diperiksa terhadap scope dan dijaga agar total lajunya tidak melebihi `max_rps`, dengan jeda merata tanpa lonjakan. *Redirect* ke host di luar scope diblokir sebelum dikirim. Jika scope tidak dapat dimuat, modul tidak dijalankan sama sekali.
-- Pengecualian: tool Docker (`zap` baseline dan `tls`) hanya dicek scope-nya, karena `max_rps` tidak dapat dipaksakan pada proses di luar Python. Cek *cache* browser di `clientleak` dinonaktifkan di mode bounty karena Chromium tidak dapat dibatasi tanpa mematikan *cache*; screenshot bukti pada `authz` tetap berjalan lewat guard.
+- Pengecualian: tool Docker (`zap` baseline dan `tls`) hanya diperiksa scope-nya, karena `max_rps` tidak dapat dipaksakan pada proses di luar Python. Cek *cache* browser di `clientleak` dinonaktifkan di mode bounty karena Chromium tidak dapat dibatasi tanpa mematikan *cache*; screenshot bukti pada `authz` tetap berjalan melalui guard.
 
 Alur yang disarankan:
 
@@ -292,21 +293,47 @@ python audit.py --project acme-h1 clientleak
 
 `scope` tanpa argumen menampilkan scope aktif; dengan host atau URL ia menjawab *in scope* atau *out of scope* (exit code 1). Hasil scanner hanya peta awal: verifikasi manual dan tulis PoC sebelum melapor, karena temuan otomatis sering berstatus duplicate.
 
-### Penyusun dan perusahaan di laporan
+### Operator dan perusahaan di laporan
 
-Baris "Disusun oleh" pada laporan HTML, Markdown, dan slide berasal dari blok `report:` di `targets.yml`.
-Kredit Security Audit Kit tetap tampil pada baris "Alat".
+Baris "Operator" pada laporan HTML, Markdown, dan slide berasal dari blok `report:` di `targets.yml`.
+Baris "Alat" menampilkan nama Security Audit Kit.
 
 ```yaml
 report:
-  prepared_by: "Jane Doe"
+  operator: "Jane Doe"
   organization: "Example Corp"      # "" menyembunyikan perusahaan
   contact: "audit@example.com"      # "" menyembunyikan kontak
-  version: "1.0"
+  # version: "2.0"                 # opsional, lihat versi dokumen di bawah
 ```
 
-- Jika field tidak diisi, laporan memakai nilai bawaan kit: penyusun "Sapto Hadi", perusahaan "PT. Wahana Reka Tekindo", kontak "wahanarekatekindo@gmail.com" (kontak hanya untuk perusahaan bawaan). Isi blok di atas agar laporan memuat identitas Anda.
-- Env `SAK_REPORT_AUTHOR`, `SAK_REPORT_ORG`, dan `SAK_REPORT_CONTACT` menimpa `targets.yml`.
+- Jika field tidak diisi, laporan memakai nilai bawaan kit: operator "Sapto Hadi", perusahaan "PT. Wahana Reka Tekindo", kontak "wahanarekatekindo@gmail.com" (kontak hanya untuk perusahaan bawaan). Isi blok di atas agar laporan memuat identitas Anda.
+- Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, dan `SAK_REPORT_CONTACT` menimpa `targets.yml`. Nama lama `prepared_by` dan `SAK_REPORT_AUTHOR` tetap berfungsi.
+- **Versi dokumen** dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi laporan, misalnya setelah perbaikan lalu run ulang. Run ulang dengan hasil yang sama tidak menaikkan nomor. Laporan pentest dan laporan kapasitas dinomori masing-masing. Nomor disimpan di `reports/versi-dokumen.json`, dipertahankan oleh `clean`; hapus berkas itu untuk mulai dari 1 lagi. Isi `version` di `targets.yml` untuk menetapkan nomor secara manual.
+
+### Teknologi dan lingkungan di laporan
+
+Laporan pentest dan laporan kapasitas memuat bagian *Technology and Environment*, mengikuti praktik laporan konsultan (PTES, NIST SP 800-115, OWASP WSTG, dan lingkungan uji pada ISO/IEC/IEEE 29119-3). Isinya tiga kelompok yang dibedakan agar jelas mana yang terbukti dan mana yang hanya dinyatakan:
+
+- **Detected**: dibaca langsung dari target, yaitu *banner* `Server`, `X-Powered-By`, dan `Via`, versi TLS yang dinegosiasikan, serta HTTP/2 (ALPN). Sumbernya modul `headers`, `webstack`, dan `load`. Setiap baris mencantumkan *target* (`host:port`) layanan asalnya.
+- **Declared**: dinyatakan pemilik sistem, yaitu blok `stack:` di `targets.yml` dan `plan.system` pada uji kapasitas. Bagian ini tidak diverifikasi oleh pengujian.
+- **Test tools**: versi alat yang menghasilkan data (OWASP ZAP, Trivy, semgrep, Gitleaks, testssl.sh), versi kit, dan versi Python.
+
+```yaml
+stack:
+  Database: "PostgreSQL 16"
+  Cache: "Redis 7"
+  Application: "Laravel 11"
+```
+
+**Arsitektur microservice.** Deteksi bersifat per URL yang diuji, sehingga tidak semua layanan terdeteksi otomatis. `headers` hanya membaca `base_url`, dan `load` hanya membaca *endpoint* pertama. Pada arsitektur dengan gateway (misalnya Traefik), yang terlihat hanyalah gateway, kecuali tiap layanan yang terekspos langsung didaftarkan di `extra_targets` pada `webstack.yml`. Komponen internal seperti database, *cache*, antrean, dan versi *framework* tidak terlihat dari luar; nyatakan di blok `stack:`.
+
+**Menyamarkan versi.** Versi stack sangat berguna bagi penyerang. Gunakan `--redact` (atau `SAK_REDACT=1`, atau `report.redact: true` di `targets.yml`) saat laporan akan dibagikan ke pihak di luar tim pengujian:
+
+```bash
+python audit.py --project my-app --redact report
+```
+
+Nomor versi pada stack *Detected* dan *Test tools* diganti `[x.x.x]`, termasuk kutipan *banner* pada temuan modul `webstack` dan `headers`. Nama komponen, versi TLS, dan dukungan HTTP/2 tetap tampil karena kesimpulan temuan bergantung padanya. Tabel *dependency* dari Trivy, teks alat pihak ketiga, dan nomor CVE tidak disamarkan. Tanpa opsi ini, laporan menampilkan versi secara penuh.
 
 ### Warna konsol
 
@@ -334,7 +361,7 @@ Istilah teknis tetap berbahasa Inggris dan dicetak miring pada laporan; daftarny
 
 - `deps` aman dijalankan pada setiap PR karena tidak memerlukan target hidup. Hasilnya informatif (exit code 0).
 - Pengujian dinamis memerlukan target hidup; jalankan terjadwal ke dev/staging, bukan production.
-- Kredensial lewat GitHub *Secrets*. Modul pengujian mengembalikan exit code 1 bila ada kegagalan.
+- Kredensial melalui GitHub *Secrets*. Modul pengujian mengembalikan exit code 1 bila ada kegagalan.
 
 Contoh pipeline: [security-audit.yml](../.github/workflows/security-audit.yml).
 
@@ -355,6 +382,6 @@ Untuk mengunci temuan dari laporan pentest, lihat [temuan-to-test-mapping.md](te
 | *Login* gagal padahal kredensial benar | Environment variable belum diset (nilai kosong). Set di terminal yang sama. |
 | Banyak *request login* tertolak 429 | *Rate limit* target. Beri jeda antar-request. |
 | *Error* sertifikat pada target dev dengan self-signed certificate | Set `SAK_INSECURE_TLS=1` (berlaku untuk `headers` dan runner Python; tidak untuk ZAP dan `tls`). |
-| `clientleak` melewati cek browser | Playwright belum terpasang (opsional). |
+| `clientleak` melewati pemeriksaan browser | Playwright belum terpasang (opsional). |
 | `semgrep` melewati batas waktu | Persempit `semgrep_paths` atau naikkan `semgrep_timeout_minutes`. |
-| Teks aneh seperti `^[[32m`, atau tidak ada warna sama sekali | Terminal tidak mendukung ANSI: pakai `--no-color`. Warna tidak muncul karena keluaran dialihkan atau terminal tidak terdeteksi: pakai `--color always` dan pastikan `NO_COLOR` tidak diset. |
+| Teks aneh seperti `^[[32m`, atau tidak ada warna sama sekali | Terminal tidak mendukung ANSI: gunakan `--no-color`. Warna tidak muncul karena keluaran dialihkan atau terminal tidak terdeteksi: gunakan `--color always` dan pastikan `NO_COLOR` tidak diset. |

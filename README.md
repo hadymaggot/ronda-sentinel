@@ -11,7 +11,7 @@
 Toolkit security testing berbasis *file* config untuk web app: mengubah temuan pentest menjadi automated test, lalu menyusun hasilnya menjadi report yang dapat dipertanggungjawabkan.
 
 - Menguji lebih dari 20 modul: *header*, TLS, *access control*, *upload*, injection, JWT, CORS, *dependency*, dan lainnya.
-- Non-destruktif secara bawaan. Modul yang menulis data (`mass-assignment`, `ratelimit`, `session-mgmt`) dan scan aktif ZAP dengan blok `snapshot` dipulihkan otomatis lewat *rollback*.
+- Non-destruktif secara bawaan. Modul yang menulis data (`mass-assignment`, `ratelimit`, `session-mgmt`) dan scan aktif ZAP dengan blok `snapshot` dipulihkan otomatis melalui *rollback*.
 - Report setara konsultan dalam HTML, Markdown, dan slide: bukti, alasan severity, rekomendasi dengan contoh perbaikan, dan rujukan OWASP/BSSN.
 
 > Hanya untuk sistem milik sendiri atau yang Anda miliki izin tertulis untuk diuji. Arahkan scan aktif ke dev/staging, bukan production.
@@ -34,54 +34,113 @@ Hasil yang diharapkan: tiap *header* dicetak `ok`, `MISS`, atau `LEAK` (kode kel
 
 Jalankan dengan `python audit.py --project my-app <modul>`. `all` menjalankan semua modul yang config-nya ada, lalu report dan *rollback*.
 
-| Modul | Pemeriksaan | Kredensial? |
-|---|---|---|
-| `headers` | Security *header* yang kurang; bocoran `Server`/`X-Powered-By` | Tidak |
-| `tls` | Protokol/cipher TLS usang dan kerentanan TLS (testssl.sh) | Tidak |
-| `webstack` | Versi dari banner `Server`/`X-Powered-By` dipetakan ke CVE | Tidak |
-| `zap` | OWASP ZAP: `baseline` (passive), `api` dari OpenAPI, `full` (aktif) | Opsional |
-| `deps` | CVE *dependency* (Trivy), SAST (semgrep), *secret* ter-commit (gitleaks) | Tidak |
-| `recon` | OSINT pasif (subfinder, dnsx, httpx); port scan dan nuclei hanya jika diaktifkan di config | Tidak |
-| `clientleak` | *Cache response* sensitif, secret/source map di JS dan HTML, *file* terekspos (`.env`, `.git/`) | Opsional |
-| `cookie-flags` | `HttpOnly`, `Secure`, `SameSite`, dan masa berlaku *cookie* | Opsional |
-| `cors` | Reflected origin, wildcard dengan *credentials*, Origin `null` | Opsional |
-| `open-redirect` | Parameter *redirect* (`next`, `url`, `redirect`) ke host luar | Opsional |
-| `response-leak` | Key sensitif, *secret*, *stack trace*, dan IP internal di *response* API | Opsional |
-| `openapi-coverage` | Operasi GET yang dilindungi menurut OpenAPI tetapi terbuka tanpa *login* | Tidak |
-| `captcha` | Jawaban captcha yang bocor di *response* tantangan | Tidak |
-| `auth-policy` | Kekuatan *password*, captcha harus berganti tiap kali | Opsional |
-| `authz` | *Access control* per *role*: privilege escalation, IDOR, *header* `X-Auth-*` palsu | Ya |
-| `upload` | Penolakan *upload* berbahaya: PDF ber-JS, polyglot, double extension | Opsional |
-| `injection` | SQL injection error-based, boolean-based, dan time-based (opsional) | Opsional |
-| `jwt` | Algoritma `none`, *secret* lemah, *token* dipalsukan atau tanpa `exp` | Ya |
-| `ssrf` | *Endpoint* yang menerima URL, diuji dengan listener canary lokal | Opsional |
-| `role-escalation` | Akun admin terbatas tidak boleh memberi *role* di atas kewenangannya (buat dan ubah akun); akun uji dihapus | Opsional |
-| `bola` | Akses objek milik *tenant* lain (baca, daftar, unduh, unggah) oleh akun *tenant* berbeda | Opsional |
-| `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM atau langsung pada model (*token* canary, penanda *system prompt*, *payload* yang menghindari filter masukan) | Opsional |
-| `load` | Uji kapasitas sampai batas maksimum: model beban terbuka, konfirmasi, soak, spike, metrik server, kriteria penerimaan; hanya dijalankan eksplisit dengan persetujuan tertulis ([panduan](docs/uji-kapasitas.md)) | Opsional |
-| `mass-assignment` | Field terlarang (`role`, `is_admin`) pada objek sendiri; dipulihkan otomatis | Ya |
-| `ratelimit` | *Rate limit*, *lockout* akun, dan enumerasi akun pada akun uji sekali pakai | Ya |
-| `session-mgmt` | Sesi dicabut setelah *logout* dan ganti *password* | Ya |
+| Modul | Pemeriksaan | Mode | Dalam `all` | *Credentials* wajib? | Catatan |
+|---|---|---|:---:|:---:|---|
+| `headers` | Security *header* yang kurang; bocoran `Server`/`X-Powered-By` | Pasif | ✅ | ❌ | — |
+| `tls` | Protokol/cipher TLS usang dan kerentanan TLS (testssl.sh) | Pasif | ❌ | ❌ | Docker (testssl.sh) |
+| `webstack` | Versi dari banner `Server`/`X-Powered-By` dipetakan ke CVE | Pasif | ✅ | ❌ | — |
+| `zap` | OWASP ZAP: `baseline` (passive), `api` dari OpenAPI, `full` (aktif) | Pasif (`baseline`); aktif (`api`, `full`) | ✅ | ❌ | Hanya `baseline` termasuk dalam `all`; Docker; `full` memakai blok `snapshot` bila diisi |
+| `deps` | CVE *dependency* (Trivy), SAST (semgrep), *secret* ter-commit (gitleaks) | Pasif (analisis statis, tidak menyentuh target) | ✅ | ❌ | Docker |
+| `recon` | OSINT pasif (subfinder, dnsx, httpx); port scan dan nuclei hanya jika diaktifkan di config | Pasif; aktif dengan `--active` | ✅ | ❌ | `--active` menambah naabu dan nuclei |
+| `clientleak` | *Cache response* sensitif, secret/source map di JS dan HTML, *file* terekspos (`.env`, `.git/`) | Pasif | ✅ | ❌ | Playwright opsional |
+| `cookie-flags` | `HttpOnly`, `Secure`, `SameSite`, dan masa berlaku *cookie* | Pasif | ✅ | ❌ | — |
+| `cors` | Reflected origin, wildcard dengan *credentials*, Origin `null` | Aktif, baca saja | ✅ | ❌ | — |
+| `open-redirect` | Parameter *redirect* (`next`, `url`, `redirect`) ke host luar | Aktif, baca saja | ✅ | ❌ | *Redirect* tidak diikuti |
+| `response-leak` | Key sensitif, *secret*, *stack trace*, dan IP internal di *response* API | Pasif | ✅ | ❌ | Nilai sensitif tidak pernah dicetak ke report |
+| `openapi-coverage` | Operasi GET yang dilindungi menurut OpenAPI tetapi terbuka tanpa *login* | Pasif | ✅ | ❌ | Hanya GET anonim; operasi tulis dianalisis statis |
+| `captcha` | Jawaban captcha yang bocor di *response* tantangan | Pasif | ✅ | ❌ | Tidak menjawab atau mengirim captcha |
+| `auth-policy` | Kekuatan *password*, captcha harus berganti tiap kali | Aktif, baca saja | ✅ | ❌ | Tanpa brute force; tidak menyimpan data |
+| `authz` | *Access control* per *role*: privilege escalation, IDOR, *header* `X-Auth-*` palsu | Aktif | ✅ | ✅ | Metode tulis hanya jika dicantumkan di matrix |
+| `upload` | Penolakan *upload* berbahaya: PDF ber-JS, polyglot, double extension | Aktif, dapat menulis | ✅ | ❌ | *File* uji yang diterima dihapus melalui `cleanup` |
+| `injection` | SQL injection error-based, boolean-based, dan time-based (opsional) | Aktif, baca saja | ✅ | ❌ | `time_based` nonaktif secara bawaan |
+| `jwt` | Algoritma `none`, *secret* lemah, *token* dipalsukan atau tanpa `exp` | Aktif, baca saja | ✅ | ✅ | Hanya untuk API yang memakai JWT |
+| `ssrf` | *Endpoint* yang menerima URL, diuji dengan listener canary lokal | Aktif, baca saja | ✅ | ❌ | Listener canary lokal; tanpa scan host internal dan metadata cloud |
+| `role-escalation` | Akun admin terbatas tidak boleh memberi *role* di atas kewenangannya (membuat dan mengubah akun); akun uji dihapus | Aktif, dapat menulis | ✅ | ❌ | Akun yang berhasil dibuat dihapus setelahnya |
+| `bola` | Akses objek milik *tenant* lain (baca, daftar, unduh, unggah) oleh akun *tenant* berbeda | Aktif, dapat menulis | ✅ | ❌ | *Request* tulis yang diterima dibersihkan melalui `cleanup` |
+| `llm-injection` | *Prompt injection* pada *endpoint* berbasis LLM atau langsung pada model (*token* canary, penanda *system prompt*, *payload* yang menghindari filter masukan) | Aktif, baca saja | ✅ | ❌ | — |
+| `load` | Uji kapasitas sampai batas maksimum: model beban terbuka, konfirmasi, soak, spike, metrik server, kriteria penerimaan; hanya dijalankan eksplisit dengan persetujuan tertulis ([panduan](docs/uji-kapasitas.md)) | Aktif, beban (DoS terkendali) | ❌ | ❌ | Hanya dijalankan eksplisit; perlu persetujuan tertulis; ditolak dalam mode bounty |
+| `mass-assignment` | Field terlarang (`role`, `is_admin`) pada objek sendiri; dipulihkan otomatis | Aktif, menulis data (*rollback* otomatis) | ✅ | ✅ | Jurnal *rollback*; dipulihkan sebagai fase terakhir |
+| `ratelimit` | *Rate limit*, *lockout* akun, dan enumerasi akun pada akun uji sekali pakai | Aktif, menulis data (*rollback* otomatis) | ✅ | ✅ | Akun uji sementara; akun asli tidak dikunci |
+| `session-mgmt` | Sesi dicabut setelah *logout* dan ganti *password* | Aktif, menulis data (*rollback* otomatis) | ✅ | ✅ | Akun uji sementara |
+
+- Kolom "Dalam `all`": ✅ dijalankan oleh `all`. Selain `headers`, `deps`, dan `zap baseline`, modul hanya berjalan bila `tests/<modul>/<modul>.yml` ada di project (dibuat dengan `init <modul>`). ❌ harus dijalankan eksplisit.
+- Kolom "*Credentials* wajib?": ✅ modul tidak berjalan tanpa akun uji. ❌ tidak wajib; pada modul yang dapat menggunakan *login*, *credentials* bersifat opsional dan memperluas cakupan.
+- Kolom "Mode": "Pasif" hanya membaca respons biasa (GET, banner, *header*, analisis statis). "Aktif, baca saja" mengirim input uji yang menyerupai serangan tanpa mengubah data target. "Aktif, dapat menulis" dan "Aktif, menulis data" dapat membuat atau mengubah data di target; modul bertanda *rollback* otomatis dipulihkan sebagai fase terakhir, modul lain membersihkan sendiri melalui `cleanup` atau menghapus akun ujinya.
 
 Perintah lain: `init`, `report`, `rollback`, `clean`. Daftar lengkap: `python audit.py --help`. Hasil scanner tetap perlu diverifikasi; celah logika bisnis hanya terdeteksi jika test-nya ditulis untuk kasus itu.
+
+## Perintah dan argumen
+
+Bentuk umum: `python audit.py [opsi global] <perintah> [argumen]`. Opsi global boleh diletakkan di posisi mana pun. Di Windows tersedia `.\audit.ps1 <perintah> -Project <nama>`, di Linux/macOS `make <target> PROJECT=<nama>`; keduanya meneruskan ke `audit.py`.
+
+**Opsi global**
+
+| Opsi | Fungsi |
+|---|---|
+| `--project <nama\|folder>` | Memakai config dan `reports/` milik project. Nama saja berarti `projects/<nama>`. Tanpa opsi ini, folder kit sendiri yang digunakan. Env: `SAK_PROJECT_DIR`. |
+| `--lang id\|en\|de` | Bahasa report dan glosarium; bawaan `id`. Env: `SAK_LANG`. |
+| `--color auto\|always\|never`, `--no-color` | Warna konsol; bawaan `auto` (hanya di terminal interaktif). Env: `SAK_COLOR`, `NO_COLOR`. |
+| `--redact` | Menyamarkan nomor versi stack yang terdeteksi dan tool pada report; nama komponen tetap tampil. Env: `SAK_REDACT=1`. |
+| `-h`, `--help` | Daftar perintah. |
+
+**Perintah**
+
+| Perintah | Fungsi |
+|---|---|
+| `init [modul,modul]` | Membuat folder project, `config/targets.yml`, dan config contoh modul yang disebut, mis. `init authz,upload`. Berkas yang sudah ada tidak ditimpa. Wajib dengan `--project`. |
+| `all` | Menjalankan semua modul yang config-nya ada, lalu menyusun report dan *rollback*. Tidak pernah menjalankan `load`. |
+| `<perintah>,<perintah>` | Beberapa perintah berurutan dalam satu baris, mis. `all,load`. Letakkan `load` paling akhir agar beban uji tidak memengaruhi hasil pentest. |
+| `zap [baseline\|api\|full]` | OWASP ZAP; bawaan `baseline` (passive). `api` memakai `openapi` di `targets.yml`. `full` adalah scan aktif, hanya untuk dev/staging sendiri. |
+| `deps [gitleaks\|semgrep\|trivy]` | Satu tool saja; tanpa argumen, ketiganya dijalankan. |
+| `headers`, `tls`, `webstack`, `clientleak`, `cookie-flags`, `cors`, `open-redirect`, `response-leak`, `openapi-coverage`, `captcha`, `auth-policy`, `authz`, `upload`, `injection`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, `mass-assignment`, `ratelimit`, `session-mgmt` | Satu modul uji (tabel di atas). Setelah selesai, report disusun; modul yang menulis data dipulihkan otomatis. |
+| `load` | Uji kapasitas sampai batas maksimum; hanya dijalankan eksplisit dan dengan persetujuan tertulis. Kondisi *rate limiter*: env `SAK_LOAD_SCENARIO=without-allowlist\|with-allowlist\|both`. |
+| `recon [target] [-d osint\|infra\|full] [-m fast\|stealth\|full\|owasp] [--active] [--config <berkas>] [--json <berkas>] [--scope-file <berkas>]` | Recon pasif. `--active` mengaktifkan fase intrusif (naabu dan nuclei) untuk run itu. |
+| `scope [host\|URL]` | Tanpa argumen: menampilkan scope aktif. Dengan host atau URL: menjawab *in scope* atau *out of scope* (kode keluar 1). |
+| `report` | Menyusun report dari semua hasil di `reports/`. |
+| `rollback` | Memulihkan target dari jurnal *rollback*. |
+| `clean` | Menghapus berkas di `reports/`; `versi-dokumen.json` dipertahankan. |
+
+Perintah `install` hanya ada di wrapper: `.\audit.ps1 install` atau `make install` menjalankan `pip install -r requirements.txt`. Target `make` lain: `audit`, `zap-api`, `zap-full`, `init PROJECT=<nama> MODULES=<a,b>`.
+
+**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) dan uji kapasitas (`laporan-kapasitas.html`, `laporan-kapasitas.md`, hanya bila `load` dijalankan). Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/versi-dokumen.json`.
+
+**Environment variable**
+
+| Variabel | Fungsi |
+|---|---|
+| `SAK_PROJECT_DIR` | Sama dengan `--project`. |
+| `SAK_LANG`, `SAK_COLOR`, `NO_COLOR`, `SAK_REDACT` | Sama dengan `--lang`, `--color`, dan `--redact`. |
+| `SAK_LOAD_SCENARIO` | Kondisi *rate limiter* untuk `load`. |
+| `SAK_INSECURE_TLS=1` | Tidak memverifikasi sertifikat TLS (target dengan sertifikat self-signed). |
+| `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, `SAK_REPORT_CONTACT` | Baris Operator di report; menimpa blok `report:` di `targets.yml`. Operator bawaan: Sapto Hadi. |
+
+**Runner otonom** (`python runner.py <perintah>`, [dokumentasi](docs/runner.md))
+
+| Perintah | Fungsi |
+|---|---|
+| `init [--config <berkas>]` | Membuat kerangka config project baru. |
+| `check [--config <berkas>]` | Memvalidasi config. |
+| `run --target <nama>` | Menjalankan seluruh alur: scan, uji dinamis, report. Opsi: `--config`, `--repo-root`, `--work-dir`, `--env-file`, `--out`, `--only a,b`, `--skip a,b`, `--roles-limit N`, `--no-up`, `--down-after`, `--rebuild`, `--openapi <lokasi>`, `--lang id\|en\|de`, `--force-active`. |
+| `up [--target <nama>] [--rebuild]`, `down [--target <nama>]` | Menyalakan atau mematikan stack target. |
 
 ## Prasyarat
 
 - [v] Python 3.10+ dan `pip install -r requirements.txt`
 - [v] Docker untuk `zap`, `tls`, dan `deps`
 - [v] Opsional: Playwright untuk verifikasi *cache* browser di `clientleak`
-- [v] Kredensial lewat environment variable, bukan di *file*
+- [v] Kredensial melalui environment variable, bukan di *file*
 
 ## Dokumentasi
 
 | Dokumen | Isi |
 |---|---|
 | [Panduan penggunaan](docs/panduan-penggunaan.md) | Instalasi, config, autentikasi, scan, report, *rollback*, troubleshooting |
-| [Runner otonom](docs/runner.md) | Menjalankan seluruh audit dari scan sampai report tanpa campur tangan manual dan tanpa AI; dapat dipakai untuk project baru lewat satu config |
+| [Runner otonom](docs/runner.md) | Menjalankan seluruh audit dari scan sampai report tanpa campur tangan manual dan tanpa AI; dapat dipakai untuk project baru melalui satu config |
 | [Glosarium](docs/glosarium.md) | Istilah teknis per bahasa dan opsi `--lang` |
 | [Metodologi](docs/metodologi.md) | Tahapan uji dan acuan standar (OWASP, ASVS) |
 | [Pemetaan temuan ke test](docs/temuan-to-test-mapping.md) | Mengubah temuan pentest menjadi kasus uji |
 | [Contoh report](docs/contoh-laporan.md) | Contoh output dengan data fiktif ([HTML](docs/contoh-laporan.html), [slide](docs/contoh-laporan-slides.html)) |
+| [Contoh report uji kapasitas](docs/contoh-laporan-kapasitas.md) | Contoh output uji kapasitas dengan data fiktif ([HTML](docs/contoh-laporan-kapasitas-html.html)) |
 | [Contributing](CONTRIBUTING.md) | Alur kontribusi dan cara menambah check |
 | [Situs](https://hadymaggot.github.io/security-audit-kit/id/) | Halaman proyek dan open scanner pasif ([setup Worker](worker/README.md)) |
 

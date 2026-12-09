@@ -14,21 +14,21 @@ Mengunci temuan dari laporan pentest (misalnya BSSN/Gov-CSIRT) menjadi test, aga
 | *Header* authz dipercaya dari client | `authz` | Isi blok `forged_headers` |
 | Service microservice terekspos langsung (*bypass* gateway/ForwardAuth) | `authz` | *Endpoint* dengan `base_url` port service + `expect: { anon: deny }`, dan blok `forged_headers` `as_role: anon` ke port itu (lihat `authz_matrix.traefik-sanctum.example.yml`) |
 | SQL Injection | `injection` (atau `zap api`) | Isi `targets` (path, param, location, baseline); deteksi error/boolean-based, time-based opsional. Non-destruktif; verifikasi temuan sebelum severity final |
-| Stored/Reflected XSS | `zap` + `upload` | Scan; apabila XSS lewat *upload* gunakan modul *upload* |
+| Stored/Reflected XSS | `zap` + `upload` | Scan; apabila XSS melalui *upload* gunakan modul *upload* |
 | *Upload* berbahaya (JS di PDF, polyglot, ekstensi ganda, oversize) | `upload` | Sudah tercakup; sesuaikan `allow_only`/`max_bytes`, gunakan `endpoint.data` untuk field wajib, dan isi `cleanup` agar berkas uji yang diterima otomatis terhapus |
-| Mass assignment / privilege escalation (BOPLA) | `mass-assignment` | Isi `targets` (get/update/inject/fields). DESTRUKTIF tapi reversibel: tiap tulisan dicatat ke jurnal & dipulihkan otomatis setelah laporan (`audit.py rollback` untuk *replay* manual) |
-| Eskalasi *role* lewat pemberian *role* (BFLA) | `role-escalation` | Isi `actors` (`create`, `update`, `delete`, `forbidden_roles`, `allowed_roles`). Aktor membuat akun dengan tiap *role* terlarang; yang berhasil dibuat dihapus lagi dengan kredensial `cleanup_auth` |
+| Mass assignment / privilege escalation (BOPLA) | `mass-assignment` | Isi `targets` (get/update/inject/fields). DESTRUKTIF tetapi reversibel: tiap tulisan dicatat ke jurnal & dipulihkan otomatis setelah laporan (`audit.py rollback` untuk *replay* manual) |
+| Eskalasi *role* melalui pemberian *role* (BFLA) | `role-escalation` | Isi `actors` (`create`, `update`, `delete`, `forbidden_roles`, `allowed_roles`). Aktor membuat akun dengan tiap *role* terlarang; yang berhasil dibuat dihapus lagi dengan kredensial `cleanup_auth` |
 | BOLA / IDOR lintas *tenant* | `bola` | Isi `objects` (`owner`, `intruders`, `values`, `probes`). Tiap *probe* dikirim sebagai pemilik (kontrol) dan sebagai akun *tenant* lain; untuk *endpoint* daftar isi `leak_markers` |
 | *Prompt injection* pada fitur LLM | `llm-injection` | Isi `endpoints` (`body` dengan `{payload}`, `response_path`, `system_prompt_markers`). *Token* canary dirakit model dari dua kata, jadi gema masukan bukan temuan; HTTP 5xx atau *timeout* dilaporkan sebagai *skip*. Isi `models` (`api`, `base_url`, `model`, `system_prompt`, `user_template`) untuk menguji model langsung tanpa filter masukan; tiap *payload* dikirim di pertanyaan dan di bahan (injeksi tidak langsung) |
-| *Rate limit* dilewati lewat *header* IP palsu (`X-Real-IP`, `X-Forwarded-For`) | `ratelimit` | Isi `spoof_headers` pada `burst`; sesudah klien asli diblokir, *request* dengan nilai *header* berganti harus tetap diblokir. Pada `lockout`, `spoof_headers` mengganti IP sumber tiap percobaan |
+| *Rate limit* dilewati melalui *header* IP palsu (`X-Real-IP`, `X-Forwarded-For`) | `ratelimit` | Isi `spoof_headers` pada `burst`; sesudah klien asli diblokir, *request* dengan nilai *header* berganti harus tetap diblokir. Pada `lockout`, `spoof_headers` mengganti IP sumber tiap percobaan |
 | Weak *Password* Policy | `auth-policy` | Isi `register` atau `password_checks` + `weak_passwords`; tambahkan `strong_password` sebagai kontrol. Hanya 422 di field sandi yang dianggap ditolak |
 | Improper Captcha | `auth-policy` | Isi blok `captcha` |
-| CORS *misconfiguration* | `cors` | Isi `paths`; cek ACAO reflektif / wildcard+creds / origin null |
-| Open *redirect* | `open-redirect` | Isi `paths` + `params`; cek Location ke host luar |
+| CORS *misconfiguration* | `cors` | Isi `paths`; periksa ACAO reflektif / wildcard+creds / origin null |
+| Open *redirect* | `open-redirect` | Isi `paths` + `params`; periksa Location ke host luar |
 | Deprecated Cryptography | `tls` | `python audit.py tls` |
 | Missing Security *Header* | `headers` | `python audit.py headers` |
 | Web server/komponen versi rentan (CVE) | `webstack` | Isi `known_vulnerable` (server, max_version, cve); non-destruktif, membaca banner `Server`/`X-Powered-By` + HTTP/2. Perbarui saat ada CVE baru (mis. Apache mod_http2, NGINX HTTP/2) |
-| *Cache response* sensitif | `clientleak` | Isi `sensitive_paths`; cek `Cache-Control: no-store` |
+| *Cache response* sensitif | `clientleak` | Isi `sensitive_paths`; periksa `Cache-Control: no-store` |
 | *Cache response* sensitif (bukti tersimpan di browser) | `clientleak` | `browser_cache.enabled: true` (butuh Playwright + Chromium) |
 | Secret/endpoint admin bocor di JS (awal temuan BSSN) | `clientleak` | `auto_discover_js` + `internal_endpoints` |
 | Secret/endpoint bocor di HTML (app tanpa JS) | `clientleak` | `scan_html: true` |

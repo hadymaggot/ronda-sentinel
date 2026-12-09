@@ -16,6 +16,18 @@ The kit turns an OWASP-based pentest flow into automated regression tests: a vul
 | TLS | testssl.sh |
 | SAST and committed secrets | semgrep, gitleaks |
 
+## Testing approach (blackbox, greybox, whitebox)
+
+The pentest report contains a *Testing approach* section that the kit determines automatically from the modules that actually ran. The operator does not choose it, and there is no `--*box` option, so a report cannot claim an approach that was not carried out.
+
+| Approach | Information the tester has | Modules that mark it |
+|---|---|---|
+| Blackbox | No internal information and no credentials; the system is tested from outside | `headers`, `zap`, `cors`, `webstack`, `injection`, `clientleak`, and other modules that need no account |
+| Greybox | Partial information: test accounts per role and/or the API specification | `authz`, `upload`, `mass-assignment`, `session-mgmt`, `role-escalation`, `bola` |
+| Whitebox | Access to the source code and dependencies | `deps` (Trivy, semgrep, gitleaks) |
+
+The overall label joins the approaches that ran, for example *Blackbox + Greybox*. An approach that did not run shows ❌ in the report table. So `python audit.py all` on a target configured without accounts and without `code_path` is reported as Blackbox.
+
 ## Stages
 
 **Static scan first:** `python audit.py deps`. It needs no live target, so it is safe on a PR: dependency CVEs, OWASP Top 10 SAST, and committed secrets.
@@ -36,7 +48,7 @@ The kit turns an OWASP-based pentest flow into automated regression tests: a vul
 | `webstack` | Web server version from the banner, mapped to known CVEs (e.g. Apache mod_http2, NGINX HTTP/2); non-destructive. |
 | `tls`, `headers` | Outdated TLS protocols/ciphers and missing security headers. |
 
-**Report:** `python audit.py report` assembles `reports/laporan.html`, `laporan.md`, and `laporan-slides.html`. `audit.py all` calls report automatically at the end.
+**Report:** `python audit.py report` assembles `reports/laporan.html`, `laporan.md`, and `laporan-slides.html`. `audit.py all` calls report automatically at the end. The capacity test (module `load`) always goes into separate reports, `laporan-kapasitas.html` and `laporan-kapasitas.md`, never into the pentest report.
 
 Other modules in `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, plus `recon`. The `load` module (capacity test) runs only explicitly and with written approval; the procedure is in the [capacity test guide](uji-kapasitas.en.md).
 
