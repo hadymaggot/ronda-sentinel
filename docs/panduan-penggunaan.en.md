@@ -162,6 +162,7 @@ python audit.py all
 | `recon` | Subdomain OSINT; active phases (port scan, nuclei) only when enabled | Recon tools installed, optional config |
 | `report` | Builds the report from the results in `reports/` | Scan results |
 | `rollback` | Restores destructive actions from the journal | Rollback journal |
+| `baseline` | Freezes the current findings as the remediation form baseline | Scan results |
 | `clean` | Deletes files in `reports/` | - |
 
 - `all` runs `headers`, `deps`, `zap baseline`, every module whose config exists, and `recon` if `recon.yml` exists. It then builds the report and runs rollback.
@@ -180,6 +181,7 @@ After `report` or `all`, the results are in `reports/`:
 | `laporan.md` | The same content in Markdown |
 | `laporan-slides.html` | Standalone slide deck for stakeholder briefings; navigate with the left/right arrows |
 | `laporan-kapasitas.html`, `laporan-kapasitas.md` | Capacity test report (module `load`), separate from the pentest report; only present when the capacity test ran |
+| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Remediation form: the status of each finding after retests; only when there are findings (see below) |
 | `evidence/` | Evidence screenshots (e.g. from `clientleak`); include it when sharing the report |
 
 Severity: Critical, High, Medium, Low, Info. The "Kontrol yang Lolos (PASS)" section (passed controls) lists checks that behave correctly, as proof of coverage, not findings.
@@ -192,6 +194,15 @@ How to use the findings:
 4. Lock the finding so it does not return (section 10).
 
 Example output: [contoh-laporan.md](contoh-laporan.md) and [contoh-laporan.html](contoh-laporan.html).
+
+### Remediation form
+
+Each time the report is built and there are findings, the kit also writes `formulir-perbaikan.html` and `formulir-perbaikan.md`: an introduction, a remediation results table, details per finding (status, fix description, verification result, fix evidence, retest evidence), and a signature block. Without any finding no form is written.
+
+- **Baseline.** The first findings are frozen automatically in `reports/baseline.json`. Once the original assessment is complete, run `python audit.py --project <name> baseline` so that every original finding becomes the reference. `clean` keeps this file.
+- **Statuses are computed, not typed.** A baseline finding becomes *fixed* only when its module was run again after the baseline and no longer reports it. Findings that still appear or were not retested are *in progress*. The system owner can mark `status: accepted` (*risk accepted*); *fixed* cannot be set in config. Findings that appear after the baseline are listed as well.
+- **Filled in from existing config.** System name and URL from `targets.yml`; IP address when written in `base_url` or `tls_host`; environment from `environment` in `targets.yml` or a dev/staging/prod label in the host name; system owner from `report.owner`; fixing team from `report.organization`; signer from `plan.approver` in the capacity test config; assessment dates from the times of the results frozen in the baseline.
+- **Other fields** (document number, basis, fix descriptions, evidence images) come from `projects/<name>/config/remediation-form.yml` (copy `config/remediation-form.example.yml`). Anything not set is shown as an empty box to complete. Do not edit the form files directly: they are rewritten on every report build.
 
 ## 7. Rollback
 

@@ -67,7 +67,7 @@ Aufruf mit `python audit.py --project my-app <modul>`. `all` führt jedes Modul 
 - ✅ unter **Zugangsdaten nötig?**: das Modul läuft ohne Testkonto nicht. ❌: nicht erforderlich; bei Modulen, die sich anmelden können, sind Zugangsdaten optional und erweitern die Abdeckung.
 - **Passiv**: liest nur gewöhnliche Antworten (GET, Banner, Header, statische Analyse). **Aktiv, nur lesend**: sendet Testeingaben, die einem Angriff ähneln, ohne Zieldaten zu ändern. **Aktiv, kann schreiben** und **schreibt Daten**: kann Daten am Ziel anlegen oder ändern; Module mit *automatischem Rollback* werden als letzte Phase wiederhergestellt, die übrigen räumen über `cleanup` auf oder löschen ihre Testkonten.
 
-Weitere Befehle: `init`, `report`, `rollback`, `clean`. Vollständige Liste: `python audit.py --help`. Scanner-Ergebnisse müssen weiterhin verifiziert werden; Business-Logic-Lücken werden nur erkannt, wenn ein Test für diesen Fall geschrieben wurde.
+Weitere Befehle: `init`, `report`, `baseline`, `rollback`, `clean`. Vollständige Liste: `python audit.py --help`. Scanner-Ergebnisse müssen weiterhin verifiziert werden; Business-Logic-Lücken werden nur erkannt, wenn ein Test für diesen Fall geschrieben wurde.
 
 ## Commands and arguments
 
@@ -99,11 +99,12 @@ Allgemeine Form: `python audit.py [globale Optionen] <Befehl> [Argumente]`. Glob
 | `scope [Host\|URL]` | Ohne Argument: zeigt den aktiven Scope. Mit Host oder URL: antwortet *in scope* oder *out of scope* (Exit-Code 1). |
 | `report` | Erstellt den Bericht aus allen Ergebnissen in `reports/`. |
 | `rollback` | Stellt das Ziel aus dem Rollback-Journal wieder her. |
-| `clean` | Löscht die Dateien in `reports/`; `versi-dokumen.json` bleibt erhalten. |
+| `baseline` | Friert die Befunde des aktuellen Berichts als Baseline des Behebungsformulars ein (ursprüngliches Assessment) und erstellt den Bericht neu. |
+| `clean` | Löscht die Dateien in `reports/`; `versi-dokumen.json` und `baseline.json` bleiben erhalten. |
 
 `install` gibt es nur in den Wrappern: `.\audit.ps1 install` oder `make install` führt `pip install -r requirements.txt` aus. Weitere `make`-Targets: `audit`, `zap-api`, `zap-full`, `init PROJECT=<Name> MODULES=<a,b>`.
 
-**Berichtsausgabe.** `report` schreibt zwei getrennte Dokumente nach `reports/`: den Pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) und den Kapazitätstest (`laporan-kapasitas.html`, `laporan-kapasitas.md`, nur wenn `load` lief). Die Dokumentversion wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert; die Nummer liegt in `reports/versi-dokumen.json`.
+**Berichtsausgabe.** `report` schreibt zwei getrennte Dokumente nach `reports/`: den Pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) und den Kapazitätstest (`laporan-kapasitas.html`, `laporan-kapasitas.md`, nur wenn `load` lief). Die Dokumentversion wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert; die Nummer liegt in `reports/versi-dokumen.json`. Gibt es Befunde, schreibt `report` zusätzlich ein Behebungsformular (`formulir-perbaikan.html`, `formulir-perbaikan.md`): Status jedes Befunds (behoben, in Bearbeitung, Risiko akzeptiert) und Ergebnis der Verifizierung werden aus Nachtests berechnet; Identität, Beschreibung der Behebung und Nachweise stammen aus der Konfiguration (`config/remediation-form.example.yml`) oder bleiben zum Ausfüllen leer.
 
 **Umgebungsvariablen**
 

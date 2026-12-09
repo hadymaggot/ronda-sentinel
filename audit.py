@@ -774,13 +774,23 @@ def mod_init(modules_csv: str):
     return 0
 
 
+def mod_baseline():
+    """Freeze the current findings as the remediation baseline (the original assessment), then rebuild the
+    report and the remediation form. Use it once the first full assessment is complete."""
+    (reports_dir() / "baseline.json").unlink(missing_ok=True)
+    rc = mod_report()
+    print("Baseline formulir perbaikan dibekukan dari temuan laporan saat ini.")
+    return rc
+
+
 def mod_clean():
     """Delete files in the active project's reports/ (subfolders such as evidence/ and snapshots/ and the document
-    version file versi-dokumen.json are kept)."""
+    version file versi-dokumen.json and the remediation baseline baseline.json are kept)."""
     d = reports_dir()
     n = 0
     for f in d.iterdir():
-        if f.is_file() and f.name not in (".gitkeep", "versi-dokumen.json"):   # numbering of the documents continues
+        # The document numbering and the remediation baseline continue across cleans.
+        if f.is_file() and f.name not in (".gitkeep", "versi-dokumen.json", "baseline.json"):
             f.unlink()
             n += 1
     print(f"{d} dibersihkan ({n} file).")
@@ -818,7 +828,7 @@ def main(argv=None):
     # separate: laporan.* for the pentest, laporan-kapasitas.* for the capacity test).
     if argv and "," in argv[0] and argv[0] != "init":
         names = [n for n in argv[0].split(",") if n]
-        known = {"all", "zap", "tls", "headers", "deps", *PY_MODULES, "rollback", "report", "clean"}
+        known = {"all", "zap", "tls", "headers", "deps", *PY_MODULES, "rollback", "report", "baseline", "clean"}
         bad = [n for n in names if n not in known]
         if bad or not names:
             print(f"Modul tak dikenal: {', '.join(bad) or argv[0]}. Pisahkan dengan koma, mis. all,load.",
@@ -841,7 +851,7 @@ def main(argv=None):
                "--operator, --org, --contact <nilai> (atau env SAK_REPORT_OPERATOR/ORG/CONTACT) mengisi identitas "
                "di report; nilai kosong menyembunyikan field.")
     ap.add_argument("module", choices=["all", "init", "zap", "tls", "headers", "deps", *PY_MODULES,
-                                       "recon", "rollback", "report", "clean", "scope"])
+                                       "recon", "rollback", "report", "baseline", "clean", "scope"])
     ap.add_argument("sub", nargs="?", default="baseline",
                     help="subperintah: 'zap' baseline|api|full; 'deps' gitleaks|semgrep|trivy "
                          "(satu tool); 'init' daftar modul dipisah koma (mis. authz,upload)")
@@ -855,6 +865,8 @@ def main(argv=None):
         return mod_report()
     if args.module == "clean":
         return mod_clean()
+    if args.module == "baseline":
+        return mod_baseline()
 
     tgt = load_targets()
     if args.module == "zap":

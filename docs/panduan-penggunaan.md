@@ -162,6 +162,7 @@ python audit.py all
 | `recon` | OSINT *subdomain*; fase aktif (port scan, nuclei) hanya bila diaktifkan | Tool recon terpasang, config opsional |
 | `report` | Merangkai hasil di `reports/` menjadi laporan | Hasil scan |
 | `rollback` | Memulihkan aksi destruktif dari jurnal | Jurnal *rollback* |
+| `baseline` | Membekukan temuan saat ini sebagai baseline formulir perbaikan | Hasil scan |
 | `clean` | Menghapus berkas di `reports/` | - |
 
 - `all` menjalankan `headers`, `deps`, `zap baseline`, semua modul yang config-nya ada, dan `recon` bila `recon.yml` ada. Lalu `all` menyusun laporan dan menjalankan *rollback*.
@@ -180,6 +181,7 @@ Setelah `report` atau `all`, hasil ada di `reports/`:
 | `laporan.md` | Isi yang sama dalam Markdown |
 | `laporan-slides.html` | Slide deck mandiri untuk paparan ke stakeholder; navigasi panah kiri/kanan |
 | `laporan-kapasitas.html`, `laporan-kapasitas.md` | Laporan uji kapasitas (modul `load`), terpisah dari laporan pentest; hanya ada bila uji kapasitas dijalankan |
+| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Formulir perbaikan: status tiap temuan setelah uji ulang; hanya ada bila ada temuan (lihat di bawah) |
 | `evidence/` | Screenshot bukti (mis. dari `clientleak`); sertakan saat laporan dibagikan |
 
 Severity: Critical, High, Medium, Low, Info. Bagian Kontrol yang Lolos (PASS) berisi pemeriksaan yang berperilaku benar, sebagai bukti cakupan, bukan temuan.
@@ -192,6 +194,15 @@ Cara memakai temuan:
 4. Kunci temuan agar tidak muncul kembali (bagian 10).
 
 Contoh keluaran: [contoh-laporan.md](contoh-laporan.md) dan [contoh-laporan.html](contoh-laporan.html).
+
+### Formulir perbaikan
+
+Setiap kali laporan disusun dan ada temuan, kit juga menulis `formulir-perbaikan.html` dan `formulir-perbaikan.md`: pendahuluan, tabel hasil perbaikan, rincian per temuan (status, uraian perbaikan, hasil verifikasi, bukti perbaikan, bukti uji ulang), dan blok tanda tangan. Bila tidak ada temuan sama sekali, formulir tidak dibuat.
+
+- **Baseline.** Temuan pertama kali dibekukan otomatis di `reports/baseline.json`. Setelah pengujian awal lengkap, jalankan `python audit.py --project <nama> baseline` agar seluruh temuan awal menjadi acuan. `clean` mempertahankan berkas ini.
+- **Status dihitung, bukan diketik.** Temuan baseline menjadi *Diperbaiki* hanya bila modulnya sudah dijalankan ulang setelah baseline dan temuan itu tidak muncul lagi. Temuan yang masih muncul atau belum diuji ulang berstatus *Dalam Proses*. Pemilik sistem dapat menandai `status: accepted` (*Risiko Diterima*); status *Diperbaiki* tidak dapat diisi lewat config. Temuan yang muncul setelah baseline ikut dicantumkan.
+- **Isian otomatis dari config yang ada.** Nama sistem dan URL dari `targets.yml`; alamat IP bila tertulis di `base_url` atau `tls_host`; *environment* dari `environment` di `targets.yml` atau label dev/staging/prod di nama host; pemilik sistem dari `report.owner`; pelaksana perbaikan dari `report.organization`; penanda tangan dari `plan.approver` pada config uji kapasitas; tanggal pelaksanaan dari waktu hasil uji yang dibekukan di baseline.
+- **Isian lain** (nomor dokumen, dasar pelaksanaan, uraian perbaikan, gambar bukti) diambil dari `projects/<nama>/config/remediation-form.yml` (salin dari `config/remediation-form.example.yml`). Yang tidak diisi tampil sebagai kotak kosong untuk dilengkapi. Jangan menyunting berkas formulir secara langsung: berkas itu ditulis ulang setiap kali laporan disusun.
 
 ## 7. *Rollback*
 

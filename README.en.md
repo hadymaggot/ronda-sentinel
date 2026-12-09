@@ -67,7 +67,7 @@ Run with `python audit.py --project my-app <module>`. `all` runs every module th
 - ✅ under **Credentials required?**: the module does not run without a test account. ❌: not required; for modules that can log in, credentials are optional and widen the coverage.
 - **Passive**: only reads ordinary responses (GET, banners, headers, static analysis). **Active, read-only**: sends test input that resembles an attack without changing target data. **Active, can write** and **writes data**: can create or change data on the target; modules marked *automatic rollback* are restored as the last phase, the others clean up through `cleanup` or delete their test accounts.
 
-Other commands: `init`, `report`, `rollback`, `clean`. Full list: `python audit.py --help`. Scanner results still need verification; business-logic flaws are only detected if a test is written for that case.
+Other commands: `init`, `report`, `baseline`, `rollback`, `clean`. Full list: `python audit.py --help`. Scanner results still need verification; business-logic flaws are only detected if a test is written for that case.
 
 ## Commands and arguments
 
@@ -99,11 +99,12 @@ General form: `python audit.py [global options] <command> [arguments]`. Global o
 | `scope [host\|URL]` | Without an argument: shows the active scope. With a host or URL: answers *in scope* or *out of scope* (exit code 1). |
 | `report` | Builds the report from all results in `reports/`. |
 | `rollback` | Restores the target from the rollback journal. |
-| `clean` | Deletes the files in `reports/`; `versi-dokumen.json` is kept. |
+| `baseline` | Freezes the findings of the current report as the remediation form baseline (the original assessment), then rebuilds the report. |
+| `clean` | Deletes the files in `reports/`; `versi-dokumen.json` and `baseline.json` are kept. |
 
 `install` exists only in the wrappers: `.\audit.ps1 install` or `make install` runs `pip install -r requirements.txt`. Other `make` targets: `audit`, `zap-api`, `zap-full`, `init PROJECT=<name> MODULES=<a,b>`.
 
-**Report output.** `report` writes two separate documents to `reports/`: the pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) and the capacity test (`laporan-kapasitas.html`, `laporan-kapasitas.md`, only when `load` ran). The document version is numbered automatically from 1 and goes up by one each time a run changes the report content; the number is kept in `reports/versi-dokumen.json`.
+**Report output.** `report` writes two separate documents to `reports/`: the pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) and the capacity test (`laporan-kapasitas.html`, `laporan-kapasitas.md`, only when `load` ran). The document version is numbered automatically from 1 and goes up by one each time a run changes the report content; the number is kept in `reports/versi-dokumen.json`. When there are findings, `report` also writes a remediation form (`formulir-perbaikan.html`, `formulir-perbaikan.md`): the status of each finding (fixed, in progress, risk accepted) and its verification result are computed from retests, while the identity, fix descriptions, and evidence come from config (`config/remediation-form.example.yml`) or are left empty to be completed.
 
 **Environment variables**
 

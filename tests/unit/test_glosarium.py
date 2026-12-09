@@ -215,7 +215,7 @@ def _is_display(node, parents, full):
 
 
 def _display_files():
-    files = [ROOT / "audit.py", ROOT / "report.py", ROOT / "remediation.py"]
+    files = [ROOT / "audit.py", ROOT / "report.py", ROOT / "remediation.py", ROOT / "remediation_form.py"]
     files += sorted((ROOT / "tests").glob("*/run_*.py"))
     files += [ROOT / "tests" / n for n in ("_fixture.py", "_rollback.py", "_snapshot.py", "_sanctum.py", "_screenshot.py")]
     return files

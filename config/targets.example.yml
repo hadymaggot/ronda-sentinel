@@ -18,6 +18,11 @@ name: "Contoh Aplikasi"
 #   contact: "wahanarekatekindo@gmail.com"     # default only when the organization is the default; "" = hide
 #   version: "2.0"                             # optional; leave unset for automatic numbering (1, 2, 3, ...)
 #   redact: false                              # true = mask version numbers of the stack and tools (same as --redact)
+#   owner: "Owner organization"                 # system owner, shown on the remediation form (formulir perbaikan)
+
+# Environment of the target: production | staging | development. Optional; without it the remediation
+# form reads a dev/staging/prod label in the host name.
+# environment: "staging"
 
 # Technology that the tests can not see from outside (database, cache, queue, framework of internal services).
 # Shown in the report as "Declared" next to what the modules "Detected"; it is not verified by the tests.

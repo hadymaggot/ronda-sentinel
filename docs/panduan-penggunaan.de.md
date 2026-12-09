@@ -162,6 +162,7 @@ python audit.py all
 | `recon` | Subdomain-OSINT; aktive Phasen (Portscan, nuclei) nur wenn aktiviert | Recon-Tools installiert, optionale Konfiguration |
 | `report` | Erstellt den Bericht aus den Ergebnissen in `reports/` | Scan-Ergebnisse |
 | `rollback` | Stellt destruktive Aktionen aus dem Journal wieder her | Rollback-Journal |
+| `baseline` | Friert die aktuellen Befunde als Baseline des Behebungsformulars ein | Scan-Ergebnisse |
 | `clean` | Löscht Dateien in `reports/` | - |
 
 - `all` führt `headers`, `deps`, `zap baseline`, jedes Modul mit vorhandener Konfiguration und `recon` aus, falls `recon.yml` existiert. Danach erstellt `all` den Bericht und führt den Rollback aus.
@@ -180,6 +181,7 @@ Nach `report` oder `all` liegen die Ergebnisse in `reports/`:
 | `laporan.md` | Derselbe Inhalt als Markdown |
 | `laporan-slides.html` | Eigenständige Foliensätze für Stakeholder-Präsentationen; Navigation mit Pfeil links/rechts |
 | `laporan-kapasitas.html`, `laporan-kapasitas.md` | Bericht zum Kapazitätstest (Modul `load`), getrennt vom Pentest-Bericht; nur vorhanden, wenn der Kapazitätstest lief |
+| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Behebungsformular: Status jedes Befunds nach Nachtests; nur bei Befunden (siehe unten) |
 | `evidence/` | Screenshots als Nachweis (z. B. von `clientleak`); beim Weitergeben des Berichts mitliefern |
 
 Severity: Critical, High, Medium, Low, Info. Der Abschnitt „Kontrol yang Lolos (PASS)" (bestandene Controls) listet Prüfungen, die korrekt arbeiten, als Nachweis der Abdeckung, nicht als Befunde.
@@ -192,6 +194,15 @@ So nutzen Sie die Befunde:
 4. Sichern Sie den Befund ab, damit er nicht wiederkehrt (Abschnitt 10).
 
 Beispielausgabe: [contoh-laporan.md](contoh-laporan.md) und [contoh-laporan.html](contoh-laporan.html).
+
+### Behebungsformular
+
+Bei jeder Berichtserstellung mit Befunden schreibt das Kit zusätzlich `formulir-perbaikan.html` und `formulir-perbaikan.md`: Einleitung, Tabelle der Behebungsergebnisse, Details je Befund (Status, Beschreibung der Behebung, Ergebnis der Verifizierung, Nachweis der Behebung, Nachweis des Nachtests) und einen Unterschriftenblock. Ohne Befunde wird kein Formular geschrieben.
+
+- **Baseline.** Die ersten Befunde werden automatisch in `reports/baseline.json` eingefroren. Ist das ursprüngliche Assessment abgeschlossen, führen Sie `python audit.py --project <name> baseline` aus, damit alle ursprünglichen Befunde die Referenz bilden. `clean` behält diese Datei.
+- **Status werden berechnet, nicht eingetippt.** Ein Baseline-Befund gilt nur dann als *behoben*, wenn sein Modul nach der Baseline erneut lief und ihn nicht mehr meldet. Befunde, die weiterhin auftreten oder nicht erneut getestet wurden, sind *in Bearbeitung*. Der Systembetreiber kann `status: accepted` (*Risiko akzeptiert*) setzen; *behoben* lässt sich nicht per Konfiguration setzen. Befunde, die nach der Baseline auftreten, werden ebenfalls aufgeführt.
+- **Aus vorhandener Konfiguration ausgefüllt.** Systemname und URL aus `targets.yml`; IP-Adresse, wenn sie in `base_url` oder `tls_host` steht; Umgebung aus `environment` in `targets.yml` oder einer dev/staging/prod-Kennung im Hostnamen; Systembetreiber aus `report.owner`; behebendes Team aus `report.organization`; Unterzeichner aus `plan.approver` der Kapazitätstest-Konfiguration; Assessment-Daten aus den Zeitpunkten der in der Baseline eingefrorenen Ergebnisse.
+- **Weitere Felder** (Dokumentnummer, Grundlage, Beschreibung der Behebung, Nachweisbilder) stammen aus `projects/<name>/config/remediation-form.yml` (Kopie von `config/remediation-form.example.yml`). Nicht gesetzte Felder erscheinen als leere Felder zum Ausfüllen. Bearbeiten Sie die Formulardateien nicht direkt: Sie werden bei jeder Berichtserstellung neu geschrieben.
 
 ## 7. Rollback
 

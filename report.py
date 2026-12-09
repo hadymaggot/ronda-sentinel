@@ -28,6 +28,7 @@ import capacity_report as CAP
 import glossary
 import i18n
 import remediation as R
+import remediation_form as RF
 import stack as STACK
 from i18n import T
 
@@ -88,32 +89,41 @@ def norm(module, title, status, evidence, passed, override_sev=None, cve=None,
     }
 
 
+# Result file of each kit runner and the module name its findings carry.
+RUNNER_FILES = (("authz.json", "authz-matrix"),
+                ("upload.json", "upload-safety"),
+                ("mass_assignment.json", "mass-assignment"),
+                ("auth_policy.json", "auth-policy"),
+                ("client_leak.json", "client-leak"),
+                ("cors.json", "cors"),
+                ("open_redirect.json", "open-redirect"),
+                ("webstack.json", "webstack"),
+                ("injection.json", "injection"),
+                ("cookie_flags.json", "cookie-flags"),
+                ("response_leak.json", "response-leak"),
+                ("openapi_coverage.json", "openapi-coverage"),
+                ("ratelimit.json", "ratelimit"),
+                ("session_mgmt.json", "session-mgmt"),
+                ("captcha.json", "captcha"),
+                ("jwt.json", "jwt"),
+                ("ssrf.json", "ssrf"),
+                ("role_escalation.json", "role-escalation"),
+                ("bola.json", "bola"),
+                ("llm_injection.json", "llm-injection"),
+                ("load.json", "load"),
+                ("headers.json", "headers"))
+# Every result file per module name, used to tell whether a module was run again (remediation form).
+MODULE_FILES = {module: [name] for name, module in RUNNER_FILES}
+MODULE_FILES.update({"zap": ["zap-baseline.json", "zap-api.json", "zap-full.json"], "trivy-cve": ["trivy.json"],
+                     "gitleaks": ["gitleaks.json"], "semgrep": ["semgrep.json"], "testssl": ["testssl.json"],
+                     "recon": ["recon.json"]})
+
+
 def collect(d: Path):
     findings = []
 
     # --- kit runners ---
-    for name, module in (("authz.json", "authz-matrix"),
-                        ("upload.json", "upload-safety"),
-                        ("mass_assignment.json", "mass-assignment"),
-                        ("auth_policy.json", "auth-policy"),
-                        ("client_leak.json", "client-leak"),
-                        ("cors.json", "cors"),
-                        ("open_redirect.json", "open-redirect"),
-                        ("webstack.json", "webstack"),
-                        ("injection.json", "injection"),
-                        ("cookie_flags.json", "cookie-flags"),
-                        ("response_leak.json", "response-leak"),
-                        ("openapi_coverage.json", "openapi-coverage"),
-                        ("ratelimit.json", "ratelimit"),
-                        ("session_mgmt.json", "session-mgmt"),
-                        ("captcha.json", "captcha"),
-                        ("jwt.json", "jwt"),
-                        ("ssrf.json", "ssrf"),
-                        ("role_escalation.json", "role-escalation"),
-                        ("bola.json", "bola"),
-                        ("llm_injection.json", "llm-injection"),
-                        ("load.json", "load"),
-                        ("headers.json", "headers")):
+    for name, module in RUNNER_FILES:
         data = load(d / name)
         if not data:
             continue
@@ -1136,7 +1146,13 @@ def main():
             (d / name).unlink(missing_ok=True)
 
     failed = sum(1 for f in findings if not f["passed"])
+    target_name, base_url = read_target()
+    form = RF.generate(d, findings, group_alerts([f for f in findings if not f["passed"]]), ver, MODULE_FILES,
+                       lambda sev: sev.capitalize(), target_name, base_url, report_meta()["org"], targets_path().parent.parent,
+                       targets=cfg)
     print(f"Laporan: {d/'laporan.html'} & {d/'laporan.md'} & {d/'laporan-slides.html'}" + capacity_files)
+    if form:
+        print(f"Formulir perbaikan: {form[1]} & {form[0]}")
     print(f"Versi dokumen: {versions}")
     needs_action = C.bad(failed) if failed else C.good(failed)
     print(f"Total {len(findings)} item, {needs_action} perlu tindak lanjut, {len(cves)} CVE.")

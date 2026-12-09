@@ -67,7 +67,7 @@ Jalankan dengan `python audit.py --project my-app <modul>`. `all` menjalankan se
 - Kolom "*Credentials* wajib?": ✅ modul tidak berjalan tanpa akun uji. ❌ tidak wajib; pada modul yang dapat menggunakan *login*, *credentials* bersifat opsional dan memperluas cakupan.
 - Kolom "Mode": "Pasif" hanya membaca respons biasa (GET, banner, *header*, analisis statis). "Aktif, baca saja" mengirim input uji yang menyerupai serangan tanpa mengubah data target. "Aktif, dapat menulis" dan "Aktif, menulis data" dapat membuat atau mengubah data di target; modul bertanda *rollback* otomatis dipulihkan sebagai fase terakhir, modul lain membersihkan sendiri melalui `cleanup` atau menghapus akun ujinya.
 
-Perintah lain: `init`, `report`, `rollback`, `clean`. Daftar lengkap: `python audit.py --help`. Hasil scanner tetap perlu diverifikasi; celah logika bisnis hanya terdeteksi jika test-nya ditulis untuk kasus itu.
+Perintah lain: `init`, `report`, `baseline`, `rollback`, `clean`. Daftar lengkap: `python audit.py --help`. Hasil scanner tetap perlu diverifikasi; celah logika bisnis hanya terdeteksi jika test-nya ditulis untuk kasus itu.
 
 ## Perintah dan argumen
 
@@ -99,11 +99,12 @@ Bentuk umum: `python audit.py [opsi global] <perintah> [argumen]`. Opsi global b
 | `scope [host\|URL]` | Tanpa argumen: menampilkan scope aktif. Dengan host atau URL: menjawab *in scope* atau *out of scope* (kode keluar 1). |
 | `report` | Menyusun report dari semua hasil di `reports/`. |
 | `rollback` | Memulihkan target dari jurnal *rollback*. |
-| `clean` | Menghapus berkas di `reports/`; `versi-dokumen.json` dipertahankan. |
+| `baseline` | Membekukan temuan laporan saat ini sebagai baseline formulir perbaikan (hasil uji awal), lalu menyusun ulang report. |
+| `clean` | Menghapus berkas di `reports/`; `versi-dokumen.json` dan `baseline.json` dipertahankan. |
 
 Perintah `install` hanya ada di wrapper: `.\audit.ps1 install` atau `make install` menjalankan `pip install -r requirements.txt`. Target `make` lain: `audit`, `zap-api`, `zap-full`, `init PROJECT=<nama> MODULES=<a,b>`.
 
-**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) dan uji kapasitas (`laporan-kapasitas.html`, `laporan-kapasitas.md`, hanya bila `load` dijalankan). Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/versi-dokumen.json`.
+**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) dan uji kapasitas (`laporan-kapasitas.html`, `laporan-kapasitas.md`, hanya bila `load` dijalankan). Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/versi-dokumen.json`. Bila ada temuan, `report` juga menulis formulir perbaikan (`formulir-perbaikan.html`, `formulir-perbaikan.md`): status tiap temuan (Diperbaiki, Dalam Proses, Risiko Diterima) dan hasil verifikasinya dihitung dari uji ulang, sedangkan identitas, uraian perbaikan, dan bukti diambil dari config (`config/remediation-form.example.yml`) atau dibiarkan kosong untuk dilengkapi.
 
 **Environment variable**
 

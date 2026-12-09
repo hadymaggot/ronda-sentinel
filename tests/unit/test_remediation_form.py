@@ -1,0 +1,170 @@
+"""Unit tests for the remediation form: baseline, computed statuses, config, output files."""
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+
+def _load(name, rel):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+RP = _load("report_rf_t", "report.py")
+RF = RP.RF
+
+SOLVABLE = {"check": "ketangguhan captcha terhadap solver otomatis", "status": 200, "ok": False,
+            "kind": "captcha-solvable", "note": "lolos 10 dari 10", "url": "POST http://t/api/captcha/verify"}
+PASSED = {**SOLVABLE, "ok": True, "status": None, "note": "Solver otomatis gagal"}
+LIMIT_FAIL = {"check": "batas percobaan per tantangan captcha", "status": 422, "ok": False,
+              "kind": "captcha-no-attempt-limit", "note": "tidak dibatalkan", "url": ""}
+
+
+def _write(d, rows, stamp, name="captcha.json", module="captcha"):
+    p = d / name
+    p.write_text(json.dumps({"module": module, "failures": sum(not r["ok"] for r in rows), "results": rows}),
+                 encoding="utf-8")
+    os.utime(p, (stamp, stamp))
+
+
+def _build(d, version="2", project=None):
+    findings = RP.collect(d)
+    alerts = RP.group_alerts([f for f in findings if not f["passed"]])
+    return RF.generate(d, findings, alerts, version, RP.MODULE_FILES, lambda s: s.capitalize(),
+                       "demo-app", "https://demo.test", "Tester Org", project or d.parent)
+
+
+def _rows(d):
+    base = RF.load_baseline(d)
+    findings = RP.collect(d)
+    alerts = RP.group_alerts([f for f in findings if not f["passed"]])
+    cfg = RF.load_config(d.parent)
+    return {r["kind"]: r for r in RF.build_rows(d, base, alerts, findings, cfg, RP.MODULE_FILES, "3")}
+
+
+def _setup(tmp_path):
+    d = tmp_path / "reports"
+    d.mkdir()
+    _write(d, [SOLVABLE], 1_000_000)
+    paths = _build(d, "1")
+    return d, paths
+
+
+def test_first_build_freezes_baseline_and_writes_form(tmp_path):
+    d, paths = _setup(tmp_path)
+    base = RF.load_baseline(d)
+    assert base["version"] == "1" and base["alerts"][0]["kind"] == "captcha-solvable"
+    assert [p.name for p in paths] == [RF.FORM_MD, RF.FORM_HTML]
+    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    assert "Dalam Proses" in md and RF.PLACEHOLDER_FIX in md and RF.PLACEHOLDER_EVIDENCE_FIX in md
+
+
+def test_fixed_only_after_the_module_was_run_again(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [PASSED], 1_000_000)                     # same write time: not a retest
+    assert _rows(d)["captcha-solvable"]["status"] == RF.IN_PROGRESS
+    assert "Belum diuji ulang" in _rows(d)["captcha-solvable"]["verification"]
+    _write(d, [PASSED], 2_000_000)                     # rerun after the baseline, finding gone
+    row = _rows(d)["captcha-solvable"]
+    assert row["status"] == RF.FIXED and "captcha" in row["verification"] and "1 cek" in row["verification"]
+
+
+def test_still_failing_stays_in_progress_and_new_findings_are_listed(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [SOLVABLE, LIMIT_FAIL], 2_000_000)
+    rows = _rows(d)
+    assert rows["captcha-solvable"]["status"] == RF.IN_PROGRESS
+    assert "masih menemukan 1 instance" in rows["captcha-solvable"]["verification"]
+    assert "setelah baseline" in rows["captcha-no-attempt-limit"]["verification"]
+
+
+def test_config_accepts_risk_and_fills_text_but_cannot_mark_fixed(tmp_path):
+    d, _ = _setup(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "evidence.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    (tmp_path / "config" / RF.CONFIG_NAME).write_text(
+        "owner: Demo Org\nenvironment: staging\nnumber: 12/PER/2026\n"
+        "assessment: {name: Security Assessment, number: 7/LAP/2026, start: 2026-03-02, end: 2026-03-06}\n"
+        "signature: {place: Jakarta, name: Budi}\n"
+        "findings:\n  captcha-solvable: {status: accepted, fix: Kompensasi rate limit, evidence: {fix: evidence.png}}\n"
+        "  captcha-no-attempt-limit: {status: fixed}\n", encoding="utf-8")
+    _write(d, [SOLVABLE, LIMIT_FAIL], 2_000_000)
+    rows = _rows(d)
+    assert rows["captcha-solvable"]["status"] == RF.ACCEPTED
+    assert rows["captcha-no-attempt-limit"]["status"] == RF.IN_PROGRESS     # "fixed" cannot be typed
+    _build(d, "3")
+    html = (d / RF.FORM_HTML).read_text(encoding="utf-8")
+    assert "Demo Org" in html and "12/PER/2026" in html and "☒ <i>Staging</i>" in html
+    assert "Kompensasi rate limit" in html and "data:image/png;base64," in html
+    assert "2 Maret 2026" in html and "Jakarta" in html and "Budi" in html
+    assert "Risiko Diterima" in html
+
+
+def test_no_findings_no_form_and_stale_form_removed(tmp_path):
+    d = tmp_path / "reports"
+    d.mkdir()
+    (d / RF.FORM_MD).write_text("old", encoding="utf-8")
+    _write(d, [PASSED], 1_000_000)
+    assert _build(d, "1") == []
+    assert not (d / RF.FORM_MD).exists() and RF.load_baseline(d) is None
+
+
+def test_all_fixed_summary(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [PASSED], 2_000_000)
+    _build(d, "2")
+    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    assert "Seluruh temuan pada demo-app telah ditindaklanjuti oleh Tester Org." in md
+    assert "| Captcha dapat dipecahkan otomatis | Medium | Diperbaiki |" in md
+
+
+def test_english_form(tmp_path, monkeypatch):
+    monkeypatch.setenv("SAK_LANG", "en")
+    RP.i18n.reset_cache()
+    try:
+        d, _ = _setup(tmp_path)
+        md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+        assert "REMEDIATION RESULTS" in md and "In progress" in md
+    finally:
+        monkeypatch.delenv("SAK_LANG")
+        RP.i18n.reset_cache()
+
+
+def test_clean_keeps_baseline():
+    src = (ROOT / "audit.py").read_text(encoding="utf-8")
+    assert '"baseline.json"' in src and "def mod_baseline" in src
+
+
+def test_details_filled_from_existing_config(tmp_path):
+    targets = {"name": "demo-app", "base_url": "https://10.1.2.3", "report": {"owner": "Demo Org"}}
+    assert RF.ip_from_targets(targets) == "10.1.2.3"
+    assert RF.ip_from_targets({"base_url": "https://app.example.test"}) == ""      # no DNS lookup
+    assert RF.environment_from_targets({"base_url": "https://dev.example.test"}) == "development"
+    assert RF.environment_from_targets({"base_url": "https://staging-app.example.test"}) == "staging"
+    assert RF.environment_from_targets({"base_url": "https://app.example.test", "environment": "Production"}) == "production"
+    assert RF.environment_from_targets({"base_url": "https://devices.example.test"}) == ""
+    base = {"stamps": {"a.json": 1_700_000_000, "b.json": 1_700_300_000}}
+    meta = RF.form_meta({}, "", "", "Tester Org", RF.dt.datetime(2026, 12, 9), targets,
+                        {"approver": "Budi"}, base)
+    assert meta["system"] == "demo-app" and meta["url"] == "https://10.1.2.3" and meta["ip"] == "10.1.2.3"
+    assert meta["owner"] == "Demo Org" and meta["signer_org"] == "Demo Org" and meta["signer_name"] == "Budi"
+    day = lambda ts: RF.dt.datetime.fromtimestamp(ts).date().isoformat()   # local time zone, like the form
+    assert meta["assessment_start"] == day(1_700_000_000) and meta["assessment_end"] == day(1_700_300_000)
+    assert meta["fixed_by"] == "Tester Org"
+    # remediation-form.yml always wins over the derived values
+    over = RF.form_meta({"ip": "192.0.2.1", "signature": {"name": "Ani"}}, "", "", "", RF.dt.datetime(2026, 12, 9),
+                        targets, {"approver": "Budi"}, base)
+    assert over["ip"] == "192.0.2.1" and over["signer_name"] == "Ani"
+
+
+def test_load_plan_approver_is_read_from_project(tmp_path):
+    (tmp_path / "tests" / "load").mkdir(parents=True)
+    (tmp_path / "tests" / "load" / "load.yml").write_text("plan: {approver: Budi}\n", encoding="utf-8")
+    assert RF.load_plan(tmp_path) == {"approver": "Budi"}
+    assert RF.load_plan(tmp_path / "none") == {}
