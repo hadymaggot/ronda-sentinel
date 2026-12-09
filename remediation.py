@@ -562,6 +562,63 @@ KB = {
         ],
         "references": ["RFC 8725 JWT Best Current Practices", "OWASP JWT Cheat Sheet", "CWE-613"],
     },
+    "captcha-not-enforced": {
+        "description": "Endpoint yang seharusnya dilindungi captcha memproses request tanpa token "
+                     "captcha atau dengan token palsu; captcha tidak ditegakkan di sisi server.",
+        "impact": "Kontrol anti-otomatisasi gugur pada endpoint tersebut: bot dapat melakukan "
+                  "brute force login, pendaftaran massal, atau banjir email reset tanpa captcha.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood tinggi (cukup tidak mengirim token) x Impact sedang (diredam "
+                          "rate limit dan lockout bila ada).",
+        "recommendation": [
+            "Wajibkan token captcha di validasi sisi server untuk setiap endpoint rawan "
+            "otomatisasi (login, pendaftaran, lupa password, klaim akun).",
+            "Periksa captcha sebelum logika lain (kredensial, pengiriman email) dan tolak "
+            "dengan pesan generik.",
+            "Pastikan bypass captcha untuk pengembangan tidak dapat aktif di production.",
+        ],
+        "references": ["OWASP ASVS V2.2.1 / V11.1.4 Anti-automation",
+                       "OWASP Automated Threats (OAT-007, OAT-019)", "CWE-799, CWE-307"],
+    },
+    "captcha-no-attempt-limit": {
+        "description": "Satu tantangan captcha dapat dijawab berulang kali tanpa dibatalkan, atau "
+                     "jawaban yang salah diterima.",
+        "impact": "Jawaban captcha (mis. posisi slider) dapat ditebak secara brute force, sehingga "
+                  "captcha dapat dilewati tanpa interaksi manusia.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood sedang (perlu banyak tebakan) x Impact sedang (kontrol "
+                          "anti-otomatisasi gugur).",
+        "recommendation": [
+            "Batalkan tantangan setelah sedikit percobaan gagal (mis. 3 sampai 5) dan wajibkan "
+            "tantangan baru.",
+            "Simpan penghitung percobaan secara atomik di server (mis. Redis INCR) dengan TTL.",
+            "Buat token hasil verifikasi sekali pakai, berumur pendek, dan terikat ke klien.",
+        ],
+        "references": ["OWASP ASVS V11.1.4", "OWASP Automated Threats (OAT-009 CAPTCHA Defeat)",
+                       "CWE-307, CWE-804"],
+    },
+    "captcha-solvable": {
+        "description": "Tantangan captcha dapat dipecahkan otomatis oleh skrip sederhana (mis. "
+                     "pencocokan templat potongan puzzle terhadap gambar latar ditambah lintasan "
+                     "geser sintetis) tanpa interaksi manusia.",
+        "impact": "Captcha tidak lagi membedakan manusia dari bot: brute force login, pendaftaran "
+                  "massal, atau banjir email tetap dapat diotomatisasi dengan biaya rendah.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood tinggi (solver murah dan andal) x Impact sedang (kontrol "
+                          "anti-otomatisasi gugur, diredam rate limit dan lockout bila ada).",
+        "recommendation": [
+            "Ganti captcha buatan sendiri dengan layanan teruji yang menilai sinyal klien dan "
+            "risiko (Cloudflare Turnstile, hCaptcha, reCAPTCHA).",
+            "Bila tetap memakai slider: tambahkan derau dan distorsi pada gambar, beberapa umpan "
+            "lubang palsu, serta bentuk potongan yang bervariasi agar pencocokan templat gagal.",
+            "Jangan mengandalkan analisis lintasan geser sebagai satu-satunya pembeda; lintasan "
+            "dapat disintesis.",
+            "Pertahankan lapisan lain: rate limit per IP dan per akun, lockout bertahap, serta "
+            "deteksi anomali.",
+        ],
+        "references": ["OWASP Automated Threats (OAT-009 CAPTCHA Defeat)", "OWASP ASVS V11.1.4",
+                       "CWE-804"],
+    },
     "captcha-answer-leak": {
         "description": "Response tantangan captcha expose jawabannya (kunci jawaban, atau offset "
                      "posisi pada SVG/gambar), sehingga captcha dapat dilewati secara otomatis "
@@ -735,6 +792,25 @@ KB = {
             "Periksa log server untuk penyebab 500 dan tambahkan uji regresinya.",
         ],
         "references": ["OWASP API8:2023 Security Misconfiguration", "CWE-755, CWE-209"],
+    },
+    "gateway-upstream-error": {
+        "description": "Operasi yang ada di spesifikasi OpenAPI dijawab 502/503/504 oleh reverse "
+                     "proxy: rute belum didaftarkan di gateway, atau gateway meneruskannya ke "
+                     "upstream yang tidak tersedia.",
+        "impact": "Fitur yang bergantung pada endpoint tersebut tidak dapat dipakai lewat gateway, "
+                  "dan rute fallback yang mengarah ke upstream tak tersedia menandakan konfigurasi "
+                  "proxy yang usang.",
+        "severity": "Low",
+        "severity_basis": "Masalah ketersediaan dan konfigurasi; tidak membuka akses atau data.",
+        "recommendation": [
+            "Daftarkan prefiks rute yang hilang di aturan router gateway (mis. label Traefik "
+            "`PathPrefix`) atau hapus rutenya dari service bila memang tidak dipakai.",
+            "Hapus fallback proxy ke host yang tidak ada; path API yang tidak dikenal sebaiknya "
+            "dijawab 404.",
+            "Tambahkan uji kontrak yang memeriksa setiap operasi di spesifikasi dapat dijangkau "
+            "lewat gateway.",
+        ],
+        "references": ["OWASP API8:2023 Security Misconfiguration", "OWASP API9:2023 Improper Inventory Management", "CWE-16"],
     },
     "spec-mismatch": {
         "description": "Spesifikasi OpenAPI tidak akurat terhadap perilaku nyata: operasi tidak "
@@ -1002,6 +1078,8 @@ def classify(module: str, title: str) -> str:
             return "no-rate-limit"
         return "weak-lockout"
     if module == "openapi-coverage":
+        if "tidak diteruskan gateway" in j:
+            return "gateway-upstream-error"
         if "error server" in j:
             return "anon-server-error"
         if "tak akurat" in j or "spesifikasi" in j and "dilindungi" not in j:

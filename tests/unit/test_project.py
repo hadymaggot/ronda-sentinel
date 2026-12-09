@@ -2,6 +2,7 @@
 author metadata. No network or Docker."""
 import importlib.util
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -101,6 +102,48 @@ def test_init_creates_structure_without_overwriting(tmp_path, capsys):
     t.write_text("name: milik-saya\n", encoding="utf-8")
     assert AU.mod_init("authz") == 0
     assert t.read_text(encoding="utf-8") == "name: milik-saya\n"           # not overwritten
+
+
+def test_init_copies_env_and_ignores_it(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / ".gitignore").write_text("node_modules/", encoding="utf-8")       # no trailing newline
+    AU.set_project(proj)
+    assert AU.mod_init("") == 0
+    assert (proj / ".env").read_text(encoding="utf-8") == (AU.ROOT / "config" / "env.example").read_text(encoding="utf-8")
+    assert (proj / "config" / "remediation-form.yml").exists()
+    lines = (proj / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert lines == ["node_modules/", ".env"]
+    (proj / ".env").write_text("SECRET=1\n", encoding="utf-8")
+    assert AU.mod_init("") == 0                                                  # idempotent
+    assert (proj / ".gitignore").read_text(encoding="utf-8").splitlines() == lines
+    assert (proj / ".env").read_text(encoding="utf-8") == "SECRET=1\n"          # never overwritten
+
+
+def test_existing_project_env_gets_ignored_on_any_command(tmp_path, monkeypatch):
+    proj = tmp_path / "old"
+    proj.mkdir()
+    (proj / ".env").write_text("SECRET=1\n", encoding="utf-8")
+    monkeypatch.setattr(AU, "mod_report", lambda: 0)
+    AU.main(["--project", str(proj), "report"])
+    assert ".env" in (proj / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_env_ignore_is_verified_with_git(tmp_path):
+    repo = tmp_path / "app"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    proj = repo / "audit"
+    assert AU.ensure_env_ignored(proj) == ""
+    r = subprocess.run(["git", "-C", str(proj), "check-ignore", "-q", ".env"])
+    assert r.returncode == 0
+    (repo / ".gitignore").write_text("!audit/.env\n", encoding="utf-8")         # negation in a parent folder
+    (proj / ".gitignore").unlink()
+    (proj / ".gitignore").write_text("other\n", encoding="utf-8")
+    assert AU.ensure_env_ignored(proj) == ""                                     # own rule is added again
+    (proj / ".gitignore").write_text(".env\n!.env\n", encoding="utf-8")
+    assert "tidak diabaikan git" in AU.ensure_env_ignored(proj)
 
 
 def test_init_rejects_unknown_module_and_kit_folder(tmp_path):

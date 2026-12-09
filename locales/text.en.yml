@@ -40,6 +40,9 @@ text:
   Secret JWT lemah dapat ditebak: Weak JWT secret can be guessed
   Konfigurasi JWT tidak aman: Insecure JWT configuration
   Captcha expose jawabannya di response: Captcha exposes its answer in the response
+  Captcha tidak ditegakkan di sisi server: Captcha not enforced on the server side
+  Tantangan captcha tanpa batas percobaan: Captcha challenge without an attempt limit
+  Captcha dapat dipecahkan otomatis: Captcha can be solved automatically
   Session lain tidak dicabut setelah ganti password: Other sessions are not revoked after a password change
   Logout tidak mencabut session di server: Logout does not revoke the session on the server
   Password lama masih diterima setelah penggantian: Old password still accepted after the change
@@ -51,6 +54,7 @@ text:
   Endpoint terbuka tanpa autentikasi (perlu ditinjau): Endpoint open without authentication (needs review)
   Spesifikasi OpenAPI tidak akurat terhadap perilaku nyata: OpenAPI specification does not match the real behavior
   Error server (5xx) pada request anonim: Server error (5xx) on an anonymous request
+  Rute API tidak diteruskan gateway (502/503/504): API route not forwarded by the gateway (502/503/504)
   Data sensitif exposed di response API: Sensitive data exposed in an API response
   Response verbose/debug expose detail implementasi: Verbose/debug response exposes implementation details
   Alamat/hostname internal exposed di response: Internal address/hostname exposed in a response
@@ -167,3 +171,59 @@ text:
   : "With partial information, namely test accounts per role and/or the API specification, so authenticated access and authorization between roles are tested as well."
   ? "Dengan akses ke source code dan dependency; analisis statis (SAST, SCA, secret scan) menemukan kelemahan yang tidak terlihat dari luar."
   : "With access to the source code and dependencies; static analysis (SAST, SCA, secret scan) finds weaknesses that are not visible from outside."
+  "Diperbaiki": "Fixed"
+  "Dalam Proses": "In progress"
+  "Risiko Diterima": "Risk accepted"
+  "Kerentanan telah ditindaklanjuti dengan perbaikan teknis sesuai rekomendasi pada laporan hasil pengujian keamanan.": "The vulnerability has been addressed with a technical fix in line with the recommendation in the security test report."
+  "Kerentanan sedang dalam tahap perbaikan dan belum sepenuhnya diselesaikan.": "The vulnerability is being fixed and has not been fully resolved yet."
+  "Kerentanan tidak diperbaiki dengan pertimbangan tertentu, seperti dampak terhadap operasional sistem, atau risiko yang dinilai masih dapat diterima.": "The vulnerability is not fixed for specific reasons, such as the impact on system operations, or because the risk is considered acceptable."
+  "[Isi uraian perbaikan teknis yang dilakukan]": "[Describe the technical fix that was made]"
+  "[Tempelkan tangkapan layar bukti perbaikan]": "[Paste a screenshot of the fix]"
+  "[Tempelkan tangkapan layar hasil pengujian ulang]": "[Paste a screenshot of the retest result]"
+  "Pengujian terakhir (laporan versi {ver}) masih menemukan {n} instance: {titles}": "The latest test (report version {ver}) still finds {n} instance(s): {titles}"
+  ", dan {n} lainnya": ", and {n} more"
+  "Temuan ini muncul setelah baseline.": "This finding appeared after the baseline."
+  "Pengujian ulang modul {mods} pada {date} (laporan versi {ver}) tidak lagi menemukan temuan ini; {n} cek pada modul tersebut lolos.": "The retest of module {mods} on {date} (report version {ver}) no longer finds this issue; {n} checks in that module passed."
+  "Belum diuji ulang setelah baseline (laporan versi {ver}); jalankan ulang modul {mods}.": "Not retested since the baseline (report version {ver}); run module {mods} again."
+  "Laporan Perbaikan Hasil Uji Keamanan": "Security Test Remediation Report"
+  "pengujian keamanan (security assessment)": "a security assessment"
+  "Mengetahui,": "Acknowledged by,"
+  "[Nama PIC pemilik sistem]": "[Name of the system owner's person in charge]"
+  "Nomor": "Number"
+  "Laporan ini disusun sebagai tindak lanjut atas pelaksanaan {name}{number} pada {owner} untuk mengidentifikasi kerentanan keamanan sistem elektronik": "This report follows up on {name}{number} at {owner} to identify security vulnerabilities of the electronic system"
+  "sesuai dengan {basis}": "in accordance with {basis}"
+  "Pada {start} s/d {end}": "From {start} to {end}"
+  "Pada {start}": "On {start}"
+  "Sebelumnya": "Previously"
+  "{when} telah dilaksanakan {name} pada sistem elektronik milik {owner}. Berikut adalah hasil perbaikan terhadap temuan yang teridentifikasi:": "{when}, {name} was carried out on the electronic system owned by {owner}. The remediation results for the identified findings are as follows:"
+  " oleh {who}": " by {who}"
+  "Seluruh temuan pada {system} telah ditindaklanjuti{who}.": "All findings in {system} have been addressed{who}."
+  "{fixed} dari {total} temuan pada {system} telah diperbaiki{who}; sisanya masih dalam proses atau risikonya diterima.": "{fixed} of {total} findings in {system} have been fixed{who}; the rest are in progress or their risk is accepted."
+  "Verifikasi dilakukan melalui pengujian ulang dengan Security Audit Kit sebagaimana dimuat dalam laporan pengujian keamanan versi {ver}.": "Verification was done by retesting with Security Audit Kit, as recorded in security test report version {ver}."
+  "Tanggal": "Date"
+  "Pemilik sistem": "System owner"
+  "Versi laporan pengujian": "Test report version"
+  "PENDAHULUAN": "INTRODUCTION"
+  "Dasar Pelaksanaan": "Basis"
+  "Keterangan Hasil Perbaikan": "Remediation status legend"
+  "Keterangan hasil perbaikan berupa status terhadap temuan diklasifikasikan sebagai berikut:": "The remediation result of each finding is classified with the following statuses:"
+  "HASIL PERBAIKAN": "REMEDIATION RESULTS"
+  "Alamat URL": "URL"
+  "Alamat IP": "IP address"
+  "Temuan Kerentanan": "Vulnerability finding"
+  "Tingkat Kerentanan": "Severity"
+  "Keterangan": "Status"
+  "RINCIAN PERBAIKAN KERENTANAN": "VULNERABILITY REMEDIATION DETAILS"
+  "Berikut adalah rincian dan cara pemilik sistem elektronik untuk menutup celah kerentanan hasil pengujian.": "The following describes how the owner of the electronic system closed the vulnerabilities found in the test."
+  "Temuan {n}: {name} ({sev})": "Finding {n}: {name} ({sev})"
+  "Status": "Status"
+  "Uraian perbaikan": "Fix description"
+  "Hasil verifikasi": "Verification result"
+  "Bukti 1 – Perbaikan": "Evidence 1 – Fix"
+  "Bukti 2 – Pengujian ulang": "Evidence 2 – Retest"
+  "PENUTUP": "CLOSING"
+  "Bersama laporan ini kami sampaikan perbaikan hasil pengujian keamanan pada sistem elektronik milik {owner}.": "With this report we submit the remediation of the security test results for the electronic system owned by {owner}."
+  "{when} telah dilaksanakan {name} pada sistem elektronik {system}. Berikut adalah hasil perbaikan terhadap temuan yang teridentifikasi:": "{when}, {name} was carried out on the electronic system {system}. The remediation results for the identified findings are as follows:"
+  "Seluruh {total} temuan pada {system} masih dalam proses perbaikan atau risikonya diterima; status diperbarui otomatis setiap kali modul terkait diuji ulang.": "All {total} findings in {system} are still being fixed or their risk is accepted; the status is updated automatically each time the related module is retested."
+  "Bersama laporan ini kami sampaikan perbaikan hasil pengujian keamanan pada sistem elektronik {system}.": "With this report we submit the remediation of the security test results for the electronic system {system}."
+  "Sistem elektronik": "Electronic system"

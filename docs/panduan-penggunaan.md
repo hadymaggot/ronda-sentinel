@@ -112,6 +112,17 @@ $env:AUTHZ_ADMIN_PASS = "..."
 Baris pertama untuk Linux/macOS, baris kedua untuk Windows PowerShell.
 Untuk ZAP di balik *login*, set `ZAP_AUTH_HEADER` berisi `Authorization: Bearer <token>`.
 
+Agar tidak mengetik ulang, `init` menyalin `config/env.example` menjadi `.env` di folder proyek; isi nilainya tanpa tanda kutip. Sebelum menyalin, `init` mencantumkan `.env` di `.gitignore` folder proyek dan, bila folder itu berada di dalam repo git, memeriksanya dengan `git check-ignore`. Bila `.env` ternyata tidak diabaikan (mis. ada aturan negasi atau berkas sudah ter-commit), `init` menampilkan peringatan; perbaiki dulu sebelum mengisi kredensial. Pemeriksaan `.gitignore` yang sama dijalankan setiap kali `audit.py --project` dipakai dan `.env` sudah ada, sehingga proyek lama ikut terlindungi; `.gitignore` yang sudah ada hanya ditambah satu baris `.env`, dan dibuat baru bila belum ada.
+`audit.py` tidak membaca `.env` sendiri, jadi muat berkas itu ke sesi terminal sebelum audit:
+
+```
+set -a; . projects/<name>/.env; set +a
+```
+
+```
+Get-Content projects\<name>\.env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+```
+
 ### Autentikasi
 
 | Mode | Isi config |
@@ -152,7 +163,7 @@ python audit.py all
 | `openapi-coverage` | Operasi yang dideklarasikan terlindungi tetapi terbuka tanpa *login* | Target hidup, config |
 | `ratelimit` | *Rate limit*, *lockout* akun, enumerasi akun; memakai akun uji sekali pakai | Target hidup, config |
 | `session-mgmt` | Pencabutan *session* saat *logout* dan ganti *password*; akun uji sekali pakai | Target hidup, config |
-| `captcha` | Analisis statis tantangan captcha: apakah *response* membocorkan jawaban | Target hidup, config |
+| `captcha` | Deteksi jenis captcha, kebocoran jawaban di *response*; opsional uji *solver* otomatis (`solve`), batas percobaan (`attempt_limit`), dan penegakan di sisi server (`enforcement`) | Target hidup, config |
 | `jwt` | Kelemahan JWT: alg none, exp hilang, *secret* lemah, *token* palsu | Target hidup, config |
 | `ssrf` | SSRF melalui listener canary lokal | Target hidup, config |
 | `role-escalation` | Pemberian *role* di atas kewenangan aktor melalui pembuatan dan perubahan akun; akun uji dihapus | Target hidup, config |
@@ -162,6 +173,7 @@ python audit.py all
 | `recon` | OSINT *subdomain*; fase aktif (port scan, nuclei) hanya bila diaktifkan | Tool recon terpasang, config opsional |
 | `report` | Merangkai hasil di `reports/` menjadi laporan | Hasil scan |
 | `rollback` | Memulihkan aksi destruktif dari jurnal | Jurnal *rollback* |
+| `baseline` | Membekukan temuan saat ini sebagai baseline formulir perbaikan | Hasil scan |
 | `clean` | Menghapus berkas di `reports/` | - |
 
 - `all` menjalankan `headers`, `deps`, `zap baseline`, semua modul yang config-nya ada, dan `recon` bila `recon.yml` ada. Lalu `all` menyusun laporan dan menjalankan *rollback*.
@@ -180,6 +192,7 @@ Setelah `report` atau `all`, hasil ada di `reports/`:
 | `laporan.md` | Isi yang sama dalam Markdown |
 | `laporan-slides.html` | Slide deck mandiri untuk paparan ke stakeholder; navigasi panah kiri/kanan |
 | `laporan-kapasitas.html`, `laporan-kapasitas.md` | Laporan uji kapasitas (modul `load`), terpisah dari laporan pentest; hanya ada bila uji kapasitas dijalankan |
+| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Formulir perbaikan: status tiap temuan setelah uji ulang; hanya ada bila ada temuan (lihat di bawah) |
 | `evidence/` | Screenshot bukti (mis. dari `clientleak`); sertakan saat laporan dibagikan |
 
 Severity: Critical, High, Medium, Low, Info. Bagian Kontrol yang Lolos (PASS) berisi pemeriksaan yang berperilaku benar, sebagai bukti cakupan, bukan temuan.
@@ -192,6 +205,15 @@ Cara memakai temuan:
 4. Kunci temuan agar tidak muncul kembali (bagian 10).
 
 Contoh keluaran: [contoh-laporan.md](contoh-laporan.md) dan [contoh-laporan.html](contoh-laporan.html).
+
+### Formulir perbaikan
+
+Setiap kali laporan disusun dan ada temuan, kit juga menulis `formulir-perbaikan.html` dan `formulir-perbaikan.md`: pendahuluan, tabel hasil perbaikan, rincian per temuan (status, uraian perbaikan, hasil verifikasi, bukti perbaikan, bukti uji ulang), dan blok tanda tangan. Bila tidak ada temuan sama sekali, formulir tidak dibuat.
+
+- **Baseline.** Temuan pertama kali dibekukan otomatis di `reports/baseline.json`. Setelah pengujian awal lengkap, jalankan `python audit.py --project <nama> baseline` agar seluruh temuan awal menjadi acuan. `clean` mempertahankan berkas ini.
+- **Status dihitung, bukan diketik.** Temuan baseline menjadi *Diperbaiki* hanya bila modulnya sudah dijalankan ulang setelah baseline dan temuan itu tidak muncul lagi. Temuan yang masih muncul atau belum diuji ulang berstatus *Dalam Proses*. Pemilik sistem dapat menandai `status: accepted` (*Risiko Diterima*); status *Diperbaiki* tidak dapat diisi lewat config. Temuan yang muncul setelah baseline ikut dicantumkan.
+- **Isian otomatis dari config yang ada.** Nama sistem dan URL dari `targets.yml`; alamat IP bila tertulis di `base_url` atau `tls_host`; *environment* dari `environment` di `targets.yml` atau label dev/staging/prod di nama host; pemilik sistem dari `report.owner`; pelaksana perbaikan dari `report.organization`; penanda tangan dari `plan.approver` pada config uji kapasitas; tanggal pelaksanaan dari waktu hasil uji yang dibekukan di baseline.
+- **Isian lain** (nomor dokumen, dasar pelaksanaan, uraian perbaikan, gambar bukti) diambil dari `projects/<nama>/config/remediation-form.yml` (salin dari `config/remediation-form.example.yml`). Yang tidak diisi tampil sebagai kotak kosong untuk dilengkapi. Jangan menyunting berkas formulir secara langsung: berkas itu ditulis ulang setiap kali laporan disusun.
 
 ## 7. *Rollback*
 
@@ -277,7 +299,7 @@ bounty:
 
 - `in_scope` memakai nama host. `*.example.com` hanya cocok untuk *subdomain*, bukan apex; tulis apex secara terpisah. `out_of_scope` selalu menang.
 - Semua modul menolak host di luar scope, termasuk `base_url` pada config modul.
-- Modul yang mengirim trafik aktif ditolak: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, serta port scan, nuclei, crawl, dan fuzz di `recon`. Tambahkan namanya ke `allow_active` (`recon-active`, `zap-api`, `zap-full` untuk yang bukan modul Python) hanya jika aturan program mengizinkan. Modul `load` selalu ditolak di mode *bounty*, termasuk bila namanya tercantum di `allow_active`.
+- Modul yang mengirim trafik aktif ditolak: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, port scan, nuclei, crawl, dan fuzz di `recon`, serta blok `solve`, `attempt_limit`, dan `enforcement` di `captcha` (bagian pasifnya tetap berjalan). Tambahkan namanya ke `allow_active` (`recon-active`, `zap-api`, `zap-full`, `captcha-active` untuk yang bukan modul Python utuh) hanya jika aturan program mengizinkan. Modul `load` selalu ditolak di mode *bounty*, termasuk bila namanya tercantum di `allow_active`.
 - `recon` membuang *subdomain* di luar scope sebelum probing dan meneruskan `max_rps` ke httpx (`-rl`).
 - Semua modul Python dibatasi otomatis, tanpa konfigurasi per modul: setiap *request* (termasuk tiap *redirect* dan retry) diperiksa terhadap scope dan dijaga agar total lajunya tidak melebihi `max_rps`, dengan jeda merata tanpa lonjakan. *Redirect* ke host di luar scope diblokir sebelum dikirim. Jika scope tidak dapat dimuat, modul tidak dijalankan sama sekali.
 - Pengecualian: tool Docker (`zap` baseline dan `tls`) hanya diperiksa scope-nya, karena `max_rps` tidak dapat dipaksakan pada proses di luar Python. Cek *cache* browser di `clientleak` dinonaktifkan di mode bounty karena Chromium tidak dapat dibatasi tanpa mematikan *cache*; screenshot bukti pada `authz` tetap berjalan melalui guard.
@@ -382,7 +404,7 @@ Untuk mengunci temuan dari laporan pentest, lihat [temuan-to-test-mapping.md](te
 | *Login* Sanctum gagal 500 "*Session* store not set" | `auth.sanctum.origin` tidak cocok dengan `SANCTUM_STATEFUL_DOMAINS` server. |
 | *Login* gagal padahal kredensial benar | Environment variable belum diset (nilai kosong). Set di terminal yang sama. |
 | Banyak *request login* tertolak 429 | *Rate limit* target. Beri jeda antar-request. |
-| *Error* sertifikat pada target dev dengan self-signed certificate | Set `SAK_INSECURE_TLS=1` (berlaku untuk `headers` dan runner Python; tidak untuk ZAP dan `tls`). |
+| *Error* sertifikat pada target dev dengan self-signed certificate | Simpan sertifikat server sebagai berkas PEM lalu set `REQUESTS_CA_BUNDLE=<berkas>.pem`; verifikasi tetap aktif dan berlaku untuk semua runner Python. `SAK_INSECURE_TLS=1` hanya mematikan verifikasi pada `headers` dan sebagian runner. Keduanya tidak berlaku untuk ZAP dan `tls`. |
 | `clientleak` melewati pemeriksaan browser | Playwright belum terpasang (opsional). |
 | `semgrep` melewati batas waktu | Persempit `semgrep_paths` atau naikkan `semgrep_timeout_minutes`. |
 | Teks aneh seperti `^[[32m`, atau tidak ada warna sama sekali | Terminal tidak mendukung ANSI: gunakan `--no-color`. Warna tidak muncul karena keluaran dialihkan atau terminal tidak terdeteksi: gunakan `--color always` dan pastikan `NO_COLOR` tidak diset. |

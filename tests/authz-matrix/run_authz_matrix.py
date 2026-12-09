@@ -249,6 +249,9 @@ def main():
                 status = resp.status_code
             except Exception as exc:  # noqa: BLE001
                 status = -1
+                error = f"request error: {exc}"
+            else:
+                error = ""
             # Forged headers must NOT raise privileges, so the request must stay denied.
             ok = status in (401, 403)
             if not ok:
@@ -263,7 +266,7 @@ def main():
             results.append({
                 "endpoint": f"[forged] {target}", "role": fh["as_role"],
                 "expected": "deny", "status": status, "ok": ok,
-                "note": "" if ok else "HEADER PALSU TEMBUS — X-Auth-* klien dipercaya",
+                "note": "" if ok else (error or "HEADER PALSU TEMBUS — X-Auth-* klien dipercaya"),
                 "url": f"{ep.get('method', 'GET')} {full}  (inject: {inj})", "screenshot": shot,
             })
 

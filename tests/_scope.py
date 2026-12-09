@@ -20,10 +20,12 @@ import fnmatch
 from urllib.parse import urlparse
 
 # Names that need an explicit `allow_active` entry. Python modules use their CLI name; the others are
-# `zap-api`, `zap-full` and `recon-active` (port scan, nuclei, crawl, fuzz).
+# `zap-api`, `zap-full`, `recon-active` (port scan, nuclei, crawl, fuzz) and `captcha-active`
+# (the solve, attempt_limit and enforcement blocks of the captcha module).
 ACTIVE_NAMES = frozenset({
     "injection", "ratelimit", "session-mgmt", "mass-assignment", "upload", "ssrf", "auth-policy", "jwt",
     "role-escalation", "bola", "llm-injection", "load", "zap-api", "zap-full", "recon-active",
+    "captcha-active",
 })
 DEFAULT_MAX_RPS = 5.0
 

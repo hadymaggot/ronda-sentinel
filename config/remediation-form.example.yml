@@ -1,0 +1,47 @@
+# Remediation form (formulir-perbaikan.md/.html in reports/). Copy to
+# projects/<name>/config/remediation-form.yml. Every field is optional: without this file the form is
+# still generated on each report build that has findings, with empty boxes to be completed by hand.
+#
+# The kit fills in by itself, from real test results only: the finding list, severity, status
+# (fixed / in progress), and the retest result. Statuses cannot be typed here, except `accepted`
+# (risk accepted by the system owner). A finding becomes "fixed" only after its module was run
+# again and no longer reports it.
+
+title: "Laporan Perbaikan Hasil Uji Keamanan"
+number: ""                      # document number
+classification: "RAHASIA / CONFIDENTIAL"
+owner: ""                       # organization that owns the system
+system: ""                      # application name; default: `name` in targets.yml
+url: ""                         # default: base_url in targets.yml
+ip: ""
+environment: ""                 # production | staging | development
+fixed_by: ""                    # team that implemented the fixes; default: report organization
+
+assessment:
+  name: ""                      # e.g. the name of the assessment program
+  number: ""                    # number of the original assessment report
+  basis: ""                     # regulation or standard the assessment follows
+  start: ""                     # YYYY-MM-DD
+  end: ""                       # YYYY-MM-DD
+
+signature:
+  place: ""
+  date: ""                      # YYYY-MM-DD; default: month and year of the build
+  label: "Mengetahui,"
+  organization: ""              # default: owner
+  name: ""                      # person in charge on the owner's side
+  title: ""
+
+# One entry per finding kind (the `kind` shown in reports/baseline.json).
+# findings:
+#   role-escalation:
+#     fix: >-
+#       Server-side validation now compares the requested role level with the actor's level
+#       on create and update; equal or higher levels are refused.
+#     evidence:
+#       fix: evidence/role-escalation-fix.png        # relative to projects/<name>/
+#       retest: evidence/role-escalation-retest.png
+#   captcha-solvable:
+#     status: accepted                               # risk accepted by the system owner
+#     fix: >-
+#       Reason the risk is accepted and the compensating controls in place.

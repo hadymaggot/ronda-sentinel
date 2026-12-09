@@ -28,6 +28,7 @@ import capacity_report as CAP
 import glossary
 import i18n
 import remediation as R
+import remediation_form as RF
 import stack as STACK
 from i18n import T
 
@@ -88,32 +89,41 @@ def norm(module, title, status, evidence, passed, override_sev=None, cve=None,
     }
 
 
+# Result file of each kit runner and the module name its findings carry.
+RUNNER_FILES = (("authz.json", "authz-matrix"),
+                ("upload.json", "upload-safety"),
+                ("mass_assignment.json", "mass-assignment"),
+                ("auth_policy.json", "auth-policy"),
+                ("client_leak.json", "client-leak"),
+                ("cors.json", "cors"),
+                ("open_redirect.json", "open-redirect"),
+                ("webstack.json", "webstack"),
+                ("injection.json", "injection"),
+                ("cookie_flags.json", "cookie-flags"),
+                ("response_leak.json", "response-leak"),
+                ("openapi_coverage.json", "openapi-coverage"),
+                ("ratelimit.json", "ratelimit"),
+                ("session_mgmt.json", "session-mgmt"),
+                ("captcha.json", "captcha"),
+                ("jwt.json", "jwt"),
+                ("ssrf.json", "ssrf"),
+                ("role_escalation.json", "role-escalation"),
+                ("bola.json", "bola"),
+                ("llm_injection.json", "llm-injection"),
+                ("load.json", "load"),
+                ("headers.json", "headers"))
+# Every result file per module name, used to tell whether a module was run again (remediation form).
+MODULE_FILES = {module: [name] for name, module in RUNNER_FILES}
+MODULE_FILES.update({"zap": ["zap-baseline.json", "zap-api.json", "zap-full.json"], "trivy-cve": ["trivy.json"],
+                     "gitleaks": ["gitleaks.json"], "semgrep": ["semgrep.json"], "testssl": ["testssl.json"],
+                     "recon": ["recon.json"]})
+
+
 def collect(d: Path):
     findings = []
 
     # --- kit runners ---
-    for name, module in (("authz.json", "authz-matrix"),
-                        ("upload.json", "upload-safety"),
-                        ("mass_assignment.json", "mass-assignment"),
-                        ("auth_policy.json", "auth-policy"),
-                        ("client_leak.json", "client-leak"),
-                        ("cors.json", "cors"),
-                        ("open_redirect.json", "open-redirect"),
-                        ("webstack.json", "webstack"),
-                        ("injection.json", "injection"),
-                        ("cookie_flags.json", "cookie-flags"),
-                        ("response_leak.json", "response-leak"),
-                        ("openapi_coverage.json", "openapi-coverage"),
-                        ("ratelimit.json", "ratelimit"),
-                        ("session_mgmt.json", "session-mgmt"),
-                        ("captcha.json", "captcha"),
-                        ("jwt.json", "jwt"),
-                        ("ssrf.json", "ssrf"),
-                        ("role_escalation.json", "role-escalation"),
-                        ("bola.json", "bola"),
-                        ("llm_injection.json", "llm-injection"),
-                        ("load.json", "load"),
-                        ("headers.json", "headers")):
+    for name, module in RUNNER_FILES:
         data = load(d / name)
         if not data:
             continue
@@ -305,6 +315,9 @@ KIND_LABEL = {
     "jwt-weak-secret": "Secret JWT lemah dapat ditebak",
     "jwt-weak-config": "Konfigurasi JWT tidak aman",
     "captcha-answer-leak": "Captcha expose jawabannya di response",
+    "captcha-not-enforced": "Captcha tidak ditegakkan di sisi server",
+    "captcha-no-attempt-limit": "Tantangan captcha tanpa batas percobaan",
+    "captcha-solvable": "Captcha dapat dipecahkan otomatis",
     "session-not-revoked": "Session lain tidak dicabut setelah ganti password",
     "logout-no-invalidate": "Logout tidak mencabut session di server",
     "old-password-accepted": "Password lama masih diterima setelah penggantian",
@@ -316,6 +329,7 @@ KIND_LABEL = {
     "unauthenticated-endpoint": "Endpoint terbuka tanpa autentikasi (perlu ditinjau)",
     "spec-mismatch": "Spesifikasi OpenAPI tidak akurat terhadap perilaku nyata",
     "anon-server-error": "Error server (5xx) pada request anonim",
+    "gateway-upstream-error": "Rute API tidak diteruskan gateway (502/503/504)",
     "sensitive-data-exposure": "Data sensitif exposed di response API",
     "verbose-error": "Response verbose/debug expose detail implementasi",
     "internal-info-leak": "Alamat/hostname internal exposed di response",
@@ -403,6 +417,9 @@ KIND_CVSS = {
     "jwt-weak-secret": (9.8, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"),
     "jwt-weak-config": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"),
     "captcha-answer-leak": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"),
+    "captcha-not-enforced": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"),
+    "captcha-no-attempt-limit": (3.7, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N"),
+    "captcha-solvable": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"),
     "session-not-revoked": (6.8, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"),
     "logout-no-invalidate": (6.8, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"),
     "old-password-accepted": (8.1, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"),
@@ -414,6 +431,7 @@ KIND_CVSS = {
     "unauthenticated-endpoint": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"),
     "spec-mismatch": (3.7, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"),
     "anon-server-error": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"),
+    "gateway-upstream-error": (3.7, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L"),
     "sensitive-data-exposure": (7.5, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"),
     "verbose-error": (5.3, "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N"),
     "internal-info-leak": (3.7, "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N"),
@@ -1128,7 +1146,13 @@ def main():
             (d / name).unlink(missing_ok=True)
 
     failed = sum(1 for f in findings if not f["passed"])
+    target_name, base_url = read_target()
+    form = RF.generate(d, findings, group_alerts([f for f in findings if not f["passed"]]), ver, MODULE_FILES,
+                       lambda sev: sev.capitalize(), target_name, base_url, report_meta()["org"], targets_path().parent.parent,
+                       targets=cfg)
     print(f"Laporan: {d/'laporan.html'} & {d/'laporan.md'} & {d/'laporan-slides.html'}" + capacity_files)
+    if form:
+        print(f"Formulir perbaikan: {form[1]} & {form[0]}")
     print(f"Versi dokumen: {versions}")
     needs_action = C.bad(failed) if failed else C.good(failed)
     print(f"Total {len(findings)} item, {needs_action} perlu tindak lanjut, {len(cves)} CVE.")

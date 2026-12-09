@@ -159,6 +159,30 @@ def test_main_flags_direct_port_forged_bypass(tmp_path, monkeypatch):
     assert "[forged] /api/admin" not in bad                      # gateway stays safe
 
 
+def test_forged_connection_error_is_not_reported_as_breach(tmp_path, monkeypatch):
+    # A refused/timed-out direct port is not a trusted forged header: the note must say so.
+    class _Down(_Sess):
+        def request(self, method, url, json=None, headers=None, timeout=None,
+                    allow_redirects=None):
+            if url.startswith("http://svc:8002"):
+                raise ConnectionError("timed out")
+            return super().request(method, url, json=json, headers=headers,
+                                   timeout=timeout, allow_redirects=allow_redirects)
+
+    cfg = tmp_path / "m.yml"
+    cfg.write_text(yaml.safe_dump(CFG), encoding="utf-8")
+    out = tmp_path / "out.json"
+    _Sess.table = {("POST", "http://gw/api/login"): 204}
+    _Sess.calls = []
+    monkeypatch.setattr(AZ.requests, "Session", _Down)
+    monkeypatch.setattr(sys, "argv", ["x", "--config", str(cfg), "--json", str(out)])
+    AZ.main()
+    res = json.loads(out.read_text(encoding="utf-8"))
+    forged = next(r for r in res if r["endpoint"] == "[forged] http://svc:8002/api/admin")
+    assert not forged["ok"] and forged["status"] == -1
+    assert "request error" in forged["note"] and "TEMBUS" not in forged["note"]
+
+
 # --- login: static token and HTTP 429 ---
 
 class _LoginResp:

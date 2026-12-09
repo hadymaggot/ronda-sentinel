@@ -740,9 +740,32 @@ def run_py_module(name):
     return mod_py(script, cfg, jn)
 
 
+def ensure_env_ignored(folder: Path) -> str:
+    """List `.env` (credentials) in the project's own .gitignore, then ask git whether it is really ignored
+    (a negation rule elsewhere could undo it). Returns a warning, or '' when it is ignored or git is absent."""
+    folder.mkdir(parents=True, exist_ok=True)
+    gi = folder / ".gitignore"
+    text = gi.read_text(encoding="utf-8") if gi.exists() else ""
+    if ".env" not in {line.strip() for line in text.splitlines()}:
+        prefix = "" if not text or text.endswith("\n") else "\n"
+        header = "" if text else "# Credentials of this audit project, never commit them.\n"
+        gi.write_text(text + prefix + header + ".env\n", encoding="utf-8")
+        print(f"  .env  ditambahkan ke {gi}")
+    try:
+        r = subprocess.run(["git", "-C", str(folder), "check-ignore", "-q", ".env"],
+                           capture_output=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if r.returncode == 1:          # inside a repo, but .env is still tracked or un-ignored by another rule
+        return (f"PERINGATAN: {folder / '.env'} tidak diabaikan git (cek aturan negasi di .gitignore atau "
+                "file yang sudah ter-commit); jangan isi kredensial sebelum diperbaiki.")
+    return ""
+
+
 def mod_init(modules_csv: str):
-    """Set up the project folder: config/targets.yml (from the example), reports/ and the config
-    of the requested modules (e.g. "authz,upload"). Existing files are never overwritten."""
+    """Set up the project folder: config/targets.yml and config/remediation-form.yml (from the examples),
+    .env (from config/env.example, listed in the project's .gitignore first), reports/ and the config of the
+    requested modules (e.g. "authz,upload"). Existing files are never overwritten."""
     if PROJECT == ROOT and not os.environ.get("SAK_ALLOW_INIT_ROOT"):
         print("Pakai `--project <nama|folder>` untuk init (mis. `python audit.py --project "
               "my-app init authz,upload`).", file=sys.stderr)
@@ -753,12 +776,15 @@ def mod_init(modules_csv: str):
         print(f"Modul tak dikenal: {', '.join(unknown)}. Pilihan: {', '.join(PY_MODULES)}, recon",
               file=sys.stderr)
         return 2
-    pairs = [(ROOT / "config" / "targets.example.yml", project_cfg("config", "targets.yml"))]
+    pairs = [(ROOT / "config" / "targets.example.yml", project_cfg("config", "targets.yml")),
+             (ROOT / "config" / "remediation-form.example.yml", project_cfg("config", "remediation-form.yml")),
+             (ROOT / "config" / "env.example", PROJECT / ".env")]
     for m in wanted:
         folder, _s, cfg, _j = PY_MODULES[m] if m != "recon" else ("recon", "", "recon.yml", "")
         pairs.append((ROOT / "tests" / folder / cfg.replace(".yml", ".example.yml"),
                       project_cfg("tests", folder, cfg)))
     reports_dir()
+    warning = ensure_env_ignored(PROJECT)      # before .env exists, so it is never committable
     for src, dst in pairs:
         if dst.exists():
             print(f"  ada   {dst}")
@@ -769,18 +795,30 @@ def mod_init(modules_csv: str):
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)
         print(f"  dibuat {dst}")
+    if warning:
+        print(C.bad(warning), file=sys.stderr)
     print(f"Project siap di {PROJECT}. Isi base_url & kredensial (lewat env var) lalu jalankan "
           f"`python audit.py --project {PROJECT} all`.")
     return 0
 
 
+def mod_baseline():
+    """Freeze the current findings as the remediation baseline (the original assessment), then rebuild the
+    report and the remediation form. Use it once the first full assessment is complete."""
+    (reports_dir() / "baseline.json").unlink(missing_ok=True)
+    rc = mod_report()
+    print("Baseline formulir perbaikan dibekukan dari temuan laporan saat ini.")
+    return rc
+
+
 def mod_clean():
     """Delete files in the active project's reports/ (subfolders such as evidence/ and snapshots/ and the document
-    version file versi-dokumen.json are kept)."""
+    version file versi-dokumen.json and the remediation baseline baseline.json are kept)."""
     d = reports_dir()
     n = 0
     for f in d.iterdir():
-        if f.is_file() and f.name not in (".gitkeep", "versi-dokumen.json"):   # numbering of the documents continues
+        # The document numbering and the remediation baseline continue across cleans.
+        if f.is_file() and f.name not in (".gitkeep", "versi-dokumen.json", "baseline.json"):
             f.unlink()
             n += 1
     print(f"{d} dibersihkan ({n} file).")
@@ -818,7 +856,7 @@ def main(argv=None):
     # separate: laporan.* for the pentest, laporan-kapasitas.* for the capacity test).
     if argv and "," in argv[0] and argv[0] != "init":
         names = [n for n in argv[0].split(",") if n]
-        known = {"all", "zap", "tls", "headers", "deps", *PY_MODULES, "rollback", "report", "clean"}
+        known = {"all", "zap", "tls", "headers", "deps", *PY_MODULES, "rollback", "report", "baseline", "clean"}
         bad = [n for n in names if n not in known]
         if bad or not names:
             print(f"Modul tak dikenal: {', '.join(bad) or argv[0]}. Pisahkan dengan koma, mis. all,load.",
@@ -841,11 +879,16 @@ def main(argv=None):
                "--operator, --org, --contact <nilai> (atau env SAK_REPORT_OPERATOR/ORG/CONTACT) mengisi identitas "
                "di report; nilai kosong menyembunyikan field.")
     ap.add_argument("module", choices=["all", "init", "zap", "tls", "headers", "deps", *PY_MODULES,
-                                       "recon", "rollback", "report", "clean", "scope"])
+                                       "recon", "rollback", "report", "baseline", "clean", "scope"])
     ap.add_argument("sub", nargs="?", default="baseline",
                     help="subperintah: 'zap' baseline|api|full; 'deps' gitleaks|semgrep|trivy "
                          "(satu tool); 'init' daftar modul dipisah koma (mis. authz,upload)")
     args = ap.parse_args(argv)
+    if PROJECT != ROOT and (PROJECT / ".env").exists():
+        # Projects created before init wrote .gitignore: keep their credentials out of git too.
+        warning = ensure_env_ignored(PROJECT)
+        if warning:
+            print(C.bad(warning), file=sys.stderr)
 
     if args.module == "init":
         return mod_init("" if args.sub == "baseline" else args.sub)
@@ -855,6 +898,8 @@ def main(argv=None):
         return mod_report()
     if args.module == "clean":
         return mod_clean()
+    if args.module == "baseline":
+        return mod_baseline()
 
     tgt = load_targets()
     if args.module == "zap":

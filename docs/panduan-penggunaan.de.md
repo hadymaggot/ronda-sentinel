@@ -112,6 +112,17 @@ $env:AUTHZ_ADMIN_PASS = "..."
 Der erste Block gilt für Linux/macOS, der zweite für Windows PowerShell.
 Für ZAP hinter einem Login setzen Sie `ZAP_AUTH_HEADER` auf `Authorization: Bearer <token>`.
 
+Um nichts erneut einzutippen, kopiert `init` `config/env.example` als `.env` in den Projektordner; tragen Sie die Werte ohne Anführungszeichen ein. Vor dem Kopieren trägt `init` `.env` in die `.gitignore` des Projektordners ein und prüft sie mit `git check-ignore`, wenn der Ordner in einem Git-Repository liegt. Wird `.env` dennoch nicht ignoriert (z. B. durch eine Negationsregel oder eine bereits committete Datei), gibt `init` eine Warnung aus; beheben Sie das, bevor Sie Zugangsdaten eintragen. Dieselbe `.gitignore`-Prüfung läuft bei jedem Aufruf von `audit.py --project`, sobald `.env` existiert, sodass auch ältere Projekte geschützt sind; eine vorhandene `.gitignore` erhält nur eine Zeile `.env`, eine fehlende wird angelegt.
+`audit.py` liest `.env` nicht selbst; laden Sie die Datei vor dem Audit in die Terminalsitzung:
+
+```
+set -a; . projects/<name>/.env; set +a
+```
+
+```
+Get-Content projects\<name>\.env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+```
+
 ### Authentifizierung
 
 | Modus | Konfiguration |
@@ -152,7 +163,7 @@ python audit.py all
 | `openapi-coverage` | Operationen, die als geschützt deklariert, aber ohne Login offen sind | Laufendes Ziel, Konfiguration |
 | `ratelimit` | Rate Limit, Account-Sperre, Account-Enumeration; nutzt ein Einweg-Testkonto | Laufendes Ziel, Konfiguration |
 | `session-mgmt` | Widerruf von Sessions bei Logout und Passwortänderung; Einweg-Testkonto | Laufendes Ziel, Konfiguration |
-| `captcha` | Statische Analyse der Captcha-Aufgabe: verrät die Response die Lösung | Laufendes Ziel, Konfiguration |
+| `captcha` | Erkennung des Captcha-Typs, in der Response preisgegebene Lösungen; optional Test mit automatischem Solver (`solve`), Versuchsgrenze (`attempt_limit`) und serverseitige Durchsetzung (`enforcement`) | Laufendes Ziel, Konfiguration |
 | `jwt` | JWT-Schwächen: alg none, fehlendes exp, schwaches Secret, gefälschte Token | Laufendes Ziel, Konfiguration |
 | `ssrf` | SSRF über einen lokalen Canary-Listener | Laufendes Ziel, Konfiguration |
 | `role-escalation` | Vergabe von Rollen oberhalb der Befugnis des Akteurs durch Anlegen und Ändern von Konten; Testkonten werden gelöscht | Laufendes Ziel, Konfiguration |
@@ -162,6 +173,7 @@ python audit.py all
 | `recon` | Subdomain-OSINT; aktive Phasen (Portscan, nuclei) nur wenn aktiviert | Recon-Tools installiert, optionale Konfiguration |
 | `report` | Erstellt den Bericht aus den Ergebnissen in `reports/` | Scan-Ergebnisse |
 | `rollback` | Stellt destruktive Aktionen aus dem Journal wieder her | Rollback-Journal |
+| `baseline` | Friert die aktuellen Befunde als Baseline des Behebungsformulars ein | Scan-Ergebnisse |
 | `clean` | Löscht Dateien in `reports/` | - |
 
 - `all` führt `headers`, `deps`, `zap baseline`, jedes Modul mit vorhandener Konfiguration und `recon` aus, falls `recon.yml` existiert. Danach erstellt `all` den Bericht und führt den Rollback aus.
@@ -180,6 +192,7 @@ Nach `report` oder `all` liegen die Ergebnisse in `reports/`:
 | `laporan.md` | Derselbe Inhalt als Markdown |
 | `laporan-slides.html` | Eigenständige Foliensätze für Stakeholder-Präsentationen; Navigation mit Pfeil links/rechts |
 | `laporan-kapasitas.html`, `laporan-kapasitas.md` | Bericht zum Kapazitätstest (Modul `load`), getrennt vom Pentest-Bericht; nur vorhanden, wenn der Kapazitätstest lief |
+| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Behebungsformular: Status jedes Befunds nach Nachtests; nur bei Befunden (siehe unten) |
 | `evidence/` | Screenshots als Nachweis (z. B. von `clientleak`); beim Weitergeben des Berichts mitliefern |
 
 Severity: Critical, High, Medium, Low, Info. Der Abschnitt „Kontrol yang Lolos (PASS)" (bestandene Controls) listet Prüfungen, die korrekt arbeiten, als Nachweis der Abdeckung, nicht als Befunde.
@@ -192,6 +205,15 @@ So nutzen Sie die Befunde:
 4. Sichern Sie den Befund ab, damit er nicht wiederkehrt (Abschnitt 10).
 
 Beispielausgabe: [contoh-laporan.md](contoh-laporan.md) und [contoh-laporan.html](contoh-laporan.html).
+
+### Behebungsformular
+
+Bei jeder Berichtserstellung mit Befunden schreibt das Kit zusätzlich `formulir-perbaikan.html` und `formulir-perbaikan.md`: Einleitung, Tabelle der Behebungsergebnisse, Details je Befund (Status, Beschreibung der Behebung, Ergebnis der Verifizierung, Nachweis der Behebung, Nachweis des Nachtests) und einen Unterschriftenblock. Ohne Befunde wird kein Formular geschrieben.
+
+- **Baseline.** Die ersten Befunde werden automatisch in `reports/baseline.json` eingefroren. Ist das ursprüngliche Assessment abgeschlossen, führen Sie `python audit.py --project <name> baseline` aus, damit alle ursprünglichen Befunde die Referenz bilden. `clean` behält diese Datei.
+- **Status werden berechnet, nicht eingetippt.** Ein Baseline-Befund gilt nur dann als *behoben*, wenn sein Modul nach der Baseline erneut lief und ihn nicht mehr meldet. Befunde, die weiterhin auftreten oder nicht erneut getestet wurden, sind *in Bearbeitung*. Der Systembetreiber kann `status: accepted` (*Risiko akzeptiert*) setzen; *behoben* lässt sich nicht per Konfiguration setzen. Befunde, die nach der Baseline auftreten, werden ebenfalls aufgeführt.
+- **Aus vorhandener Konfiguration ausgefüllt.** Systemname und URL aus `targets.yml`; IP-Adresse, wenn sie in `base_url` oder `tls_host` steht; Umgebung aus `environment` in `targets.yml` oder einer dev/staging/prod-Kennung im Hostnamen; Systembetreiber aus `report.owner`; behebendes Team aus `report.organization`; Unterzeichner aus `plan.approver` der Kapazitätstest-Konfiguration; Assessment-Daten aus den Zeitpunkten der in der Baseline eingefrorenen Ergebnisse.
+- **Weitere Felder** (Dokumentnummer, Grundlage, Beschreibung der Behebung, Nachweisbilder) stammen aus `projects/<name>/config/remediation-form.yml` (Kopie von `config/remediation-form.example.yml`). Nicht gesetzte Felder erscheinen als leere Felder zum Ausfüllen. Bearbeiten Sie die Formulardateien nicht direkt: Sie werden bei jeder Berichtserstellung neu geschrieben.
 
 ## 7. Rollback
 
@@ -277,7 +299,7 @@ bounty:
 
 - `in_scope` verwendet Hostnamen. `*.example.com` passt nur auf Subdomains, nicht auf die Apex-Domain; diese separat eintragen. `out_of_scope` gewinnt immer.
 - Jedes Modul lehnt Hosts außerhalb des Scopes ab, auch die `base_url` in der Modulkonfiguration.
-- Module mit aktivem Datenverkehr werden abgelehnt: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full` sowie Portscan, nuclei, Crawl und Fuzzing in `recon`. Den Namen nur dann in `allow_active` eintragen (`recon-active`, `zap-api`, `zap-full` für die Nicht-Python-Fälle), wenn die Programmregeln es erlauben. Das Modul `load` wird im Bounty-Modus immer abgelehnt, auch wenn sein Name in `allow_active` steht.
+- Module mit aktivem Datenverkehr werden abgelehnt: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, Portscan, nuclei, Crawl und Fuzzing in `recon` sowie die Blöcke `solve`, `attempt_limit` und `enforcement` von `captcha` (der passive Teil läuft weiter). Den Namen nur dann in `allow_active` eintragen (`recon-active`, `zap-api`, `zap-full`, `captcha-active` für die Fälle, die kein vollständiges Python-Modul sind), wenn die Programmregeln es erlauben. Das Modul `load` wird im Bounty-Modus immer abgelehnt, auch wenn sein Name in `allow_active` steht.
 - `recon` verwirft Subdomains außerhalb des Scopes vor dem Probing und übergibt `max_rps` an httpx (`-rl`).
 - Alle Python-Module werden automatisch begrenzt, ohne Konfiguration je Modul: Jede Anfrage (auch jeder Redirect und Retry) wird gegen den Scope geprüft und so getaktet, dass die Gesamtrate `max_rps` nie überschreitet, gleichmäßig verteilt ohne Spitzen. Ein Redirect auf einen Host außerhalb des Scopes wird vor dem Senden blockiert. Lässt sich der Scope nicht laden, läuft das Modul gar nicht erst.
 - Ausnahmen: Docker-Tools (`zap` baseline und `tls`) erhalten nur die Scope-Prüfung, da `max_rps` für einen Prozess außerhalb von Python nicht erzwingbar ist. Die Browser-Cache-Prüfung in `clientleak` ist im Bounty-Modus deaktiviert, weil Chromium sich nicht beschränken lässt, ohne den Cache abzuschalten; Beweis-Screenshots in `authz` laufen weiterhin über den Guard.
@@ -382,7 +404,7 @@ Um einen Befund aus einem Pentest-Bericht abzusichern, siehe [temuan-to-test-map
 | Sanctum-Login schlägt mit 500 „Session store not set" fehl | `auth.sanctum.origin` stimmt nicht mit `SANCTUM_STATEFUL_DOMAINS` des Servers überein. |
 | Login schlägt trotz korrekter Zugangsdaten fehl | Umgebungsvariable nicht gesetzt (leerer Wert). Im selben Terminal setzen. |
 | Viele Login-Requests mit 429 abgelehnt | Rate Limit des Ziels. Pause zwischen den Requests einlegen. |
-| Zertifikatsfehler bei Dev-Ziel mit selbstsigniertem Zertifikat | `SAK_INSECURE_TLS=1` setzen (gilt für `headers` und die Python-Runner; nicht für ZAP und `tls`). |
+| Zertifikatsfehler bei Dev-Ziel mit selbstsigniertem Zertifikat | Speichern Sie das Serverzertifikat als PEM-Datei und setzen Sie `REQUESTS_CA_BUNDLE=<datei>.pem`; die Prüfung bleibt aktiv und gilt für alle Python-Runner. `SAK_INSECURE_TLS=1` schaltet die Prüfung nur in `headers` und einigen Runnern ab. Beides gilt nicht für ZAP und `tls`. |
 | `clientleak` überspringt die Browser-Prüfung | Playwright ist nicht installiert (optional). |
 | `semgrep` überschreitet das Zeitlimit | `semgrep_paths` einengen oder `semgrep_timeout_minutes` erhöhen. |
 | Seltsamer Text wie `^[[32m` oder gar keine Farbe | Terminal unterstützt kein ANSI: `--no-color` verwenden. Keine Farbe, weil die Ausgabe umgeleitet ist oder das Terminal nicht erkannt wird: `--color always` verwenden und sicherstellen, dass `NO_COLOR` nicht gesetzt ist. |

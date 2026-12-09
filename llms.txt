@@ -1,16 +1,106 @@
 # Security Audit Kit
 
-> Toolkit otomatisasi security testing web/API (DAST + SCA), lintas sistem operasi dan
-> berbasis konfigurasi, non-destruktif dengan rollback otomatis, dengan laporan
-> berstandar konsultan IT security. Open-source (Apache-2.0), dibuat oleh hadymaggot.
+> Toolkit otomatisasi security testing web/API (DAST + SCA + SAST), lintas sistem operasi dan
+> berbasis konfigurasi, non-destruktif dengan rollback otomatis, dengan laporan berstandar
+> konsultan IT security dan formulir perbaikan otomatis. Open-source (Apache-2.0).
 
-Entry point: `python audit.py <modul>` (identik di Windows/Linux). Kredensial lewat
-environment variable. Acuan: OWASP Top 10 2021, OWASP API Security Top 10 2023, ASVS.
+Entry point: `python audit.py --project <nama> <modul>` (identik di Windows/Linux/macOS).
+Kredensial hanya lewat environment variable. Acuan: OWASP Top 10 2021, OWASP API Security
+Top 10 2023, OWASP ASVS, OWASP Risk Rating.
+
+## Panduan untuk agen AI
+
+Bagian ini berlaku bila yang mengonfigurasi dan menjalankan kit adalah agen AI. Pengguna
+(manusia) tetap pengambil keputusan.
+
+### 1. Otorisasi dan persiapan
+- Uji hanya target yang dinyatakan pengguna berwenang diuji. Bila ragu, tanyakan.
+- `python audit.py init <nama>` membuat `projects/<nama>/` (di-gitignore). Isi
+  `projects/<nama>/config/targets.yml` dari `config/targets.example.yml`, dan config modul
+  dari `tests/<modul>/*.example.yml` ke `projects/<nama>/tests/<modul>/`.
+- Kredensial di `projects/<nama>/.env` (templat: `config/env.example`). Jangan menampilkan,
+  mencatat, atau meng-commit nilainya.
+- Bila source code target tersedia, pelajari dulu: rute, middleware auth, role, rate limit,
+  dan validasi, agar config tiap modul (endpoint, body, role, ID objek) sesuai aplikasi.
+- Akun uji khusus diberi awalan yang mudah dikenali (mis. `sak-`) dan dihapus setelah selesai.
+
+### 2. Menjalankan
+- `python audit.py --project <nama> all` menjalankan semua modul yang config-nya ada, lalu
+  menyusun laporan dan rollback. Modul tunggal: `python audit.py --project <nama> <modul>`.
+- `load` (uji kapasitas) tidak termasuk `all`. Jalankan hanya dengan persetujuan tertulis
+  pemilik sistem yang dicatat di `plan.approval`.
+- Mode bug bounty (`bounty.enabled` di `targets.yml`) menolak modul aktif kecuali tercantum di
+  `bounty.allow_active`. Jangan menambahkannya tanpa izin aturan program.
+- Atur jeda (`delay_seconds`) di bawah rate limit target agar hasil tidak berakhir SKIP.
+
+### 3. Membaca hasil
+- `projects/<nama>/reports/*.json`: hasil per modul. Tiap baris memuat `ok` (lolos),
+  `skipped` (tidak terukur), `kind`, `note`, `url`.
+- `reports/laporan.md` / `laporan.html`: laporan pentest gabungan. `laporan-kapasitas.*`:
+  uji kapasitas. `formulir-perbaikan.*`: formulir perbaikan (ada bila ada temuan).
+- `reports/versi-dokumen.json`: nomor versi dokumen. `reports/baseline.json`: temuan awal
+  yang menjadi acuan formulir perbaikan.
+
+### 4. Menilai apakah hasil memenuhi standar
+Periksa tiga hal, lalu laporkan ke pengguna:
+- **Temuan (FAIL)**: kerentanan nyata. Verifikasi buktinya (request, response, status).
+- **Cakupan belum lengkap (SKIP)**: mis. HTTP 429, galat jaringan, login gagal, fitur belum
+  dikonfigurasi. Perbaiki config (jeda, kredensial, endpoint), lalu jalankan ulang modulnya.
+- **Positif palsu atau severity janggal**: sampaikan penilaian di percakapan. Bila sumbernya
+  kit, perbaiki kit (dengan unit test), lalu jalankan ulang modulnya.
+
+### 5. Integritas laporan (wajib)
+- Laporan pentest, laporan kapasitas, dan formulir perbaikan adalah hasil eksekusi nyata.
+  Jangan menyunting isinya, temuan, severity, angka, atau grafiknya, termasuk "merapikan".
+- Satu-satunya cara isi laporan berubah adalah menjalankan ulang modul terhadap target, dan
+  hal itu selalu disebutkan kepada pengguna beserta alasannya.
+
+### 6. Memperbaiki temuan
+- Sebelum mengubah kode, konfigurasi, atau server target, jelaskan rencana perbaikan per
+  temuan (berkas, perubahan, risiko) dan minta persetujuan pengguna. Tanpa persetujuan,
+  jangan mengubah apa pun di target.
+- Setelah perbaikan disetujui dan diterapkan, jalankan ulang modul yang menemukan masalah
+  itu. Perbaikan dianggap selesai hanya bila uji ulang tidak lagi menemukannya.
+- Setelah pengujian awal lengkap dan sebelum perbaikan pertama, jalankan
+  `python audit.py --project <nama> baseline` agar seluruh temuan awal menjadi acuan.
+
+### 7. Formulir perbaikan
+- Dibuat otomatis setiap kali laporan disusun dan ada temuan. Status (Diperbaiki, Dalam
+  Proses, Risiko Diterima) dan hasil verifikasi dihitung kit dari uji ulang; jangan diubah.
+- Isian identitas diambil otomatis dari config yang ada (`targets.yml`, `report.*`,
+  `plan.approver`). Isian lain berasal dari `projects/<nama>/config/remediation-form.yml`
+  (templat: `config/remediation-form.example.yml`); yang kosong tampil sebagai kotak isian.
+- Sebelum mengisi, tanyakan kepada pengguna: formulir dilengkapi oleh agen AI, atau pengguna
+  melengkapinya sendiri. Bila agen AI yang mengisi:
+  - tulis hanya di `remediation-form.yml`, jangan menyunting berkas formulir;
+  - uraian perbaikan (`findings.<kind>.fix`) harus faktual dan sesuai perubahan yang benar-
+    benar diterapkan; jangan mengarang perbaikan yang tidak ada;
+  - `status: accepted` hanya atas keputusan pemilik sistem;
+  - gambar bukti (`evidence.fix`, `evidence.retest`) hanya dari tangkapan layar nyata;
+  - susun ulang laporan dengan `python audit.py --project <nama> report`.
+
+### 8. Setelah selesai
+- Pastikan rollback sudah berjalan (`python audit.py --project <nama> rollback`).
+- Hapus akun uji, token, dan data uji di target, serta kembalikan perubahan sementara di
+  server. Laporkan yang sudah dan belum dibersihkan.
+- Repo kit bersifat publik: detail target dan temuan tidak boleh masuk commit, PR, atau issue
+  kit. Pemutakhiran kit ditulis generik.
 
 ## Modul
-- access control / BOPLA (authz, mass-assignment), injection (SQLi), upload, auth-policy
-- client-leak, cors, open-redirect, tls, headers, webstack (banner→CVE), deps (Trivy/semgrep/gitleaks), zap
-- Uji destruktif (mis. mass-assignment) dipulihkan otomatis via rollback journal.
+- Access control dan BOPLA: authz, mass-assignment, role-escalation, bola, openapi-coverage
+- Input dan logika: injection (SQLi), upload, ssrf, open-redirect, llm-injection
+- Autentikasi dan sesi: auth-policy, captcha (deteksi jenis + uji solver), jwt, ratelimit,
+  session-mgmt, cookie-flags
+- Kebocoran: client-leak, response-leak, cors, headers, tls, webstack (banner ke CVE)
+- Pemindai: zap (OWASP ZAP), deps (Trivy, semgrep, gitleaks), recon
+- Kapasitas: load (hanya eksplisit, dengan persetujuan tertulis)
+
+## Peta berkas
+- `audit.py`: CLI. `report.py`: penyusun laporan. `remediation_form.py`: formulir perbaikan.
+- `remediation.py` + `locales/`: knowledge base temuan dan terjemahan (id, en, de).
+- `tests/<modul>/run_*.py` + `*.example.yml`: runner dan contoh config tiap modul.
+- `tests/unit/`: unit test kit (`python -m pytest tests/unit`).
+- `docs/temuan-to-test-mapping.md`: menerjemahkan temuan laporan pentest menjadi test.
 
 ## Tautan
 - Repo: https://github.com/hadymaggot/security-audit-kit

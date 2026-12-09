@@ -100,12 +100,19 @@ def fill_path(path, params):
     return re.sub(r"\{([^}]+)\}", sub, path)
 
 
+# Answered by a reverse proxy, not by the service: the route is not registered in the gateway or
+# the upstream is unavailable. Reported once per spec instead of once per operation.
+GATEWAY_STATUSES = (502, 503, 504)
+
+
 def classify(status):
     """Map an anonymous probe status to 'enforced' | 'open' | 'error' | 'inconclusive'."""
     if status in (401, 403):
         return "enforced"
     if status is not None and 200 <= status < 300:
         return "open"
+    if status in GATEWAY_STATUSES:
+        return "gateway"
     if status is not None and status >= 500:
         return "error"
     return "inconclusive"
@@ -136,6 +143,7 @@ def analyze(ops, send, cfg, label=""):
     mismatch = []                      # undeclared, but rejects anonymous
     pub_mismatch = []                  # public (allowlist), but spec says protected
     errors = []                        # 5xx on anonymous requests
+    gateway = []                       # 502/503/504 answered by the proxy
     for o in gets:
         if sent >= max_req:
             break
@@ -172,13 +180,16 @@ def analyze(ops, send, cfg, label=""):
                              "kind": "unauthenticated-endpoint"})
         elif res == "error":
             errors.append((o["path"], status, where))
+        elif res == "gateway":
+            gateway.append((o["path"], status))
         else:
             inconclusive += 1
 
     rows.append({"check": f"{tag}penegakan autentikasi (GET)", "status": None, "ok": True,
                  "note": f"{sent} request anonim: {enforced} ditolak 401/403, "
                          f"{open_ok} publik (allowlist), {inconclusive} tak dapat dipastikan "
-                         f"(404/405/422 dll.), {len(errors)} error 5xx.", "url": base,
+                         f"(404/405/422 dll.), {len(errors)} error 5xx, {len(gateway)} tidak "
+                         "diteruskan gateway (502/503/504).", "url": base,
                  "kind": "auth-coverage-gap"})
     if pub_mismatch:
         sample = ", ".join(pub_mismatch[:8]) + (" ..." if len(pub_mismatch) > 8 else "")
@@ -188,6 +199,15 @@ def analyze(ops, send, cfg, label=""):
                              f"security global di spesifikasi padahal terbuka tanpa login: "
                              f"{sample}. Tandai dengan `security: []`.", "url": base,
                      "kind": "spec-mismatch"})
+    if gateway:
+        codes = "/".join(str(c) for c in sorted({st for _, st in gateway}))
+        sample = ", ".join(p for p, _ in gateway[:8]) + (" ..." if len(gateway) > 8 else "")
+        rows.append({"check": f"{tag}rute tidak diteruskan gateway (HTTP {codes})",
+                     "status": gateway[0][1], "ok": False,
+                     "note": f"{len(gateway)} operasi GET di spesifikasi dijawab HTTP {codes} oleh "
+                             "reverse proxy, bukan oleh service: rute belum didaftarkan di gateway "
+                             f"atau upstream tidak tersedia. Contoh: {sample}.", "url": base,
+                     "kind": "gateway-upstream-error"})
     for path, st, where in errors:
         rows.append({"check": f"{tag}GET {path}: error server pada request anonim",
                      "status": st, "ok": False,

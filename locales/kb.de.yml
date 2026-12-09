@@ -244,6 +244,31 @@ kb:
       - "Setzen Sie ein kurzes exp (Minuten bis Stunden) in Verbindung mit Refresh Token und der Möglichkeit zum Widerruf."
       - "Legen Sie keine sensiblen Daten im Payload ab (ein JWT ist lediglich encodiert, nicht verschlüsselt)."
       - "Validieren Sie kid, jku, x5u und jwk bzw. setzen Sie sie auf eine Whitelist; beziehen Sie keine Schlüssel von einer URL aus dem Token."
+  captcha-not-enforced:
+    description: "Ein Endpoint, der durch ein Captcha geschützt sein sollte, verarbeitet einen Request ohne Captcha-Token oder mit einem gefälschten Token; das Captcha wird serverseitig nicht durchgesetzt."
+    impact: "Die Anti-Automatisierungskontrolle versagt an diesem Endpoint: Bots können Logins per Brute Force testen, Konten massenhaft registrieren oder Passwort-Reset-E-Mails fluten."
+    severity_basis: "Hohe Wahrscheinlichkeit (Token einfach weglassen) x mittlere Auswirkung (gedämpft durch Rate Limiting und Sperre, sofern vorhanden)."
+    recommendation:
+      - "Verlangen Sie das Captcha-Token in der serverseitigen Validierung für jeden automatisierungsgefährdeten Endpoint (Login, Registrierung, Passwort vergessen, Kontoübernahme)."
+      - "Prüfen Sie das Captcha vor jeder anderen Logik (Zugangsdaten, E-Mail-Versand) und lehnen Sie mit einer generischen Meldung ab."
+      - "Stellen Sie sicher, dass ein Captcha-Bypass für die Entwicklung in Produktion nie aktiv sein kann."
+  captcha-no-attempt-limit:
+    description: "Eine Captcha-Aufgabe kann wiederholt beantwortet werden, ohne ungültig zu werden, oder eine falsche Antwort wird akzeptiert."
+    impact: "Die Captcha-Lösung (z. B. die Schieberposition) kann per Brute Force erraten werden, sodass das Captcha ohne menschliche Interaktion umgangen wird."
+    severity_basis: "Mittlere Wahrscheinlichkeit (viele Versuche nötig) x mittlere Auswirkung (die Anti-Automatisierungskontrolle versagt)."
+    recommendation:
+      - "Machen Sie die Aufgabe nach wenigen Fehlversuchen (z. B. 3 bis 5) ungültig und verlangen Sie eine neue."
+      - "Führen Sie den Versuchszähler atomar auf dem Server (z. B. Redis INCR) mit TTL."
+      - "Machen Sie das Verifizierungstoken einmalig, kurzlebig und an den Client gebunden."
+  captcha-solvable:
+    description: "Die Captcha-Aufgabe lässt sich von einem einfachen Skript automatisch lösen (z. B. Template Matching des Puzzleteils gegen das Hintergrundbild plus eine synthetische Ziehbewegung), ohne menschliche Interaktion."
+    impact: "Das Captcha unterscheidet Menschen nicht mehr von Bots: Brute Force beim Login, Massenregistrierung oder E-Mail-Fluten lassen sich weiterhin günstig automatisieren."
+    severity_basis: "Hohe Wahrscheinlichkeit (der Solver ist günstig und zuverlässig) x mittlere Auswirkung (die Anti-Automatisierungskontrolle versagt, gedämpft durch Rate Limiting und Sperre, sofern vorhanden)."
+    recommendation:
+      - "Ersetzen Sie das selbst entwickelte Captcha durch einen bewährten Dienst, der Client-Signale und Risiko bewertet (Cloudflare Turnstile, hCaptcha, reCAPTCHA)."
+      - "Falls ein Slider beibehalten wird: Fügen Sie dem Bild Rauschen und Verzerrung, mehrere Köder-Aussparungen und wechselnde Teilformen hinzu, damit Template Matching scheitert."
+      - "Verlassen Sie sich nicht allein auf die Analyse der Ziehbewegung; Bewegungen lassen sich synthetisieren."
+      - "Behalten Sie weitere Schutzschichten bei: Rate Limiting pro IP und pro Konto, schrittweise Sperre und Anomalieerkennung."
   captcha-answer-leak:
     description: "Die Response der Captcha-Aufgabe legt deren Lösung offen (Lösungsschlüssel oder Positions-Offset im SVG/Bild), sodass das Captcha automatisiert umgangen werden kann, ohne es zu lösen."
     impact: "Das Captcha wird als Kontrolle gegen Automatisierung (Brute-Force beim Login, Spam, Massenregistrierung) unwirksam; Bots können es durch Auslesen der Response überwinden."
@@ -331,6 +356,14 @@ kb:
       - "Stellen Sie sicher, dass Authentifizierung und Eingabevalidierung zuerst ausgeführt werden und mit 401/403/422 statt 500 ablehnen."
       - "Behandeln Sie Exceptions auf globaler Ebene und geben Sie eine generische Response zurück."
       - "Prüfen Sie die Server-Logs auf die Ursache des 500 und ergänzen Sie einen entsprechenden Regressionstest."
+  gateway-upstream-error:
+    description: "Operationen aus der OpenAPI-Spezifikation werden vom Reverse Proxy mit 502/503/504 beantwortet: Die Route ist im Gateway nicht registriert, oder das Gateway leitet sie an einen nicht verfügbaren Upstream weiter."
+    impact: "Funktionen, die von diesen Endpoints abhängen, sind über das Gateway nicht nutzbar, und eine Fallback-Route zu einem nicht verfügbaren Upstream deutet auf eine veraltete Proxy-Konfiguration hin."
+    severity_basis: "Ein Verfügbarkeits- und Konfigurationsproblem; es öffnet keinen Zugriff und keine Daten."
+    recommendation:
+      - "Registrieren Sie die fehlenden Routenpräfixe in den Router-Regeln des Gateways (z. B. ein Traefik-Label `PathPrefix`) oder entfernen Sie die Routen aus dem Service, wenn sie nicht genutzt werden."
+      - "Entfernen Sie Proxy-Fallbacks zu nicht existierenden Hosts; unbekannte API-Pfade sollten mit 404 beantwortet werden."
+      - "Ergänzen Sie einen Vertragstest, der prüft, dass jede Operation der Spezifikation über das Gateway erreichbar ist."
   spec-mismatch:
     description: "Die OpenAPI-Spezifikation bildet das tatsächliche Verhalten nicht korrekt ab: Die Operation deklariert kein `security`, obwohl sie anonymen Zugriff tatsächlich ablehnt."
     impact: "Die Dokumentation ist irreführend; Clients und automatisierte Tests können sich nicht auf die Spezifikation verlassen, sodass Authentifizierungslücken schwer zu erkennen sind."

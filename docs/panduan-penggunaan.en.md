@@ -112,6 +112,17 @@ $env:AUTHZ_ADMIN_PASS = "..."
 The first block is for Linux/macOS, the second for Windows PowerShell.
 For ZAP behind a login, set `ZAP_AUTH_HEADER` to `Authorization: Bearer <token>`.
 
+To avoid retyping, `init` copies `config/env.example` to `.env` in the project folder; fill in the values without quotes. Before copying, `init` lists `.env` in the project folder's `.gitignore` and, when the folder is inside a git repository, checks it with `git check-ignore`. If `.env` turns out not to be ignored (e.g. a negation rule or an already committed file), `init` prints a warning; fix it before entering credentials. The same `.gitignore` check runs every time `audit.py --project` is used and `.env` exists, so older projects are covered too; an existing `.gitignore` only gets one `.env` line, and a missing one is created.
+`audit.py` does not read `.env` by itself, so load the file into the terminal session before the audit:
+
+```
+set -a; . projects/<name>/.env; set +a
+```
+
+```
+Get-Content projects\<name>\.env | ForEach-Object { if ($_ -match '^\s*([^#=\s]+)\s*=\s*(.*)$') { Set-Item "env:$($Matches[1])" $Matches[2] } }
+```
+
 ### Authentication
 
 | Mode | Config |
@@ -152,7 +163,7 @@ python audit.py all
 | `openapi-coverage` | Operations declared as protected but open without login | Live target, config |
 | `ratelimit` | Rate limit, account lockout, account enumeration; uses a disposable test account | Live target, config |
 | `session-mgmt` | Session revocation on logout and password change; disposable test account | Live target, config |
-| `captcha` | Static analysis of the captcha challenge: does the response leak the answer | Live target, config |
+| `captcha` | Captcha type detection, answers leaked in the response; optional automated solver test (`solve`), attempt limit (`attempt_limit`), and server-side enforcement (`enforcement`) | Live target, config |
 | `jwt` | JWT weaknesses: alg none, missing exp, weak secret, forged tokens | Live target, config |
 | `ssrf` | SSRF via a local canary listener | Live target, config |
 | `role-escalation` | Granting roles above the actor's authority by creating and updating accounts; test accounts are deleted | Live target, config |
@@ -162,6 +173,7 @@ python audit.py all
 | `recon` | Subdomain OSINT; active phases (port scan, nuclei) only when enabled | Recon tools installed, optional config |
 | `report` | Builds the report from the results in `reports/` | Scan results |
 | `rollback` | Restores destructive actions from the journal | Rollback journal |
+| `baseline` | Freezes the current findings as the remediation form baseline | Scan results |
 | `clean` | Deletes files in `reports/` | - |
 
 - `all` runs `headers`, `deps`, `zap baseline`, every module whose config exists, and `recon` if `recon.yml` exists. It then builds the report and runs rollback.
@@ -180,6 +192,7 @@ After `report` or `all`, the results are in `reports/`:
 | `laporan.md` | The same content in Markdown |
 | `laporan-slides.html` | Standalone slide deck for stakeholder briefings; navigate with the left/right arrows |
 | `laporan-kapasitas.html`, `laporan-kapasitas.md` | Capacity test report (module `load`), separate from the pentest report; only present when the capacity test ran |
+| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Remediation form: the status of each finding after retests; only when there are findings (see below) |
 | `evidence/` | Evidence screenshots (e.g. from `clientleak`); include it when sharing the report |
 
 Severity: Critical, High, Medium, Low, Info. The "Kontrol yang Lolos (PASS)" section (passed controls) lists checks that behave correctly, as proof of coverage, not findings.
@@ -192,6 +205,15 @@ How to use the findings:
 4. Lock the finding so it does not return (section 10).
 
 Example output: [contoh-laporan.md](contoh-laporan.md) and [contoh-laporan.html](contoh-laporan.html).
+
+### Remediation form
+
+Each time the report is built and there are findings, the kit also writes `formulir-perbaikan.html` and `formulir-perbaikan.md`: an introduction, a remediation results table, details per finding (status, fix description, verification result, fix evidence, retest evidence), and a signature block. Without any finding no form is written.
+
+- **Baseline.** The first findings are frozen automatically in `reports/baseline.json`. Once the original assessment is complete, run `python audit.py --project <name> baseline` so that every original finding becomes the reference. `clean` keeps this file.
+- **Statuses are computed, not typed.** A baseline finding becomes *fixed* only when its module was run again after the baseline and no longer reports it. Findings that still appear or were not retested are *in progress*. The system owner can mark `status: accepted` (*risk accepted*); *fixed* cannot be set in config. Findings that appear after the baseline are listed as well.
+- **Filled in from existing config.** System name and URL from `targets.yml`; IP address when written in `base_url` or `tls_host`; environment from `environment` in `targets.yml` or a dev/staging/prod label in the host name; system owner from `report.owner`; fixing team from `report.organization`; signer from `plan.approver` in the capacity test config; assessment dates from the times of the results frozen in the baseline.
+- **Other fields** (document number, basis, fix descriptions, evidence images) come from `projects/<name>/config/remediation-form.yml` (copy `config/remediation-form.example.yml`). Anything not set is shown as an empty box to complete. Do not edit the form files directly: they are rewritten on every report build.
 
 ## 7. Rollback
 
@@ -277,7 +299,7 @@ bounty:
 
 - `in_scope` uses host names. `*.example.com` matches subdomains only, not the apex; list the apex separately. `out_of_scope` always wins.
 - Every module refuses hosts outside the scope, including the `base_url` in a module config.
-- Modules that send active traffic are refused: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, and the port scan, nuclei, crawl, and fuzz phases of `recon`. Add the name to `allow_active` (`recon-active`, `zap-api`, `zap-full` for the non-Python ones) only if the program rules allow it. The `load` module is always refused in bounty mode, even when its name is in `allow_active`.
+- Modules that send active traffic are refused: `injection`, `ratelimit`, `session-mgmt`, `mass-assignment`, `upload`, `ssrf`, `auth-policy`, `jwt`, `role-escalation`, `bola`, `llm-injection`, `zap api`/`zap full`, the port scan, nuclei, crawl, and fuzz phases of `recon`, and the `solve`, `attempt_limit`, and `enforcement` blocks of `captcha` (its passive part still runs). Add the name to `allow_active` (`recon-active`, `zap-api`, `zap-full`, `captcha-active` for the ones that are not a whole Python module) only if the program rules allow it. The `load` module is always refused in bounty mode, even when its name is in `allow_active`.
 - `recon` drops out-of-scope subdomains before probing and passes `max_rps` to httpx (`-rl`).
 - All Python modules are limited automatically, with no per-module configuration: every request (including each redirect and retry) is checked against the scope and paced so the total rate never exceeds `max_rps`, evenly spaced with no bursts. A redirect to a host outside the scope is blocked before it is sent. If the scope cannot be loaded, the module does not run at all.
 - Exceptions: Docker tools (`zap` baseline and `tls`) only get the scope check, because `max_rps` cannot be enforced on a process outside Python. The browser cache check in `clientleak` is disabled in bounty mode because Chromium cannot be restricted without turning off the cache; evidence screenshots in `authz` still run through the guard.
@@ -382,7 +404,7 @@ To lock in a finding from a pentest report, see [temuan-to-test-mapping.en.md](t
 | Sanctum login fails with 500 "Session store not set" | `auth.sanctum.origin` does not match the server's `SANCTUM_STATEFUL_DOMAINS`. |
 | Login fails although credentials are correct | Environment variable not set (empty value). Set it in the same terminal. |
 | Many login requests rejected with 429 | Target rate limit. Add a delay between requests. |
-| Certificate error on a dev target with a self-signed certificate | Set `SAK_INSECURE_TLS=1` (applies to `headers` and the Python runners; not to ZAP and `tls`). |
+| Certificate error on a dev target with a self-signed certificate | Save the server certificate as a PEM file and set `REQUESTS_CA_BUNDLE=<file>.pem`; verification stays on and it applies to every Python runner. `SAK_INSECURE_TLS=1` only turns verification off in `headers` and some runners. Neither applies to ZAP and `tls`. |
 | `clientleak` skips the browser check | Playwright is not installed (optional). |
 | `semgrep` exceeds its time limit | Narrow `semgrep_paths` or raise `semgrep_timeout_minutes`. |
 | Odd text such as `^[[32m`, or no color at all | Terminal does not support ANSI: use `--no-color`. No color because output is redirected or the terminal is not detected: use `--color always` and make sure `NO_COLOR` is not set. |

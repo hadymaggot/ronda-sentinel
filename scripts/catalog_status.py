@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Status of the report text catalogs, like `tx status`: which source strings lack a translation.
 
-Source strings are the Indonesian texts passed to i18n.T() in report.py, plus the named constants
-and the alert labels. Exit code 1 when a language is incomplete or a translation breaks a rule:
+Source strings are the Indonesian texts passed to i18n.T() in report.py and remediation_form.py
+(also through its t() helper), plus the named constants and the alert labels. Exit code 1 when a language is incomplete or a translation breaks a rule:
   - missing     source string without a translation
   - obsolete    translation whose source string no longer exists
   - placeholder translation whose {placeholders} differ from the source
@@ -29,6 +29,10 @@ import remediation  # noqa: E402
 # Module-level names in report.py whose value is a source string (or a dict of them).
 NAMED = ("METHODOLOGY", "LIMITATIONS", "CLASSIFICATION", "CVSS_NOTE", "REFERENCE_NOTE", "KIND_LABEL", "TOOLS",
          "STACK_KIND", "STACK_INTRO", "STACK_EMPTY", "STACK_REDACTED", "APPROACH_INTRO", "APPROACH_DEF")
+# Every file that feeds the catalog, with its named constants.
+SOURCE_FILES = (("report.py", NAMED),
+                ("remediation_form.py", ("STATUS_LABEL", "STATUS_DEFINITION", "PLACEHOLDER_FIX",
+                                         "PLACEHOLDER_EVIDENCE_FIX", "PLACEHOLDER_EVIDENCE_RETEST")))
 
 
 def _constant(node, env):
@@ -40,9 +44,15 @@ def _constant(node, env):
     return None
 
 
-def source_strings(path: Path | None = None) -> list[str]:
-    """Every source string of report.py, in order of first appearance, without duplicates."""
-    tree = ast.parse((path or ROOT / "report.py").read_text(encoding="utf-8"))
+def source_strings(path: Path | None = None, named=NAMED) -> list[str]:
+    """Every source string of report.py and remediation_form.py (or of `path` only), in order of first
+    appearance, without duplicates."""
+    if path is None:
+        found: list[str] = []
+        for name, consts in SOURCE_FILES:
+            found += [s for s in source_strings(ROOT / name, consts) if s not in found]
+        return found
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     env: dict = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -56,12 +66,12 @@ def source_strings(path: Path | None = None) -> list[str]:
         if isinstance(text, str) and text and text not in found:
             found.append(text)
 
-    for name in NAMED:
+    for name in named:
         value = env.get(name)
         for item in (value.values() if isinstance(value, dict) else value if isinstance(value, list) else [value]):
             add(item)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "T" and node.args:
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("T", "t") and node.args:
             arg = node.args[0]
             for branch in ((arg.body, arg.orelse) if isinstance(arg, ast.IfExp) else (arg,)):   # T("a" if x else "b")
                 add(_constant(branch, env))
