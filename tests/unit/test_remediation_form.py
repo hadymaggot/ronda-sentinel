@@ -168,3 +168,87 @@ def test_load_plan_approver_is_read_from_project(tmp_path):
     (tmp_path / "tests" / "load" / "load.yml").write_text("plan: {approver: Budi}\n", encoding="utf-8")
     assert RF.load_plan(tmp_path) == {"approver": "Budi"}
     assert RF.load_plan(tmp_path / "none") == {}
+
+
+def test_fixed_finding_gets_retest_evidence_from_results(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [PASSED], 2_000_000)
+    row = _rows(d)["captcha-solvable"]
+    check = row["retest_checks"][0]
+    assert check["module"] == "captcha" and check["title"] == PASSED["check"] and check["url"] == SOLVABLE["url"]
+    assert "lolos 10 dari 10" in check["before"] and "Solver otomatis gagal" in check["after"]
+    _build(d, "2")
+    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    assert "Cek yang lolos pada pengujian ulang" in md and RF.PLACEHOLDER_EVIDENCE_RETEST not in md
+    html = (d / RF.FORM_HTML).read_text(encoding="utf-8")
+    assert "<th>Cek</th>" in html and "<th>Sebelum (baseline)</th>" in html and PASSED["check"] in html
+
+
+def test_in_progress_finding_has_no_retest_evidence(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [SOLVABLE], 2_000_000)
+    assert _rows(d)["captcha-solvable"]["retest_checks"] == []
+
+
+def _git(repo, *args):
+    import subprocess
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_fix_evidence_from_commits_in_source_repo(tmp_path):
+    import shutil
+    import pytest
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+    repo = tmp_path / "app"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "guard.py").write_text("LIMIT = 3\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "-c", "user.name=Dev One", "-c", "user.email=dev@example.test", "commit", "-q",
+         "-m", "fix: limit captcha attempts")
+    import subprocess
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    d, _ = _setup(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / RF.CONFIG_NAME).write_text(
+        f"source_repo: app\nfindings:\n  captcha-solvable:\n    evidence: {{commits: [{sha[:10]}, deadbeef1, 'x; rm']}}\n",
+        encoding="utf-8")
+    commits = _rows(d)["captcha-solvable"]["commits"]
+    assert commits[0]["sha"] == sha and commits[0]["subject"] == "fix: limit captcha attempts"
+    assert commits[0]["author"] == "Dev One" and "guard.py" in commits[0]["stat"]
+    assert commits[1]["error"] == "not-found" and commits[2]["error"] == "invalid"
+    _build(d, "2")
+    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    assert sha[:12] in md and "guard.py" in md and "tidak ditemukan di repository sumber" in md
+    assert "LIMIT = 3" not in md                                  # never the diff body
+    assert RF.PLACEHOLDER_EVIDENCE_FIX not in md
+
+
+def test_commit_evidence_without_repo_is_reported():
+    assert RF.commit_evidence(None, ["abcdef1"]) == [{"ref": "abcdef1", "error": "no-repo"}]
+
+
+def test_private_repo_options_hide_files_and_link_commits(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+    repo = tmp_path / "app"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "secret_module.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "-c", "user.name=Dev", "-c", "user.email=dev@example.test", "commit", "-q", "-m", "fix: guard")
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    got = RF.commit_evidence(repo, [sha], files=False, url="https://git.example/app/commit/{sha}")[0]
+    assert got["stat"] == "" and got["url"] == f"https://git.example/app/commit/{sha}"
+    d, _ = _setup(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / RF.CONFIG_NAME).write_text(
+        "source_repo: app\ncommit_files: false\ncommit_url: https://git.example/app/commit/{sha}\n"
+        f"findings:\n  captcha-solvable:\n    evidence: {{commits: [{sha}]}}\n", encoding="utf-8")
+    _build(d, "2")
+    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    assert "secret_module.py" not in md and f"(https://git.example/app/commit/{sha})" in md
