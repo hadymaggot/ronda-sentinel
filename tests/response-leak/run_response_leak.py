@@ -120,8 +120,42 @@ def find_debug(text):
     return [name for name, rx in DEBUG_MARKERS if rx.search(text or "")]
 
 
-def find_internal_ips(text):
-    return sorted(set(INTERNAL_IP_RE.findall(text or "")))[:5]
+def find_internal_ips(text, allowed=()):
+    """RFC1918 addresses in text, minus `allowed`. Returns (leaked, allowed_seen), each capped at 5."""
+    found = set(INTERNAL_IP_RE.findall(text or ""))
+    allowed = set(allowed)
+    return sorted(found - allowed)[:5], sorted(found & allowed)[:5]
+
+
+def tester_source_ip(base_url):
+    """Local address this machine uses to reach the target (no packet is sent: UDP connect only).
+
+    A response that echoes the tester's own address (e.g. an "active sessions" page) is not an
+    internal-address leak, yet from an internal network that address is RFC1918 too."""
+    import socket
+    from urllib.parse import urlsplit
+    u = urlsplit(base_url)
+    if not u.hostname:
+        return None
+    try:
+        info = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80),
+                                  socket.AF_INET, socket.SOCK_DGRAM)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(info[0][4])
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+def tester_ips(cfg):
+    """Addresses excluded from the internal-IP check: `allow_ips` from config plus, unless
+    `ignore_tester_ip: false`, the tester's own source address toward base_url."""
+    ips = {str(i) for i in cfg.get("allow_ips") or []}
+    if cfg.get("ignore_tester_ip", True):
+        own = tester_source_ip(cfg.get("base_url", ""))
+        if own:
+            ips.add(own)
+    return sorted(ips)
 
 
 def evaluate_response(name, method, url, status, body, content_type, cfg, is_probe=False):
@@ -175,10 +209,13 @@ def evaluate_response(name, method, url, status, body, content_type, cfg, is_pro
 
     # 4) internal IP addresses
     if cfg.get("check_internal_ips", True):
-        ips = find_internal_ips(text)
+        ips, own = find_internal_ips(text, cfg.get("_tester_ips", ()))
         if ips:
             row("alamat internal", False, "Alamat IP internal di response: "
                 + ", ".join(ips), "internal-info-leak")
+        elif own:
+            row("alamat internal", True, "Hanya alamat IP penguji sendiri yang tercantum ("
+                + ", ".join(own) + "); bukan alamat internal server.", "internal-info-leak")
     return rows
 
 
@@ -206,6 +243,8 @@ def _session(cfg):
 
 def run_checks(cfg, sess=None, anon=None):
     base = cfg["base_url"].rstrip("/")
+    if cfg.get("check_internal_ips", True) and "_tester_ips" not in cfg:
+        cfg = {**cfg, "_tester_ips": tester_ips(cfg)}
     if sess is None:
         sess, origin = _session(cfg)
     else:

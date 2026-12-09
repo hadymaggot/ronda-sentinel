@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -102,6 +104,12 @@ class _Resp:
         self.headers = {"Content-Type": ctype}
 
 
+@pytest.fixture(autouse=True)
+def _no_source_ip_lookup(monkeypatch):
+    # Keep run_checks hermetic: no DNS lookup or socket for the tester's source address.
+    monkeypatch.setattr(RL, "tester_source_ip", lambda base_url: None)
+
+
 class _Sess:
     def __init__(self, routes):
         self.routes, self.verify, self.headers = routes, True, {}
@@ -163,3 +171,30 @@ def test_report_includes_response_leak(tmp_path):
     assert by["ep: alamat internal"]["severity"] == "low"
     assert RP.cvss_for("verbose-error", "medium")[0] == 5.3
     assert {"sensitive-data-exposure", "verbose-error", "internal-info-leak"} <= set(RP.KIND_LABEL)
+
+
+def test_internal_ip_check_ignores_tester_address():
+    body = json.dumps({"data": [{"ip_address": "10.251.1.44"}, {"ip_address": "10.251.1.44"}]})
+    cfg = {"_tester_ips": ["10.251.1.44"]}
+    rows = RL.evaluate_response("sesi", "GET", "u", 200, body, "application/json", cfg)
+    ip = [r for r in rows if r["check"] == "sesi: alamat internal"]
+    assert len(ip) == 1 and ip[0]["ok"] is True and "10.251.1.44" in ip[0]["note"]
+    body2 = json.dumps({"data": [{"ip_address": "10.251.1.44"}, {"ip_address": "10.0.0.2"}]})
+    rows2 = RL.evaluate_response("sesi", "GET", "u", 200, body2, "application/json", cfg)
+    bad = [r for r in rows2 if r["check"] == "sesi: alamat internal"][0]
+    assert bad["ok"] is False and "10.0.0.2" in bad["note"] and "10.251.1.44" not in bad["note"]
+
+
+def test_tester_ips_from_config_and_source(monkeypatch):
+    monkeypatch.setattr(RL, "tester_source_ip", lambda base_url: "10.9.8.7")
+    assert RL.tester_ips({"base_url": "https://x", "allow_ips": ["192.168.1.5"]}) == ["10.9.8.7", "192.168.1.5"]
+    assert RL.tester_ips({"base_url": "https://x", "ignore_tester_ip": False}) == []
+
+
+def test_run_checks_passes_tester_ips(monkeypatch):
+    monkeypatch.setattr(RL, "tester_source_ip", lambda base_url: "10.251.1.44")
+    sess = _Sess({"/api/sessions": (200, json.dumps({"data": [{"ip_address": "10.251.1.44"}]}))})
+    cfg = {"base_url": "http://t.example", "random_404_probe": False,
+           "endpoints": [{"name": "sesi", "path": "/api/sessions"}]}
+    res = RL.run_checks(cfg, sess=sess, anon=_Sess({}))
+    assert all(r["ok"] for r in res)
