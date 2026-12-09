@@ -1,12 +1,14 @@
 [<img src="https://flagcdn.com/id.svg" width="18" alt="ID"> Indonesia](README.md) · [<img src="https://flagcdn.com/gb.svg" width="18" alt="EN"> English](README.en.md) · **<img src="https://flagcdn.com/de.svg" width="18" alt="DE"> Deutsch**
 
-# Security Audit Kit
+# Ronda Sentinel by WRT
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)
 [![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/security-audit-kit/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/security-audit-kit/actions/workflows/ci.yml)
 [![Sponsern auf GitHub](https://img.shields.io/badge/Sponsern_auf-GitHub-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/hadymaggot)
 [![Unterstützen auf Saweria](https://img.shields.io/badge/Unterst%C3%BCtzen_auf-Saweria-faae2b?style=flat&logo=buymeacoffee&logoColor=white)](https://saweria.co/hadymaggot)
+
+**Pemeriksaan Keamanan Berkala** — regelmäßige Sicherheitsprüfungen (früher Security Audit Kit).
 
 Ein per Datei konfiguriertes Security-Testing-Toolkit für Webanwendungen: Es überführt Pentest-Befunde in automatisierte Tests und fasst die Ergebnisse zu einem nachvollziehbaren Bericht zusammen.
 
@@ -28,7 +30,7 @@ python audit.py --project my-app headers
 python audit.py --project my-app report
 ```
 
-Erwartet: Jeder Header wird als `ok`, `MISS` oder `LEAK` ausgegeben (Exit-Code 1 bei Befunden), danach entsteht `projects/my-app/reports/laporan.html`. Die Datei im Browser öffnen.
+Erwartet: Jeder Header wird als `ok`, `MISS` oder `LEAK` ausgegeben (Exit-Code 1 bei Befunden), danach entsteht `projects/my-app/reports/my-app-pentest-report-v1.html`. Die Datei im Browser öffnen.
 
 ## Modules
 
@@ -100,11 +102,11 @@ Allgemeine Form: `python audit.py [globale Optionen] <Befehl> [Argumente]`. Glob
 | `report` | Erstellt den Bericht aus allen Ergebnissen in `reports/`. |
 | `rollback` | Stellt das Ziel aus dem Rollback-Journal wieder her. |
 | `baseline` | Friert die Befunde des aktuellen Berichts als Baseline des Behebungsformulars ein (ursprüngliches Assessment) und erstellt den Bericht neu. |
-| `clean` | Löscht die Dateien in `reports/`; `versi-dokumen.json` und `baseline.json` bleiben erhalten. |
+| `clean` | Löscht die Dateien in `reports/`; `document-versions.json` und `baseline.json` bleiben erhalten. |
 
 `install` gibt es nur in den Wrappern: `.\audit.ps1 install` oder `make install` führt `pip install -r requirements.txt` aus. Weitere `make`-Targets: `audit`, `zap-api`, `zap-full`, `init PROJECT=<Name> MODULES=<a,b>`.
 
-**Berichtsausgabe.** `report` schreibt zwei getrennte Dokumente nach `reports/`: den Pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) und den Kapazitätstest (`laporan-kapasitas.html`, `laporan-kapasitas.md`, nur wenn `load` lief). Die Dokumentversion wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert; die Nummer liegt in `reports/versi-dokumen.json`. Gibt es Befunde, schreibt `report` zusätzlich ein Behebungsformular (`formulir-perbaikan.html`, `formulir-perbaikan.md`): Status jedes Befunds (behoben, in Bearbeitung, Risiko akzeptiert) und Ergebnis der Verifizierung werden aus Nachtests berechnet; Identität, Beschreibung der Behebung und Nachweise stammen aus der Konfiguration (`config/remediation-form.example.yml`) oder bleiben zum Ausfüllen leer.
+**Berichtsausgabe.** `report` schreibt zwei getrennte Dokumente nach `reports/`: den Pentest (`<prefix>-pentest-report-v<N>.html`/`.md` und `<prefix>-pentest-slides-v<N>.html`) und den Kapazitätstest (`<prefix>-capacity-report-v<N>.html`/`.md`, nur wenn `load` lief). `<prefix>` stammt aus `report.file_prefix` oder `name` in `targets.yml`, `<N>` ist die Dokumentversion, und ältere Versionen werden nach `reports/archive/` verschoben. Die Dokumentversion wird automatisch ab 1 nummeriert und steigt um eins, sobald ein Lauf den Berichtsinhalt ändert; die Nummer liegt in `reports/document-versions.json`. Gibt es Befunde, schreibt `report` zusätzlich ein Behebungsformular (`<prefix>-remediation-form-v<N>.html`/`.md`): Status jedes Befunds (behoben, in Bearbeitung, Risiko akzeptiert) und Ergebnis der Verifizierung werden aus Nachtests berechnet; Identität, Beschreibung der Behebung und Nachweise stammen aus der Konfiguration (`config/remediation-form.example.yml`) oder bleiben zum Ausfüllen leer.
 
 **Umgebungsvariablen**
 

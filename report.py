@@ -2,7 +2,8 @@
 """Merge all module results in reports/ into one defensible report.
 
 Covers methodology, evidence, severity justification, per-finding recommendation + sample fix,
-CVE list and limitations. Writes reports/laporan.html and reports/laporan.md (cross-platform, stdlib).
+CVE list and limitations. Writes the pentest report (md, html, slides), the capacity report when the load
+module ran, and the remediation form to reports/, named as report_files.py describes (cross-platform).
 
 Reads the JSON written by the modules:
   authz.json, upload.json, auth_policy.json   (this kit's test runners)
@@ -29,6 +30,7 @@ import glossary
 import i18n
 import remediation as R
 import remediation_form as RF
+import report_files as RFN
 import stack as STACK
 from i18n import T
 
@@ -245,9 +247,6 @@ def summarize(findings):
     return c
 
 
-CAPACITY_MD = "laporan-kapasitas.md"
-CAPACITY_HTML = "laporan-kapasitas.html"
-
 METHODOLOGY = (
     "Pengujian dijalankan secara otomatis dan non-destruktif terhadap target yang "
     "berwenang diuji. Acuannya OWASP Top 10 2021, OWASP ASVS, dan OWASP Risk Rating "
@@ -269,12 +268,12 @@ LIMITATIONS = (
 # Kit author credit: included in EVERY report (the "Alat" row) regardless of who uses
 # it. Hardcoded here, not in config, so configuration cannot remove it.
 # The report preparer (tester/organization) is separate and dynamic: see report_meta().
-KIT_NAME = "Security Audit Kit"
+KIT_NAME = "Ronda Sentinel by WRT"
 KIT_AUTHOR = "hadymaggot"
 KIT_URL = "https://github.com/hadymaggot/security-audit-kit"
 
 
-VERSION_FILE = "versi-dokumen.json"      # in reports/; `audit.py clean` keeps it so the numbering continues
+VERSION_FILE = RFN.VERSION_FILE          # in reports/; `audit.py clean` keeps it so the numbering continues
 
 # Default report operator, organization and contact; override per project in targets.yml
 # (`report:` block) or via env SAK_REPORT_OPERATOR / SAK_REPORT_ORG / SAK_REPORT_CONTACT.
@@ -379,7 +378,7 @@ def group_alerts(failed):
 CLASSIFICATION = "RAHASIA / CONFIDENTIAL"
 TOOLS = ["OWASP ZAP (DAST)", "Trivy (SCA/CVE)", "semgrep (SAST)", "gitleaks (secret)",
          "testssl.sh (TLS)",
-         "runner internal Security Audit Kit (authz, mass-assignment, upload, auth-policy, "
+         "runner internal Ronda Sentinel (authz, mass-assignment, upload, auth-policy, "
          "client-leak, cors, open-redirect, webstack, injection)"]
 # Indicative CVSS v3.1: representative score + vector per finding kind. A starting point only;
 # the final vector must still be verified in the target's context.
@@ -536,9 +535,10 @@ def findings_digest(findings):
 def doc_version(d, key, digest, configured=""):
     """Document version of one report ("pentest" or "capacity"): 1 for the first run, +1 each time a run
     changes what the report states (digest differs), unchanged when the same result is only rebuilt.
-    `report.version` in targets.yml overrides the numbering. State lives in reports/versi-dokumen.json."""
+    `report.version` in targets.yml overrides the numbering. State lives in reports/document-versions.json."""
     if configured:
         return configured
+    RFN.migrate_version_file(d)
     path = Path(d) / VERSION_FILE
     state = load(path) or {}
     state = state if isinstance(state, dict) else {}
@@ -709,7 +709,7 @@ def write_md(path, findings, counts, when, cves, capacity=None, scope="pentest",
         f"| {T('Versi dokumen')} | {version or meta['version'] or '1'} |", "",
     ]
     if cap_mode:    # the capacity chapter is the body; the findings of the load module follow it
-        L += CAP.capacity_md(capacity, 1) if capacity else []
+        L += CAP.capacity_md(capacity, 1, chart_stem=Path(path).stem) if capacity else []
         L += ["## 2. " + T("Technology and Environment"), ""] + (stack_md(inventory, redacted) if inventory else [])
         L += ["## 3. " + T("Temuan Uji Kapasitas"), ""]
     else:
@@ -798,9 +798,8 @@ def write_md(path, findings, counts, when, cves, capacity=None, scope="pentest",
         for c in cves:
             L.append(f"| {c['id']} | {c['where']} | {SEV_EMOJI.get(c['sev'], '')} {c['sev'].upper()} |")
         L.append("")
-    if cap_mode:    # the pentest tooling and limitations do not apply to a capacity test
-        L += ["## 4. " + T("Lampiran"), "", f"**{T('Catatan CVSS')}.** " + T(CVSS_NOTE), ""]
-    else:
+    # A capacity report has no CVSS scores, and the pentest tooling and limitations do not apply to it: no appendix.
+    if not cap_mode:
         L += [
             "## 6. " + T("Lampiran"), "",
             f"**{T('Tooling & acuan')}.** " + "; ".join(T(x) for x in TOOLS) + ". " + T(REFERENCE_NOTE), "",
@@ -824,7 +823,7 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None, s
     failed = [f for f in findings if not f["passed"]]
     alerts = group_alerts(failed)
     capacity_block = CAP.capacity_html(capacity, 1, charts) if cap_mode and capacity and charts else ""
-    n_app = 4 if cap_mode else 6
+    n_app = 6
 
     cards = "".join(
         f"<div class='card{' zero' if not counts[s] else ''}'>"
@@ -916,9 +915,9 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None, s
 
     tech_html = stack_html(inventory, redacted) if inventory else ""
     cvss_note = f"<p><b>{esc(T('Catatan CVSS'))}.</b> {esc(T(CVSS_NOTE))}</p>"
-    appendix_body = (  # the pentest tooling and limitations do not apply to a capacity test
-        f'<div class="note">{cvss_note}</div>' if cap_mode else
-        f"""<div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
+    appendix_body = ("" if cap_mode else  # no CVSS, tooling or pentest limitations in a capacity report
+        f"""<h2>{n_app}. {esc(T('Lampiran'))}</h2>
+<div class="note"><p><b>{esc(T('Tooling & acuan'))}.</b> {esc('; '.join(T(x) for x in TOOLS))}. {esc(T(REFERENCE_NOTE))}</p>
 {cvss_note}
 <p><b>{esc(T('Batasan & pertanggungjawaban'))}.</b> {glossary.italic_html(html.escape(T(LIMITATIONS)))}</p></div>""")
     if cap_mode:
@@ -985,18 +984,17 @@ def write_html(path, findings, counts, when, cves, capacity=None, charts=None, s
 <tr><td>{esc(T('Versi dokumen'))}</td><td>{esc(version or meta['version'] or '1')}</td></tr>
 </tbody></table>
 {main_body}
-<h2>{n_app}. {esc(T('Lampiran'))}</h2>
 {appendix_body}
 </main>
 </html>"""
     path.write_text(doc, encoding="utf-8")
 
 
-def write_slides(path, findings, counts, when, cves):
+def write_slides(path, findings, counts, when, cves, full_report="pentest-report.html"):
     """Report variant as a standalone slide deck (inline HTML+CSS+JS, no dependencies).
 
     Navigate with the left/right arrows or by clicking. Meant for a short stakeholder
-    presentation; the full report stays in laporan.html.
+    presentation; the full report stays in the html report (full_report).
     """
     def esc(x):
         return html.escape(str(x))
@@ -1046,7 +1044,7 @@ def write_slides(path, findings, counts, when, cves):
           <p><b>{esc(T('Rekomendasi utama'))}.</b> {rec1}</p>{shot_html}</section>""")
 
     slides.append(f"""<section class="slide cover"><h2>{esc(T('Terima kasih'))}</h2>
-      <p class="meta">{esc(T('Laporan lengkap'))}: <code>laporan.html</code>. {esc(T('Dokumen bersifat'))} {esc(T(CLASSIFICATION))}.</p></section>""")
+      <p class="meta">{esc(T('Laporan lengkap'))}: <code>{esc(full_report)}</code>. {esc(T('Dokumen bersifat'))} {esc(T(CLASSIFICATION))}.</p></section>""")
 
     deck = "".join(slides)
     doc = f"""<!doctype html><html lang="{i18n.language()}"><meta charset="utf-8">
@@ -1124,33 +1122,37 @@ def main():
 
     configured = report_meta()["version"]
     ver = doc_version(d, "pentest", findings_digest(findings), configured)
-    write_md(d / "laporan.md", findings, counts, when, cves, version=ver, inventory=inv, redacted=redacted)
-    write_html(d / "laporan.html", findings, counts, when, cves, version=ver, inventory=inv, redacted=redacted)
-    write_slides(d / "laporan-slides.html", findings, counts, when, cves)
+    project_dir = targets_path().parent.parent
+    pfx = RFN.prefix(cfg, project_dir)
+    report_md, report_html = RFN.place(d, pfx, RFN.PENTEST_REPORT, ver)
+    (slides_html,) = RFN.place(d, pfx, RFN.PENTEST_SLIDES, ver, exts=("html",))
+    write_md(report_md, findings, counts, when, cves, version=ver, inventory=inv, redacted=redacted)
+    write_html(report_html, findings, counts, when, cves, version=ver, inventory=inv, redacted=redacted)
+    write_slides(slides_html, findings, counts, when, cves, full_report=report_html.name)
 
     capacity_files, versions = "", f"pentest {ver}"
     if capacity or load_findings:
         charts = CAP.build_charts(capacity) if capacity else None
-        if charts:
-            CAP.write_chart_files(d, charts)
         raw = (d / "load.json").read_bytes() if (d / "load.json").exists() else b""
         cap_ver = doc_version(d, "capacity", hashlib.sha256(raw).hexdigest(), configured)
-        write_md(d / CAPACITY_MD, load_findings, summarize(load_findings), when, [], capacity, scope="capacity",
+        cap_md, cap_html = RFN.place(d, pfx, RFN.CAPACITY_REPORT, cap_ver)
+        if charts:          # after place(): the charts of earlier releases are archived with the old report
+            CAP.write_chart_files(d, charts, cap_md.stem)
+        write_md(cap_md, load_findings, summarize(load_findings), when, [], capacity, scope="capacity",
                  version=cap_ver, inventory=cap_inv, redacted=redacted)
-        write_html(d / CAPACITY_HTML, load_findings, summarize(load_findings), when, [], capacity, charts,
+        write_html(cap_html, load_findings, summarize(load_findings), when, [], capacity, charts,
                    scope="capacity", version=cap_ver, inventory=cap_inv, redacted=redacted)
-        capacity_files = f"\nLaporan kapasitas: {d/CAPACITY_HTML} & {d/CAPACITY_MD}"
+        capacity_files = f"\nLaporan kapasitas: {cap_html} & {cap_md}"
         versions += f", kapasitas {cap_ver}"
-    else:   # no capacity test in this project any more: drop the report of an earlier run
-        for name in (CAPACITY_MD, CAPACITY_HTML):
-            (d / name).unlink(missing_ok=True)
+    else:   # no capacity test in this project any more: archive the report of an earlier run
+        RFN.retire(d, RFN.CAPACITY_REPORT)
 
     failed = sum(1 for f in findings if not f["passed"])
     target_name, base_url = read_target()
     form = RF.generate(d, findings, group_alerts([f for f in findings if not f["passed"]]), ver, MODULE_FILES,
-                       lambda sev: sev.capitalize(), target_name, base_url, report_meta()["org"], targets_path().parent.parent,
-                       targets=cfg)
-    print(f"Laporan: {d/'laporan.html'} & {d/'laporan.md'} & {d/'laporan-slides.html'}" + capacity_files)
+                       lambda sev: sev.capitalize(), target_name, base_url, report_meta()["org"], project_dir,
+                       targets=cfg, prefix=pfx)
+    print(f"Laporan: {report_html} & {report_md} & {slides_html}" + capacity_files)
     if form:
         print(f"Formulir perbaikan: {form[1]} & {form[0]}")
     print(f"Versi dokumen: {versions}")

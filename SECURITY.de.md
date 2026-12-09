@@ -2,7 +2,7 @@
 
 # Sicherheitsrichtlinie
 
-Danke, dass du hilfst, die Sicherheit von **Security Audit Kit** zu wahren.
+Danke, dass du hilfst, die Sicherheit von **Ronda Sentinel** zu wahren.
 
 ## Unterstützte Versionen
 

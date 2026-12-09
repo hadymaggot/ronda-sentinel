@@ -1,12 +1,14 @@
 **<img src="https://flagcdn.com/id.svg" width="18" alt="ID"> Indonesia** · [<img src="https://flagcdn.com/gb.svg" width="18" alt="EN"> English](README.en.md) · [<img src="https://flagcdn.com/de.svg" width="18" alt="DE"> Deutsch](README.de.md)
 
-# Security Audit Kit
+# Ronda Sentinel by WRT
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)
 [![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/security-audit-kit/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/security-audit-kit/actions/workflows/ci.yml)
 [![Sponsor di GitHub](https://img.shields.io/badge/Sponsor_di-GitHub-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/hadymaggot)
 [![Dukung di Saweria](https://img.shields.io/badge/Dukung_di-Saweria-faae2b?style=flat&logo=buymeacoffee&logoColor=black)](https://saweria.co/hadymaggot)
+
+**Pemeriksaan Keamanan Berkala** (sebelumnya bernama Security Audit Kit).
 
 Toolkit security testing berbasis *file* config untuk web app: mengubah temuan pentest menjadi automated test, lalu menyusun hasilnya menjadi report yang dapat dipertanggungjawabkan.
 
@@ -28,7 +30,7 @@ python audit.py --project my-app headers
 python audit.py --project my-app report
 ```
 
-Hasil yang diharapkan: tiap *header* dicetak `ok`, `MISS`, atau `LEAK` (kode keluar 1 jika ada temuan), lalu `projects/my-app/reports/laporan.html` terbentuk. Buka *file* itu di browser.
+Hasil yang diharapkan: tiap *header* dicetak `ok`, `MISS`, atau `LEAK` (kode keluar 1 jika ada temuan), lalu `projects/my-app/reports/my-app-pentest-report-v1.html` terbentuk. Buka *file* itu di browser.
 
 ## Modul
 
@@ -100,11 +102,11 @@ Bentuk umum: `python audit.py [opsi global] <perintah> [argumen]`. Opsi global b
 | `report` | Menyusun report dari semua hasil di `reports/`. |
 | `rollback` | Memulihkan target dari jurnal *rollback*. |
 | `baseline` | Membekukan temuan laporan saat ini sebagai baseline formulir perbaikan (hasil uji awal), lalu menyusun ulang report. |
-| `clean` | Menghapus berkas di `reports/`; `versi-dokumen.json` dan `baseline.json` dipertahankan. |
+| `clean` | Menghapus berkas di `reports/`; `document-versions.json` dan `baseline.json` dipertahankan. |
 
 Perintah `install` hanya ada di wrapper: `.\audit.ps1 install` atau `make install` menjalankan `pip install -r requirements.txt`. Target `make` lain: `audit`, `zap-api`, `zap-full`, `init PROJECT=<nama> MODULES=<a,b>`.
 
-**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`laporan.html`, `laporan.md`, `laporan-slides.html`) dan uji kapasitas (`laporan-kapasitas.html`, `laporan-kapasitas.md`, hanya bila `load` dijalankan). Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/versi-dokumen.json`. Bila ada temuan, `report` juga menulis formulir perbaikan (`formulir-perbaikan.html`, `formulir-perbaikan.md`): status tiap temuan (Diperbaiki, Dalam Proses, Risiko Diterima) dan hasil verifikasinya dihitung dari uji ulang, sedangkan identitas, uraian perbaikan, dan bukti diambil dari config (`config/remediation-form.example.yml`) atau dibiarkan kosong untuk dilengkapi.
+**Hasil report.** `report` menulis dua dokumen terpisah ke `reports/`: pentest (`<prefix>-pentest-report-v<N>.html`/`.md` dan `<prefix>-pentest-slides-v<N>.html`) dan uji kapasitas (`<prefix>-capacity-report-v<N>.html`/`.md`, hanya bila `load` dijalankan). `<prefix>` diambil dari `report.file_prefix` atau `name` di `targets.yml`, `<N>` adalah versi dokumen, dan versi lama dipindahkan ke `reports/archive/`. Versi dokumen dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi report; nomornya disimpan di `reports/document-versions.json`. Bila ada temuan, `report` juga menulis formulir perbaikan (`<prefix>-remediation-form-v<N>.html`/`.md`): status tiap temuan (Diperbaiki, Dalam Proses, Risiko Diterima) dan hasil verifikasinya dihitung dari uji ulang, sedangkan identitas, uraian perbaikan, dan bukti diambil dari config (`config/remediation-form.example.yml`) atau dibiarkan kosong untuk dilengkapi.
 
 **Environment variable**
 

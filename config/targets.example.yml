@@ -10,7 +10,7 @@
 name: "Contoh Aplikasi"
 
 # Report operator identity (optional). Shown in the HTML/MD/slide report on the "Operator" row;
-# the tool name (Security Audit Kit) is on the "Alat" row.
+# the tool name (Ronda Sentinel) is on the "Alat" row.
 # Can also be set via env: SAK_REPORT_OPERATOR, SAK_REPORT_ORG, SAK_REPORT_CONTACT (override values here).
 # report:
 #   operator: "Sapto Hadi"                     # default when unset: Sapto Hadi (older name: prepared_by)
@@ -19,6 +19,8 @@ name: "Contoh Aplikasi"
 #   version: "2.0"                             # optional; leave unset for automatic numbering (1, 2, 3, ...)
 #   redact: false                              # true = mask version numbers of the stack and tools (same as --redact)
 #   owner: "Owner organization"                 # system owner, shown on the remediation form (formulir perbaikan)
+#   file_prefix: "shop-api"                     # report file names: <prefix>-pentest-report-v<N>.html, ...;
+#                                               # default: `name` above, else the project folder
 
 # Environment of the target: production | staging | development. Optional; without it the remediation
 # form reads a dev/staging/prod label in the host name.

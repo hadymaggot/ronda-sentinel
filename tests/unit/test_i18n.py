@@ -9,6 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import catalog_status as CS  # noqa: E402
@@ -107,9 +108,9 @@ def test_report_is_written_in_the_requested_language(tmp_path, monkeypatch, lang
         {"case": "PDF", "status": 201, "ok": False, "note": "x", "url": "POST http://t/upload"}]}), encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(tmp_path)])
     RP.main()
-    md = (tmp_path / "laporan.md").read_text(encoding="utf-8")
-    html_text = (tmp_path / "laporan.html").read_text(encoding="utf-8")
-    slides = (tmp_path / "laporan-slides.html").read_text(encoding="utf-8")
+    md = RFN.current(tmp_path, RFN.PENTEST_REPORT, "md").read_text(encoding="utf-8")
+    html_text = RFN.current(tmp_path, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
+    slides = RFN.current(tmp_path, RFN.PENTEST_SLIDES, "html").read_text(encoding="utf-8")
     assert f"# {title}" in md and f"## 1. {heading}" in md and f"**{label}:**" in md
     assert f'<html lang="{lang}">' in html_text and heading in html_text and heading in slides
     if lang != "id":

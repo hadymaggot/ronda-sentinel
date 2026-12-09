@@ -9,6 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 
 def _load(name, rel):
@@ -463,6 +464,7 @@ def test_main_both_needs_switch_commands_without_a_terminal(tmp_path, capsys, mo
 @pytest.mark.parametrize("abort", [False, True])
 def test_main_both_always_switches_the_allowlist_off(tmp_path, monkeypatch, abort):
     switches = []
+    monkeypatch.setattr(LD, "check_monitor", lambda cfg, sess: [])   # node_exporter reachable
     monkeypatch.setattr(LD, "switch_allowlist", lambda cfg, on, **kw: switches.append(on))
 
     def fake_run_all(cfg, base, make_session, condition="without-allowlist", **kw):
@@ -484,6 +486,7 @@ def test_main_both_always_switches_the_allowlist_off(tmp_path, monkeypatch, abor
 
 def test_main_both_switches_the_allowlist_off_when_switching_on_fails(tmp_path, monkeypatch):
     switches = []
+    monkeypatch.setattr(LD, "check_monitor", lambda cfg, sess: [])   # node_exporter reachable
 
     def failing_switch(cfg, on, **kw):
         switches.append(on)
@@ -549,22 +552,94 @@ def _separate_reports(tmp_path, monkeypatch):
 
 def test_report_separates_pentest_and_capacity(tmp_path, monkeypatch):
     _separate_reports(tmp_path, monkeypatch)
-    read = lambda n: (tmp_path / n).read_text(encoding="utf-8")  # noqa: E731
+    names = {"laporan.md": (RFN.PENTEST_REPORT, "md"), "laporan.html": (RFN.PENTEST_REPORT, "html"),
+             "laporan-slides.html": (RFN.PENTEST_SLIDES, "html"), "laporan-kapasitas.md": (RFN.CAPACITY_REPORT, "md"),
+             "laporan-kapasitas.html": (RFN.CAPACITY_REPORT, "html")}
+    read = lambda n: (RFN.current(tmp_path, *names[n]) if n in names else tmp_path / n).read_text(encoding="utf-8")  # noqa: E731
     for pentest, capacity in (("laporan.md", "laporan-kapasitas.md"), ("laporan.html", "laporan-kapasitas.html")):
         p, c = read(pentest), read(capacity)
         assert "Admin panel" in p and "Capacity below target" not in p and "Uji Kapasitas" not in p
         assert "Capacity below target" in c and "Admin panel" not in c
     assert "## 1. " in read("laporan-kapasitas.md") and "### 1.16 " in read("laporan-kapasitas.md")
     assert "Daftar CVE" not in read("laporan-kapasitas.md")
+    for name in ("laporan-kapasitas.md", "laporan-kapasitas.html"):    # no CVSS scores, so no CVSS note
+        assert "Catatan CVSS" not in read(name) and "Lampiran" not in read(name)
+    assert "Catatan CVSS" in read("laporan.md")
     assert "Capacity below target" not in read("laporan-slides.html")
-    state = __import__("json").loads(read("versi-dokumen.json"))
+    state = __import__("json").loads(read("document-versions.json"))
     assert state["pentest"]["version"] == 1 and state["capacity"]["version"] == 1   # numbered per report
 
 
 def test_report_drops_stale_capacity_report(tmp_path, monkeypatch):
     RP = _separate_reports(tmp_path, monkeypatch)
-    assert (tmp_path / "laporan-kapasitas.html").exists()
+    cap = RFN.current(tmp_path, RFN.CAPACITY_REPORT, "html")
+    assert cap is not None and cap.name.endswith("-capacity-report-v1.html")
     (tmp_path / "load.json").unlink()
     RP.main()
-    assert not (tmp_path / "laporan-kapasitas.html").exists() and not (tmp_path / "laporan-kapasitas.md").exists()
-    assert (tmp_path / "laporan.md").exists()
+    assert not cap.exists() and RFN.current(tmp_path, RFN.CAPACITY_REPORT) is None
+    assert (tmp_path / RFN.ARCHIVE_DIR / cap.name).exists()                 # archived, never deleted
+    assert RFN.current(tmp_path, RFN.PENTEST_REPORT, "md") is not None
+
+
+NODE_TEXT = """# HELP node_cpu_seconds_total x
+node_cpu_seconds_total{cpu="0",mode="idle"} 100
+node_cpu_seconds_total{cpu="0",mode="user"} 20
+node_memory_MemAvailable_bytes 4e9
+node_memory_MemTotal_bytes 8e9
+node_load1 0.5
+"""
+
+
+class _MonSess:
+    def __init__(self, text="", status=200, fail=False):
+        self.text, self.status, self.fail, self.headers_seen = text, status, fail, []
+
+    def get(self, url, headers=None, timeout=None):
+        self.headers_seen.append(headers)
+        if self.fail:
+            raise LD.requests.ConnectionError("refused")
+        return type("R", (), {"status_code": self.status, "text": self.text})()
+
+
+def test_node_exporter_is_required_for_a_capacity_test():
+    assert "monitor.sources kosong" in LD.check_monitor({}, _MonSess(NODE_TEXT))[0]
+    ok = {"monitor": {"sources": [{"name": "app", "url": "http://10.0.0.1:9100/metrics"}]}}
+    assert LD.check_monitor(ok, _MonSess(NODE_TEXT)) == []                  # default node_exporter metric set
+    assert [m["key"] for m in LD.monitor_sources(ok)[0]["metrics"]] == ["cpu", "memory", "load1"]
+    down = LD.check_monitor(ok, _MonSess(fail=True))
+    assert any("tidak dapat diakses" in p for p in down) and any("node_exporter" in p for p in down)
+    assert any("HTTP 401" in p for p in LD.check_monitor(ok, _MonSess(NODE_TEXT, status=401)))
+    other = LD.check_monitor(ok, _MonSess("process_cpu_seconds_total 3\n"))  # e.g. an app's own /metrics
+    assert any("node_cpu_seconds_total" in p for p in other)
+
+
+def test_configured_metrics_must_exist_and_cpu_memory_are_mandatory():
+    only_load = {"monitor": {"sources": [{"name": "app", "url": "u", "metrics": [{"key": "load1", "metric": "node_load1"}]}]}}
+    assert any("minimal satu sumber node_exporter" in p for p in LD.check_monitor(only_load, _MonSess(NODE_TEXT)))
+    typo = {"monitor": {"sources": [{"name": "app", "url": "u", "metrics": [
+        {"key": "cpu", "kind": "cpu_utilization"}, {"key": "memory", "kind": "memory_used_ratio"},
+        {"key": "conn", "metric": "pg_stat_activity_count"}]}]}}
+    assert LD.check_monitor(typo, _MonSess(NODE_TEXT)) == ["app/conn: metrik pg_stat_activity_count tidak ditemukan."]
+
+
+def test_main_refuses_without_node_exporter(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(LD, "run_all", lambda *a, **kw: pytest.fail("load must not start"))
+    assert LD.main(["--config", str(_main_cfg(tmp_path))]) == 2
+    assert "node_exporter adalah syarat" in capsys.readouterr().err
+
+
+def test_monitor_session_does_not_carry_the_target_token(monkeypatch):
+    seen = {}
+
+    class _Mon:
+        def __init__(self, cfg, factory):
+            seen["headers"] = dict(factory().headers)
+
+        def start(self):
+            raise RuntimeError("stop here")
+
+    monkeypatch.setattr(LD, "Monitor", _Mon)
+    with pytest.raises(RuntimeError):
+        LD.run_all({"endpoints": [{"path": "/"}]}, "http://t", lambda: LD._session({"header": "Authorization",
+                                                                                      "value": "Bearer secret"}, False))
+    assert "Authorization" not in seen["headers"]

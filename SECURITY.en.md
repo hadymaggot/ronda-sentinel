@@ -2,7 +2,7 @@
 
 # Security Policy
 
-Thanks for helping keep **Security Audit Kit** secure.
+Thanks for helping keep **Ronda Sentinel** secure.
 
 ## Supported versions
 

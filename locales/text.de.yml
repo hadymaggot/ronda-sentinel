@@ -69,8 +69,8 @@ text:
   semgrep (SAST): semgrep (SAST)
   gitleaks (secret): gitleaks (secret)
   testssl.sh (TLS): testssl.sh (TLS)
-  ? runner internal Security Audit Kit (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection)
-  : interne Runner des Security Audit Kit (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection)
+  ? runner internal Ronda Sentinel (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection)
+  : interne Runner von Ronda Sentinel (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection)
   Medium: Mittel
   High: Hoch
   ? Tidak ditemukan temuan pada cakupan yang diuji; seluruh kontrol yang diuji berperilaku sesuai harapan. Pemeriksaan yang lolos dirinci pada bagian Kontrol yang Lolos sebagai bukti cakupan uji.
@@ -199,7 +199,7 @@ text:
   " oleh {who}": " durch {who}"
   "Seluruh temuan pada {system} telah ditindaklanjuti{who}.": "Alle Befunde in {system} wurden{who} bearbeitet."
   "{fixed} dari {total} temuan pada {system} telah diperbaiki{who}; sisanya masih dalam proses atau risikonya diterima.": "{fixed} von {total} Befunden in {system} wurden{who} behoben; die übrigen sind in Bearbeitung oder ihr Risiko wurde akzeptiert."
-  "Verifikasi dilakukan melalui pengujian ulang dengan Security Audit Kit sebagaimana dimuat dalam laporan pengujian keamanan versi {ver}.": "Die Verifizierung erfolgte durch einen Nachtest mit Security Audit Kit, wie im Sicherheitstestbericht Version {ver} festgehalten."
+  "Verifikasi dilakukan melalui pengujian ulang dengan Ronda Sentinel sebagaimana dimuat dalam laporan pengujian keamanan versi {ver}.": "Die Verifizierung erfolgte durch einen Nachtest mit Ronda Sentinel, wie im Sicherheitstestbericht Version {ver} festgehalten."
   "Tanggal": "Datum"
   "Pemilik sistem": "Systembetreiber"
   "Versi laporan pengujian": "Version des Testberichts"
@@ -227,3 +227,13 @@ text:
   "Seluruh {total} temuan pada {system} masih dalam proses perbaikan atau risikonya diterima; status diperbarui otomatis setiap kali modul terkait diuji ulang.": "Alle {total} Befunde in {system} sind noch in Bearbeitung oder ihr Risiko wurde akzeptiert; der Status wird bei jedem Nachtest des betreffenden Moduls automatisch aktualisiert."
   "Bersama laporan ini kami sampaikan perbaikan hasil pengujian keamanan pada sistem elektronik {system}.": "Mit diesem Bericht übermitteln wir die Behebung der Sicherheitstestergebnisse für das elektronische System {system}."
   "Sistem elektronik": "Elektronisches System"
+  "`{ref}` bukan ID commit yang valid.": "`{ref}` ist keine gültige Commit-ID."
+  "Commit {ref} tidak dapat dibaca: `source_repo` belum diisi atau folder-nya tidak ada.": "Commit {ref} kann nicht gelesen werden: `source_repo` ist nicht gesetzt oder der Ordner existiert nicht."
+  "Commit {ref} tidak dapat dibaca: git tidak terpasang.": "Commit {ref} kann nicht gelesen werden: git ist nicht installiert."
+  "Commit {ref} tidak ditemukan di repository sumber.": "Commit {ref} wurde im Quell-Repository nicht gefunden."
+  "Commit perbaikan pada repository sumber:": "Behebungs-Commits im Quell-Repository:"
+  "Cek yang lolos pada pengujian ulang {date}:": "Prüfungen, die im Nachtest vom {date} bestehen:"
+  "Cek": "Prüfung"
+  "Sebelum (baseline)": "Vorher (Baseline)"
+  "Sesudah (uji ulang)": "Nachher (Nachtest)"
+  "Auditor dapat memverifikasi tanpa akses ke source code dengan mengirim ulang request yang sama ke target dan membandingkan respons-nya dengan kolom sebelum dan sesudah.": "Ein Auditor kann dies ohne Zugriff auf den Source Code prüfen, indem er denselben Request erneut an das Ziel sendet und die Response mit den Spalten Vorher und Nachher vergleicht."

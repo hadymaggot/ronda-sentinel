@@ -6,7 +6,7 @@
 |---|---|
 | Dibuat pada | 2026-11-19 (contoh) |
 | Operator | Budi Santoso — PT Contoh Aman (audit@contoh.example) |
-| Alat | Security Audit Kit |
+| Alat | Ronda Sentinel |
 | Target | Contoh Aplikasi (demo) (https://dev.contoh.example) |
 | Versi dokumen | 1 |
 
@@ -288,7 +288,7 @@ Detected berarti dibaca langsung dari target oleh modul uji. Declared berarti di
 
 | Tool | Version | Source |
 |---|---|---|
-| Security Audit Kit | 1.0.0 | CITATION.cff |
+| Ronda Sentinel | 1.0.0 | CITATION.cff |
 | Python | 3.12.3 | runtime |
 
 ## 3. Temuan Uji Kapasitas

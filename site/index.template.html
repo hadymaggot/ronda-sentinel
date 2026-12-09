@@ -23,7 +23,7 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "Security Audit Kit",
+  "name": "Ronda Sentinel by WRT",
   "applicationCategory": "SecurityApplication",
   "operatingSystem": "Windows, Linux, macOS",
   "description": {{ld_desc_json}},
@@ -211,7 +211,8 @@
       </div>
       <div class="brand"><i class="fas fa-shield-halved"></i> ~/security-audit-kit<span class="cur"></span></div>
     </div>
-    <h1>Security Audit Kit</h1>
+    <h1>Ronda Sentinel by WRT</h1>
+    <p class="lead tagline"><b>Pemeriksaan Keamanan Berkala</b></p>
     <p class="lead">{{lead}}</p>
     <div class="chips"><span>DAST + SCA</span><span>{{chip_os}}</span><span>{{chip_rollback}}</span><span>{{chip_report}}</span><span>Apache-2.0</span></div>
 
@@ -595,7 +596,7 @@ python audit.py all                                # {{code_c2}}</code></pre>
    if(!logEl().dataset.init){
      logEl().dataset.init="1";
      out("<span style='color:var(--primary)'>"+BANNER.map(esc).join("\n")+"</span>");
-     out("<span style='font-size:10.5px;color:var(--secondary);opacity:.9'>by: Security Audit Kit — hadymaggot</span>");
+     out("<span style='font-size:10.5px;color:var(--secondary);opacity:.9'>by: Ronda Sentinel — hadymaggot</span>");
      out("<span class='mut'>"+T.hint+"</span>");
    }
    ensurePrompt();
@@ -785,7 +786,7 @@ python audit.py all                                # {{code_c2}}</code></pre>
      ".notice{background:#f4f7f4;border:1px solid #e2e8e2;border-radius:10px;padding:12px 14px;font-size:13px;color:#44524b;margin-top:16px}"+
      "footer{padding:20px 30px;color:#7b857e;font-size:12px;border-top:1px solid #eef1ee;text-align:center}"+
      "@media print{body{background:#fff}.wrap{box-shadow:none}}</style></head><body><div class='wrap'>"+
-     "<header><div class='brand'>Security Audit Kit · "+T.r_title+"</div><h1>"+esc(data.target)+"</h1>"+
+     "<header><div class='brand'>Ronda Sentinel · "+T.r_title+"</div><h1>"+esc(data.target)+"</h1>"+
      "<div class='sub'><span>"+esc(data.scanned_at||"")+"</span><span class='pasif'>"+T.r_badge+"</span></div></header>"+
      "<main><p class='lead'>"+fmt(T.r_lead,{n:fail,m:f.length,t:esc(data.target)})+"</p>"+
      "<div class='chips'>"+chips+"</div>"+rows+

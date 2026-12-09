@@ -18,6 +18,7 @@ def _load(name, rel):
 
 RP = _load("report_rf_t", "report.py")
 RF = RP.RF
+RFN = RP.RFN
 
 SOLVABLE = {"check": "ketangguhan captcha terhadap solver otomatis", "status": 200, "ok": False,
             "kind": "captcha-solvable", "note": "lolos 10 dari 10", "url": "POST http://t/api/captcha/verify"}
@@ -60,8 +61,8 @@ def test_first_build_freezes_baseline_and_writes_form(tmp_path):
     d, paths = _setup(tmp_path)
     base = RF.load_baseline(d)
     assert base["version"] == "1" and base["alerts"][0]["kind"] == "captcha-solvable"
-    assert [p.name for p in paths] == [RF.FORM_MD, RF.FORM_HTML]
-    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    assert [p.name.split("-remediation-form-")[1] for p in paths] == ["v1.md", "v1.html"]
+    md = RFN.current(d, RFN.REMEDIATION_FORM, "md").read_text(encoding="utf-8")
     assert "Dalam Proses" in md and RF.PLACEHOLDER_FIX in md and RF.PLACEHOLDER_EVIDENCE_FIX in md
 
 
@@ -99,7 +100,7 @@ def test_config_accepts_risk_and_fills_text_but_cannot_mark_fixed(tmp_path):
     assert rows["captcha-solvable"]["status"] == RF.ACCEPTED
     assert rows["captcha-no-attempt-limit"]["status"] == RF.IN_PROGRESS     # "fixed" cannot be typed
     _build(d, "3")
-    html = (d / RF.FORM_HTML).read_text(encoding="utf-8")
+    html = RFN.current(d, RFN.REMEDIATION_FORM, "html").read_text(encoding="utf-8")
     assert "Demo Org" in html and "12/PER/2026" in html and "☒ <i>Staging</i>" in html
     assert "Kompensasi rate limit" in html and "data:image/png;base64," in html
     assert "2 Maret 2026" in html and "Jakarta" in html and "Budi" in html
@@ -109,17 +110,20 @@ def test_config_accepts_risk_and_fills_text_but_cannot_mark_fixed(tmp_path):
 def test_no_findings_no_form_and_stale_form_removed(tmp_path):
     d = tmp_path / "reports"
     d.mkdir()
-    (d / RF.FORM_MD).write_text("old", encoding="utf-8")
+    (d / "formulir-perbaikan.md").write_text("old", encoding="utf-8")          # name of earlier releases
+    (d / "reports-remediation-form-v1.md").write_text("old", encoding="utf-8")
     _write(d, [PASSED], 1_000_000)
     assert _build(d, "1") == []
-    assert not (d / RF.FORM_MD).exists() and RF.load_baseline(d) is None
+    assert RFN.current(d, RFN.REMEDIATION_FORM, "md") is None and RF.load_baseline(d) is None
+    assert not (d / "formulir-perbaikan.md").exists() and not (d / "reports-remediation-form-v1.md").exists()
+    assert (d / RFN.ARCHIVE_DIR / "formulir-perbaikan.md").exists()           # archived, never deleted
 
 
 def test_all_fixed_summary(tmp_path):
     d, _ = _setup(tmp_path)
     _write(d, [PASSED], 2_000_000)
     _build(d, "2")
-    md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+    md = RFN.current(d, RFN.REMEDIATION_FORM, "md").read_text(encoding="utf-8")
     assert "Seluruh temuan pada demo-app telah ditindaklanjuti oleh Tester Org." in md
     assert "| Captcha dapat dipecahkan otomatis | Medium | Diperbaiki |" in md
 
@@ -129,7 +133,7 @@ def test_english_form(tmp_path, monkeypatch):
     RP.i18n.reset_cache()
     try:
         d, _ = _setup(tmp_path)
-        md = (d / RF.FORM_MD).read_text(encoding="utf-8")
+        md = RFN.current(d, RFN.REMEDIATION_FORM, "md").read_text(encoding="utf-8")
         assert "REMEDIATION RESULTS" in md and "In progress" in md
     finally:
         monkeypatch.delenv("SAK_LANG")
@@ -168,3 +172,87 @@ def test_load_plan_approver_is_read_from_project(tmp_path):
     (tmp_path / "tests" / "load" / "load.yml").write_text("plan: {approver: Budi}\n", encoding="utf-8")
     assert RF.load_plan(tmp_path) == {"approver": "Budi"}
     assert RF.load_plan(tmp_path / "none") == {}
+
+
+def test_fixed_finding_gets_retest_evidence_from_results(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [PASSED], 2_000_000)
+    row = _rows(d)["captcha-solvable"]
+    check = row["retest_checks"][0]
+    assert check["module"] == "captcha" and check["title"] == PASSED["check"] and check["url"] == SOLVABLE["url"]
+    assert "lolos 10 dari 10" in check["before"] and "Solver otomatis gagal" in check["after"]
+    _build(d, "2")
+    md = RFN.current(d, RFN.REMEDIATION_FORM, "md").read_text(encoding="utf-8")
+    assert "Cek yang lolos pada pengujian ulang" in md and RF.PLACEHOLDER_EVIDENCE_RETEST not in md
+    html = RFN.current(d, RFN.REMEDIATION_FORM, "html").read_text(encoding="utf-8")
+    assert "<th>Cek</th>" in html and "<th>Sebelum (baseline)</th>" in html and PASSED["check"] in html
+
+
+def test_in_progress_finding_has_no_retest_evidence(tmp_path):
+    d, _ = _setup(tmp_path)
+    _write(d, [SOLVABLE], 2_000_000)
+    assert _rows(d)["captcha-solvable"]["retest_checks"] == []
+
+
+def _git(repo, *args):
+    import subprocess
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_fix_evidence_from_commits_in_source_repo(tmp_path):
+    import shutil
+    import pytest
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+    repo = tmp_path / "app"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "guard.py").write_text("LIMIT = 3\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "-c", "user.name=Dev One", "-c", "user.email=dev@example.test", "commit", "-q",
+         "-m", "fix: limit captcha attempts")
+    import subprocess
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    d, _ = _setup(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / RF.CONFIG_NAME).write_text(
+        f"source_repo: app\nfindings:\n  captcha-solvable:\n    evidence: {{commits: [{sha[:10]}, deadbeef1, 'x; rm']}}\n",
+        encoding="utf-8")
+    commits = _rows(d)["captcha-solvable"]["commits"]
+    assert commits[0]["sha"] == sha and commits[0]["subject"] == "fix: limit captcha attempts"
+    assert commits[0]["author"] == "Dev One" and "guard.py" in commits[0]["stat"]
+    assert commits[1]["error"] == "not-found" and commits[2]["error"] == "invalid"
+    _build(d, "2")
+    md = RFN.current(d, RFN.REMEDIATION_FORM, "md").read_text(encoding="utf-8")
+    assert sha[:12] in md and "guard.py" in md and "tidak ditemukan di repository sumber" in md
+    assert "LIMIT = 3" not in md                                  # never the diff body
+    assert RF.PLACEHOLDER_EVIDENCE_FIX not in md
+
+
+def test_commit_evidence_without_repo_is_reported():
+    assert RF.commit_evidence(None, ["abcdef1"]) == [{"ref": "abcdef1", "error": "no-repo"}]
+
+
+def test_private_repo_options_hide_files_and_link_commits(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+    repo = tmp_path / "app"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "secret_module.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "-c", "user.name=Dev", "-c", "user.email=dev@example.test", "commit", "-q", "-m", "fix: guard")
+    sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    got = RF.commit_evidence(repo, [sha], files=False, url="https://git.example/app/commit/{sha}")[0]
+    assert got["stat"] == "" and got["url"] == f"https://git.example/app/commit/{sha}"
+    d, _ = _setup(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / RF.CONFIG_NAME).write_text(
+        "source_repo: app\ncommit_files: false\ncommit_url: https://git.example/app/commit/{sha}\n"
+        f"findings:\n  captcha-solvable:\n    evidence: {{commits: [{sha}]}}\n", encoding="utf-8")
+    _build(d, "2")
+    md = RFN.current(d, RFN.REMEDIATION_FORM, "md").read_text(encoding="utf-8")
+    assert "secret_module.py" not in md and f"(https://git.example/app/commit/{sha})" in md

@@ -1,5 +1,5 @@
 /**
- * Security Audit Kit — open scanner (Cloudflare Worker).
+ * Ronda Sentinel — open scanner (Cloudflare Worker).
  *
  * ONLY PASSIVE/observational checks on responses already served publicly (like
  * SSL Labs / securityheaders.com): security headers, cookie flags, CORS misconfig, and

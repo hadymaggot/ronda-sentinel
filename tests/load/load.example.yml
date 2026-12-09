@@ -79,13 +79,17 @@ recovery_seconds: 60
 
 apdex_t_ms: 500           # Apdex satisfied threshold T
 
-# Optional server metrics (Prometheus text format, for example node_exporter on the server under test).
-# monitor:
-#   interval_seconds: 5
-#   sources:
-#     - name: app-server
-#       url: http://10.0.0.10:9100/metrics
-#       metrics:
-#         - { key: cpu, kind: cpu_utilization, unit: "%" }
-#         - { key: memory, kind: memory_used_ratio, unit: "%" }
-#         - { key: load1, metric: node_load1 }
+# REQUIRED server metrics: node_exporter on the server under test (Prometheus text format). The module refuses to
+# start unless at least one reachable source exposes node_cpu_seconds_total and the node_memory_* gauges, and every
+# metric listed below exists. A source without `metrics` uses the node_exporter set (cpu, memory, load1). Metrics are
+# read without the target's auth header; use `headers` only for the exporter's own protection.
+monitor:
+  interval_seconds: 5
+  sources:
+    - name: app-server
+      url: http://10.0.0.10:9100/metrics
+      # metrics:
+      #   - { key: cpu, kind: cpu_utilization, unit: "%" }
+      #   - { key: memory, kind: memory_used_ratio, unit: "%" }
+      #   - { key: load1, metric: node_load1 }
+      #   - { key: db_conn, metric: pg_stat_activity_count }   # e.g. from postgres_exporter (another source)

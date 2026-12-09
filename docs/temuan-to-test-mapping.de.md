@@ -43,4 +43,4 @@ Einen Befund aus einem Pentest-Bericht (etwa von BSSN/Gov-CSIRT) fixieren, damit
 3. `python audit.py all` ausführen. Der alte Befund muss jetzt fehlschlagen (rot): Der Test fängt die Lücke tatsächlich ab.
 4. Die App korrigieren, erneut ausführen, bis es besteht (grün), und dann in der CI einrichten, damit Regressionen automatisch erkannt werden.
 
-`reports/laporan.html` enthält je Befund: Beschreibung, Nachweis, Auswirkung, Severity-Begründung, Empfehlung samt Lösungsbeispiel und Standardverweis. Bereit, als Nachweis der Nachverfolgung beigelegt zu werden.
+`reports/<prefix>-pentest-report-v<N>.html` enthält je Befund: Beschreibung, Nachweis, Auswirkung, Severity-Begründung, Empfehlung samt Lösungsbeispiel und Standardverweis. Bereit, als Nachweis der Nachverfolgung beigelegt zu werden.

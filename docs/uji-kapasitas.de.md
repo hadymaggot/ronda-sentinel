@@ -77,7 +77,7 @@ Die Allowlist enthält nur die Generatoradresse, gilt nur im vereinbarten Zeitfe
 1. Holen Sie die schriftliche Freigabe ein und tragen Sie die Referenz in `plan.approval` ein.
 2. Wählen Sie die Umgebung. Bevorzugt eine produktionsnahe Staging-Umgebung. Produktion nur mit ausdrücklicher Freigabe, außerhalb der Spitzenzeiten und mit vereinbarter Lastobergrenze.
 3. Informieren Sie NOC/SOC, Hosting-Anbieter sowie WAF- oder CDN-Betreiber, damit der Testverkehr nicht als Angriff gilt. Um die Anwendung hinter einem Rate Limiter zu messen, lassen Sie die IP-Adresse des Generators in der Testumgebung ausnehmen. Ohne diese Ausnahme wird der Rate Limiter gemessen.
-4. Richten Sie Server-Monitoring ein, z. B. node_exporter, und füllen Sie `monitor.sources`, damit sich der Sättigungspunkt CPU, Speicher oder einer anderen Ressource zuordnen lässt.
+4. **Pflicht:** Installieren Sie [node_exporter](https://github.com/prometheus/node_exporter) auf dem Zielserver (standardmäßig Port 9100) und tragen Sie dessen `/metrics`-URL in `monitor.sources` ein. Ohne node_exporter verweigert `load` den Start, da sich der Sättigungspunkt nicht CPU und Speicher zuordnen lässt und die Abschnitte zu Ressourcen und Engpässen im Bericht leer bleiben. Vor der ersten Last prüft das Modul jede Quelle: Sie muss vom Generator erreichbar sein, im Prometheus-Textformat antworten und `node_cpu_seconds_total`, `node_memory_MemAvailable_bytes` sowie `node_memory_MemTotal_bytes` enthalten. Eine Quelle ohne `metrics`-Liste nutzt den Standardsatz (CPU, Speicher, `node_load1`); zusätzliche Metriken, z. B. von postgres_exporter, müssen am Endpoint tatsächlich vorhanden sein. Metriken werden ohne den Authentifizierungs-Header des Ziels abgerufen; beschränken Sie Port 9100 während des Testfensters auf den Generator.
 5. Wählen Sie lesende Endpoints mit Gewichten, die dem realen Zugriffsmuster entsprechen.
 6. Stellen Sie einen ausreichend dimensionierten Lastgenerator bereit und halten Sie dessen CPU-Auslastung während des Tests unter etwa 70 %.
 7. Beginnen Sie mit niedriger Last (`start_rps`) als Smoke-Test vor der vollen Rampe.
@@ -86,7 +86,7 @@ Die Allowlist enthält nur die Generatoradresse, gilt nur im vereinbarten Zeitfe
 python audit.py --project my-app init load
 ```
 
-Der Befehl kopiert die Beispielkonfiguration nach `tests/load/load.yml` im Projektordner. Ergänzen Sie die Blöcke `plan` und `endpoints` sowie, falls vorhanden, `acceptance` und `monitor`.
+Der Befehl kopiert die Beispielkonfiguration nach `tests/load/load.yml` im Projektordner. Ergänzen Sie die Blöcke `plan`, `endpoints` und `monitor` sowie `acceptance`, sobald es vereinbart ist.
 
 ## Test ausführen
 
@@ -95,7 +95,7 @@ python audit.py --project my-app load
 python audit.py --project my-app report
 ```
 
-Während des Laufs gibt jede Stufe Last, RPS, p95 und Fehlerrate aus. Die Phasen: Aufwärmen, Rampe bis zur ersten erreichten Grenze, Kapazitätsbestätigung, Soak und Spike falls aktiviert, danach die Erholungsprüfung. Beispielausgabe mit fiktiven Daten: [contoh-laporan-kapasitas.md](contoh-laporan-kapasitas.md) und [HTML](contoh-laporan-kapasitas-html.html). Das Ergebnis wird in getrennte Berichte geschrieben, `reports/laporan-kapasitas.html` und `reports/laporan-kapasitas.md`, mit SVG-Diagrammen. Die Pentest-Berichte (`laporan.html`, `laporan.md`, `laporan-slides.html`) enthalten den Kapazitätstest nicht, sodass beide Berichte getrennt übergeben werden können.
+Während des Laufs gibt jede Stufe Last, RPS, p95 und Fehlerrate aus. Die Phasen: Aufwärmen, Rampe bis zur ersten erreichten Grenze, Kapazitätsbestätigung, Soak und Spike falls aktiviert, danach die Erholungsprüfung. Beispielausgabe mit fiktiven Daten: [contoh-laporan-kapasitas.md](contoh-laporan-kapasitas.md) und [HTML](contoh-laporan-kapasitas-html.html). Das Ergebnis wird in getrennte Berichte geschrieben, `reports/<prefix>-capacity-report-v<N>.html` und `.md`, mit SVG-Diagrammen namens `<prefix>-capacity-report-v<N>-*.svg`. Die Pentest-Berichte (`<prefix>-pentest-report-v<N>.*` und `<prefix>-pentest-slides-v<N>.html`) enthalten den Kapazitätstest nicht, sodass beide Berichte getrennt übergeben werden können.
 
 Pentest und Kapazitätstest lassen sich in einem Befehl ausführen, z. B. `python audit.py --project my-app all,load`. Die Module laufen in der angegebenen Reihenfolge, und `all` startet `load` nie von selbst. `load` gehört ans Ende, damit die Testlast die Pentest-Ergebnisse nicht beeinflusst.
 

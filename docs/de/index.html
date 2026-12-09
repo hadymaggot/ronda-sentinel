@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/assets/images/ico2.png" type="image/png">
-<title>Security Audit Kit — Toolkit für Web-/API-Sicherheitstests (DAST + SCA)</title>
-<meta name="description" content="Security Audit Kit: plattformübergreifende, konfigurationsgesteuerte Automatisierung von Web-/API-Sicherheitstests. DAST-Module (Access Control, Upload, Injection, CORS u. a.) und SCA (CVE, SAST, Secrets), nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität. Open Source, Apache-2.0.">
+<title>Ronda Sentinel by WRT — Toolkit für Web-/API-Sicherheitstests (DAST + SCA)</title>
+<meta name="description" content="Ronda Sentinel: plattformübergreifende, konfigurationsgesteuerte Automatisierung von Web-/API-Sicherheitstests. DAST-Module (Access Control, Upload, Injection, CORS u. a.) und SCA (CVE, SAST, Secrets), nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität. Open Source, Apache-2.0.">
 <meta name="keywords" content="security audit, DAST, SCA, OWASP, pentest, web security, api security, vulnerability scanner, SAST, devsecops, security testing, open scanner">
 <link rel="canonical" href="https://hadymaggot.github.io/security-audit-kit/de/">
 <link rel="alternate" hreflang="en" href="https://hadymaggot.github.io/security-audit-kit/">
@@ -14,7 +14,7 @@
 <link rel="alternate" hreflang="x-default" href="https://hadymaggot.github.io/security-audit-kit/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="de_DE">
-<meta property="og:title" content="Security Audit Kit — Toolkit für Web-/API-Sicherheitstests">
+<meta property="og:title" content="Ronda Sentinel by WRT — Toolkit für Web-/API-Sicherheitstests">
 <meta property="og:description" content="DAST + SCA, konfigurationsgesteuert, nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität. Open Source.">
 <meta property="og:url" content="https://hadymaggot.github.io/security-audit-kit/de/">
 <meta name="twitter:card" content="summary_large_image">
@@ -26,7 +26,7 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "Security Audit Kit",
+  "name": "Ronda Sentinel by WRT",
   "applicationCategory": "SecurityApplication",
   "operatingSystem": "Windows, Linux, macOS",
   "description": "Toolkit zur Automatisierung von Web-/API-Sicherheitstests (DAST + SCA), konfigurationsgesteuert, nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität.",
@@ -218,7 +218,8 @@
       </div>
       <div class="brand"><i class="fas fa-shield-halved"></i> ~/security-audit-kit<span class="cur"></span></div>
     </div>
-    <h1>Security Audit Kit</h1>
+    <h1>Ronda Sentinel by WRT</h1>
+    <p class="lead tagline"><b>Pemeriksaan Keamanan Berkala</b></p>
     <p class="lead">Plattformübergreifende, konfigurationsgesteuerte Automatisierung von <b>Web-/API-Sicherheitstests</b>. Macht aus dem OWASP-Pentest-Ablauf <b><i>automated regression testing</i></b> — lokal oder in CI, ein Einstiegspunkt: <code>python audit.py</code>.</p>
     <div class="chips"><span>DAST + SCA</span><span>Plattformübergreifend</span><span>Automatischer <i>Rollback</i></span><span>Bericht in Beraterqualität</span><span>Apache-2.0</span></div>
 
@@ -582,7 +583,7 @@ python audit.py all                                # Scan + Bericht</code></pre>
    " \\___/|_|  |___/\\___/_/ \\_\\_|\\_|_|\\_|___|_|_\\"
  ];
  // backend tetap (Worker). ?api= hanya untuk self-host; tanpa override localStorage yang lengket.
- var T = {"active_title": "! AKTIVER/intrusiver Scan", "ai_1": "aktive Scans laufen nicht über diese öffentliche Demo (Missbrauchsschutz).", "ai_2": "auf dem eigenen Rechner ausführen — base_url des Ziels in config/targets.yml setzen, dann:", "ai_authz": "<i>Access Control<\/i> / IDOR (Zugangsdaten je Rolle)", "ai_foot": "Zugangsdaten über <i>Environment Variable<\/i>. Anleitung: docs/panduan-penggunaan.de.md", "backend_err": "<i>Backend<\/i> nicht erreichbar ({api}): {err}", "cancelled": "abgebrochen.", "chk1": "prüfe Security-Header, Cookie-Flags...", "chk2": "prüfe CORS...", "chk3": "prüfe Server-/X-Powered-By-Banner -&gt; CVE...", "continue_q": "fortfahren? [j/N]", "copied": "Kopiert", "copy_fail": "Fehlgeschlagen", "done": "fertig: {n} Befunde aus {m} Prüfungen.", "error_prefix": "Fehler", "failed_word": "fehlgeschlagen", "genrep": "klicken, um den HTML-Bericht zu erzeugen", "h_active": "aktiven/intrusiven Scan bestätigen (wird als CLI-Befehl angezeigt, nicht über die Demo ausgeführt)", "h_args": "ARGUMENTE", "h_clear": "Bildschirm leeren", "h_exit": "Terminal schließen", "h_help": "diese Hilfe anzeigen", "h_note": "nur eigene oder ausdrücklich freigegebene Ziele testen. es werden keine <i>Payloads<\/i> gesendet und keine Daten geschrieben.", "h_note_title": "HINWEIS", "h_recon": "aktives Recon (über CLI; die öffentliche Demo bleibt passiv)", "h_scan": "Ziel scannen, z. B. scan https://beispiel.de", "h_scope": "(passiv · nicht-intrusiv)", "h_scope_title": "UMFANG", "h_url": "(gleichbedeutend — das Wort 'scan' ist optional)", "h_usage": "VERWENDUNG", "help_title": "passiver Open Scanner (Security Audit Kit)", "hint": "<span style='color:var(--primary)'>help<\/span> eingeben für Hilfe.", "me_denied": "Die Standortfreigabe wurde abgelehnt. Es wird nichts angezeigt.", "me_failed": "Der Standort konnte nicht ermittelt werden. Bitte erneut versuchen.", "me_loading": "Standort wird ermittelt…", "me_unavailable": "nicht verfügbar", "me_unsupported": "Dieser Browser unterstützt keine Standortabfrage.", "no_backend": "<i>Backend<\/i> nicht verfügbar.", "on": "auf", "only_own": "nur für Ziele, die Ihnen gehören oder die Sie testen dürfen.", "r_badge": "PASSIV · NICHT-INTRUSIV", "r_footer": "Erstellt von <b>hadymaggot<\/b> · Security Audit Kit · passive Prüfungen, kein Ersatz für ein umfassendes Audit.", "r_lead": "<b>{n}<\/b> Befunde aus <b>{m}<\/b> passiven Prüfungen für <code>{t}<\/code>.", "r_title": "Bericht der passiven Prüfung", "recon_c1": "OSINT + Infrastruktur (Standard, nicht-intrusiv)", "recon_foot": "benötigt installierte Tools: subfinder · dnsx · httpx · naabu · nuclei. Anleitung: docs/panduan-penggunaan.de.md", "recon_note": "diese öffentliche Demo ist passiv — aktives Recon läuft hier nicht. auf dem eigenen Rechner gegen ein eigenes oder freigegebenes Ziel ausführen:", "recon_title": "! AKTIVES/intrusives Recon", "report_opened": "Bericht in neuem Tab geöffnet.", "scanning": "scanne", "url_must": "die URL muss mit http(s):// beginnen", "use_recon": "Verwendung: recon &lt;target&gt; — z. B. recon beispiel.de", "use_scan": "Verwendung: scan &lt;url&gt; — z. B. scan https://beispiel.de"}, LANG = "de";
+ var T = {"active_title": "! AKTIVER/intrusiver Scan", "ai_1": "aktive Scans laufen nicht über diese öffentliche Demo (Missbrauchsschutz).", "ai_2": "auf dem eigenen Rechner ausführen — base_url des Ziels in config/targets.yml setzen, dann:", "ai_authz": "<i>Access Control<\/i> / IDOR (Zugangsdaten je Rolle)", "ai_foot": "Zugangsdaten über <i>Environment Variable<\/i>. Anleitung: docs/panduan-penggunaan.de.md", "backend_err": "<i>Backend<\/i> nicht erreichbar ({api}): {err}", "cancelled": "abgebrochen.", "chk1": "prüfe Security-Header, Cookie-Flags...", "chk2": "prüfe CORS...", "chk3": "prüfe Server-/X-Powered-By-Banner -&gt; CVE...", "continue_q": "fortfahren? [j/N]", "copied": "Kopiert", "copy_fail": "Fehlgeschlagen", "done": "fertig: {n} Befunde aus {m} Prüfungen.", "error_prefix": "Fehler", "failed_word": "fehlgeschlagen", "genrep": "klicken, um den HTML-Bericht zu erzeugen", "h_active": "aktiven/intrusiven Scan bestätigen (wird als CLI-Befehl angezeigt, nicht über die Demo ausgeführt)", "h_args": "ARGUMENTE", "h_clear": "Bildschirm leeren", "h_exit": "Terminal schließen", "h_help": "diese Hilfe anzeigen", "h_note": "nur eigene oder ausdrücklich freigegebene Ziele testen. es werden keine <i>Payloads<\/i> gesendet und keine Daten geschrieben.", "h_note_title": "HINWEIS", "h_recon": "aktives Recon (über CLI; die öffentliche Demo bleibt passiv)", "h_scan": "Ziel scannen, z. B. scan https://beispiel.de", "h_scope": "(passiv · nicht-intrusiv)", "h_scope_title": "UMFANG", "h_url": "(gleichbedeutend — das Wort 'scan' ist optional)", "h_usage": "VERWENDUNG", "help_title": "passiver Open Scanner (Ronda Sentinel)", "hint": "<span style='color:var(--primary)'>help<\/span> eingeben für Hilfe.", "me_denied": "Die Standortfreigabe wurde abgelehnt. Es wird nichts angezeigt.", "me_failed": "Der Standort konnte nicht ermittelt werden. Bitte erneut versuchen.", "me_loading": "Standort wird ermittelt…", "me_unavailable": "nicht verfügbar", "me_unsupported": "Dieser Browser unterstützt keine Standortabfrage.", "no_backend": "<i>Backend<\/i> nicht verfügbar.", "on": "auf", "only_own": "nur für Ziele, die Ihnen gehören oder die Sie testen dürfen.", "r_badge": "PASSIV · NICHT-INTRUSIV", "r_footer": "Erstellt von <b>hadymaggot<\/b> · Ronda Sentinel · passive Prüfungen, kein Ersatz für ein umfassendes Audit.", "r_lead": "<b>{n}<\/b> Befunde aus <b>{m}<\/b> passiven Prüfungen für <code>{t}<\/code>.", "r_title": "Bericht der passiven Prüfung", "recon_c1": "OSINT + Infrastruktur (Standard, nicht-intrusiv)", "recon_foot": "benötigt installierte Tools: subfinder · dnsx · httpx · naabu · nuclei. Anleitung: docs/panduan-penggunaan.de.md", "recon_note": "diese öffentliche Demo ist passiv — aktives Recon läuft hier nicht. auf dem eigenen Rechner gegen ein eigenes oder freigegebenes Ziel ausführen:", "recon_title": "! AKTIVES/intrusives Recon", "report_opened": "Bericht in neuem Tab geöffnet.", "scanning": "scanne", "url_must": "die URL muss mit http(s):// beginnen", "use_recon": "Verwendung: recon &lt;target&gt; — z. B. recon beispiel.de", "use_scan": "Verwendung: scan &lt;url&gt; — z. B. scan https://beispiel.de"}, LANG = "de";
  function fmt(s,o){return s.replace(/\{(\w+)\}/g,function(_,k){return o[k];});}
  var api = new URLSearchParams(location.search).get("api") || "https://security-audit-kit-scanner.saptohadi.workers.dev";
  var stage=document.getElementById("stage");
@@ -602,7 +603,7 @@ python audit.py all                                # Scan + Bericht</code></pre>
    if(!logEl().dataset.init){
      logEl().dataset.init="1";
      out("<span style='color:var(--primary)'>"+BANNER.map(esc).join("\n")+"</span>");
-     out("<span style='font-size:10.5px;color:var(--secondary);opacity:.9'>by: Security Audit Kit — hadymaggot</span>");
+     out("<span style='font-size:10.5px;color:var(--secondary);opacity:.9'>by: Ronda Sentinel — hadymaggot</span>");
      out("<span class='mut'>"+T.hint+"</span>");
    }
    ensurePrompt();
@@ -792,7 +793,7 @@ python audit.py all                                # Scan + Bericht</code></pre>
      ".notice{background:#f4f7f4;border:1px solid #e2e8e2;border-radius:10px;padding:12px 14px;font-size:13px;color:#44524b;margin-top:16px}"+
      "footer{padding:20px 30px;color:#7b857e;font-size:12px;border-top:1px solid #eef1ee;text-align:center}"+
      "@media print{body{background:#fff}.wrap{box-shadow:none}}</style></head><body><div class='wrap'>"+
-     "<header><div class='brand'>Security Audit Kit · "+T.r_title+"</div><h1>"+esc(data.target)+"</h1>"+
+     "<header><div class='brand'>Ronda Sentinel · "+T.r_title+"</div><h1>"+esc(data.target)+"</h1>"+
      "<div class='sub'><span>"+esc(data.scanned_at||"")+"</span><span class='pasif'>"+T.r_badge+"</span></div></header>"+
      "<main><p class='lead'>"+fmt(T.r_lead,{n:fail,m:f.length,t:esc(data.target)})+"</p>"+
      "<div class='chips'>"+chips+"</div>"+rows+

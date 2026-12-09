@@ -2,7 +2,7 @@
 
 # Kebijakan Keamanan
 
-Terima kasih sudah membantu menjaga keamanan **Security Audit Kit**.
+Terima kasih sudah membantu menjaga keamanan **Ronda Sentinel**.
 
 ## Versi yang didukung
 

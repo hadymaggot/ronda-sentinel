@@ -68,10 +68,10 @@ modules:
 
 ## Report names and location
 
-Every run creates a new folder and new files named `security-audit-kit_<project>_<target>_<YYYYMMDD-HHMMSS>`, so a rerun after a fix never overwrites an earlier report. It contains:
+Every run creates a new folder named `security-audit-kit_<project>_<target>_<YYYYMMDD-HHMMSS>`, so a rerun after a fix never overwrites an earlier report. It contains:
 
-- `<name>.html`, `<name>.md`, and `<name>-slides.html`: the full report and the slides.
-- `<name>-ringkasan.md`: which modules ran, were skipped, or failed, with the toolkit version.
+- The documents under their standard names (see *Report file names* in the user guide): `<prefix>-pentest-report-v<N>.html`/`.md`, `<prefix>-pentest-slides-v<N>.html`, and `<prefix>-capacity-report-v<N>.*` with its charts and `<prefix>-remediation-form-v<N>.*` when present.
+- `run-summary.md`: which modules ran, were skipped, or failed, with the toolkit version.
 - A `data/` folder with the raw output of every module (JSON and ZAP output) and a static README in three languages (`README.md`, `README.en.md`, `README.de.md`) that explains it. The evidence folder, when screenshots exist, stays at the top level because the report links to it.
 
 `RIWAYAT.md` in the parent folder holds one line per run so runs are easy to compare. Before copying, the whole report is scanned for known passwords, tokens, and keys; if anything leaked, only that run folder is deleted.

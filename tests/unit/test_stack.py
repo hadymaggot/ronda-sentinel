@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import report_files as RFN  # noqa: E402
 
 import importlib.util  # noqa: E402
 
@@ -72,9 +73,9 @@ def test_tool_versions_come_from_the_tool_output(tmp_path):
     write(tmp_path, "semgrep.json", {"version": "1.99.0", "results": []})
     tools = {t["tool"]: t["version"] for t in S.collect(tmp_path)["tools"]}
     assert tools["OWASP ZAP"] == "2.17.0" and tools["Trivy"] == "0.58.1" and tools["semgrep"] == "1.99.0"
-    assert "Security Audit Kit" in tools and "Python" in tools
+    assert "Ronda Sentinel" in tools and "Python" in tools
     only = {t["tool"] for t in S.collect(tmp_path, scanners=False)["tools"]}
-    assert only == {"Security Audit Kit", "Python"}
+    assert only == {"Ronda Sentinel", "Python"}
 
 
 def test_redaction_masks_versions_but_keeps_names_and_protocol_facts(tmp_path):
@@ -112,7 +113,7 @@ def _run_report(tmp_path, monkeypatch, extra=()):
     write(out, "trivy.json", {"Trivy": {"Version": "0.58.1"}, "Results": []})
     monkeypatch.setattr(sys, "argv", ["report.py", "--dir", str(out), *extra])
     RP.main()
-    return (out / "laporan.md").read_text(encoding="utf-8"), (out / "laporan.html").read_text(encoding="utf-8")
+    return RFN.current(out, RFN.PENTEST_REPORT, "md").read_text(encoding="utf-8"), RFN.current(out, RFN.PENTEST_REPORT, "html").read_text(encoding="utf-8")
 
 
 def test_report_shows_the_stack_in_full_by_default(tmp_path, monkeypatch):

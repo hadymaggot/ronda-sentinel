@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform entry point for Security Audit Kit.
+"""Cross-platform entry point for Ronda Sentinel.
 
 All orchestration is in Python and calls official Docker images, so it behaves the same on
 Windows and Linux/macOS and does not depend on the shell.
@@ -813,12 +813,12 @@ def mod_baseline():
 
 def mod_clean():
     """Delete files in the active project's reports/ (subfolders such as evidence/ and snapshots/ and the document
-    version file versi-dokumen.json and the remediation baseline baseline.json are kept)."""
+    version file document-versions.json and the remediation baseline baseline.json are kept)."""
     d = reports_dir()
     n = 0
     for f in d.iterdir():
         # The document numbering and the remediation baseline continue across cleans.
-        if f.is_file() and f.name not in (".gitkeep", "versi-dokumen.json", "baseline.json"):
+        if f.is_file() and f.name not in (".gitkeep", "document-versions.json", "versi-dokumen.json", "baseline.json"):
             f.unlink()
             n += 1
     print(f"{d} dibersihkan ({n} file).")
@@ -869,7 +869,7 @@ def main(argv=None):
             rc |= main(base + [n] + extra) or 0
         return rc
     ap = argparse.ArgumentParser(
-        description="Security Audit Kit — lintas-platform",
+        description="Ronda Sentinel by WRT — Pemeriksaan Keamanan Berkala, lintas-platform",
         epilog="Opsi global: --project <nama|folder> (atau env SAK_PROJECT_DIR) untuk memakai "
                "config & reports milik project tsb; nama saja = <kit>/projects/<nama>. "
                "--color auto|always|never (atau --no-color; env SAK_COLOR / NO_COLOR) mengatur "

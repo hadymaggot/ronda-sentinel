@@ -48,7 +48,7 @@ Das Gesamtlabel verbindet die durchgeführten Ansätze, z. B. *Blackbox + Greybo
 | `webstack` | Webserver-Version aus dem Banner, abgeglichen mit bekannten CVEs (z. B. Apache mod_http2, NGINX HTTP/2); nicht-destruktiv. |
 | `tls`, `headers` | Veraltete TLS-Protokolle/-Cipher und fehlende Security-Header. |
 
-**Bericht:** `python audit.py report` baut `reports/laporan.html`, `laporan.md` und `laporan-slides.html` zusammen. `audit.py all` ruft report am Ende automatisch auf. Der Kapazitätstest (Modul `load`) landet immer in getrennten Berichten, `laporan-kapasitas.html` und `laporan-kapasitas.md`, nie im Pentest-Bericht.
+**Bericht:** `python audit.py report` baut `reports/<prefix>-pentest-report-v<N>.html`, `.md` und `<prefix>-pentest-slides-v<N>.html` zusammen. `audit.py all` ruft report am Ende automatisch auf. Der Kapazitätstest (Modul `load`) landet immer in getrennten Berichten, `<prefix>-capacity-report-v<N>.html` und `.md`, nie im Pentest-Bericht.
 
 Weitere Module in `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection` sowie `recon`. Das Modul `load` (Kapazitätstest) läuft nur explizit und mit schriftlicher Freigabe; das Vorgehen beschreibt der [Leitfaden Kapazitätstest](uji-kapasitas.de.md).
 

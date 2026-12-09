@@ -2,7 +2,7 @@
 
 # Panduan Penggunaan
 
-Panduan langkah demi langkah menjalankan Security Audit Kit, dari instalasi sampai membaca laporan.
+Panduan langkah demi langkah menjalankan Ronda Sentinel, dari instalasi sampai membaca laporan.
 Semua perintah memakai satu entry point, `python audit.py <modul>`, identik di Windows dan Linux.
 
 > Hanya untuk sistem milik sendiri atau sistem yang Anda miliki izin tertulis untuk diuji.
@@ -61,7 +61,7 @@ Langkah ini memakai modul `headers` yang pasif, murni Python, dan tidak memerluk
    python audit.py --project my-app report
    ```
 
-   Hasil: `projects/my-app/reports/laporan.html`. Buka di browser.
+   Hasil: `projects/my-app/reports/my-app-pentest-report-v1.html`. Buka di browser.
 
 ## 4. Konfigurasi
 
@@ -188,12 +188,22 @@ Setelah `report` atau `all`, hasil ada di `reports/`:
 
 | Berkas | Isi |
 |---|---|
-| `laporan.html` | Laporan lengkap: ringkasan risiko, daftar alert, instance sebagai bukti, tingkat keyakinan, dampak, justifikasi severity, rekomendasi, referensi |
-| `laporan.md` | Isi yang sama dalam Markdown |
-| `laporan-slides.html` | Slide deck mandiri untuk paparan ke stakeholder; navigasi panah kiri/kanan |
-| `laporan-kapasitas.html`, `laporan-kapasitas.md` | Laporan uji kapasitas (modul `load`), terpisah dari laporan pentest; hanya ada bila uji kapasitas dijalankan |
-| `formulir-perbaikan.html`, `formulir-perbaikan.md` | Formulir perbaikan: status tiap temuan setelah uji ulang; hanya ada bila ada temuan (lihat di bawah) |
+| `<prefix>-pentest-report-v<N>.html` | Laporan lengkap: ringkasan risiko, daftar alert, instance sebagai bukti, tingkat keyakinan, dampak, justifikasi severity, rekomendasi, referensi |
+| `<prefix>-pentest-report-v<N>.md` | Isi yang sama dalam Markdown |
+| `<prefix>-pentest-slides-v<N>.html` | Slide deck mandiri untuk paparan ke stakeholder; navigasi panah kiri/kanan |
+| `<prefix>-capacity-report-v<N>.html`, `.md` | Laporan uji kapasitas (modul `load`), terpisah dari laporan pentest; hanya ada bila uji kapasitas dijalankan |
+| `<prefix>-remediation-form-v<N>.html`, `.md` | Formulir perbaikan: status tiap temuan setelah uji ulang; hanya ada bila ada temuan (lihat di bawah) |
 | `evidence/` | Screenshot bukti (mis. dari `clientleak`); sertakan saat laporan dibagikan |
+
+### Nama *file* laporan
+
+Semua dokumen memakai pola `<prefix>-<dokumen>-v<N>.<ext>`, misalnya `toko-api-pentest-report-v3.html`:
+
+- `<prefix>`: `report.file_prefix` di `targets.yml`, atau `name` target, atau nama folder project (huruf kecil, kata dipisah `-`).
+- `<dokumen>`: `pentest-report`, `pentest-slides`, `capacity-report`, atau `remediation-form`. Format HTML, Markdown, dan slide satu dokumen memakai nama yang sama, hanya ekstensinya yang berbeda.
+- `<N>`: versi dokumen. Formulir perbaikan memakai versi laporan pentest yang ditindaklanjutinya. Grafik laporan kapasitas memakai nama laporannya, mis. `toko-api-capacity-report-v2-throughput.svg`.
+
+`reports/` hanya memuat versi terkini. Versi lama dan *file* dengan nama rilis sebelumnya (`laporan.*`, `laporan-kapasitas.*`, `formulir-perbaikan.*`) dipindahkan ke `reports/archive/`, tidak dihapus. Nama *file* terkini tercatat di `reports/document-versions.json` (kunci `files`).
 
 Severity: Critical, High, Medium, Low, Info. Bagian Kontrol yang Lolos (PASS) berisi pemeriksaan yang berperilaku benar, sebagai bukti cakupan, bukan temuan.
 
@@ -208,7 +218,7 @@ Contoh keluaran: [contoh-laporan.md](contoh-laporan.md) dan [contoh-laporan.html
 
 ### Formulir perbaikan
 
-Setiap kali laporan disusun dan ada temuan, kit juga menulis `formulir-perbaikan.html` dan `formulir-perbaikan.md`: pendahuluan, tabel hasil perbaikan, rincian per temuan (status, uraian perbaikan, hasil verifikasi, bukti perbaikan, bukti uji ulang), dan blok tanda tangan. Bila tidak ada temuan sama sekali, formulir tidak dibuat.
+Setiap kali laporan disusun dan ada temuan, kit juga menulis `<prefix>-remediation-form-v<N>.html` dan `.md`: pendahuluan, tabel hasil perbaikan, rincian per temuan (status, uraian perbaikan, hasil verifikasi, bukti perbaikan, bukti uji ulang), dan blok tanda tangan. Bila tidak ada temuan sama sekali, formulir tidak dibuat.
 
 - **Baseline.** Temuan pertama kali dibekukan otomatis di `reports/baseline.json`. Setelah pengujian awal lengkap, jalankan `python audit.py --project <nama> baseline` agar seluruh temuan awal menjadi acuan. `clean` mempertahankan berkas ini.
 - **Status dihitung, bukan diketik.** Temuan baseline menjadi *Diperbaiki* hanya bila modulnya sudah dijalankan ulang setelah baseline dan temuan itu tidak muncul lagi. Temuan yang masih muncul atau belum diuji ulang berstatus *Dalam Proses*. Pemilik sistem dapat menandai `status: accepted` (*Risiko Diterima*); status *Diperbaiki* tidak dapat diisi lewat config. Temuan yang muncul setelah baseline ikut dicantumkan.
@@ -318,7 +328,7 @@ python audit.py --project acme-h1 clientleak
 ### Operator dan perusahaan di laporan
 
 Baris "Operator" pada laporan HTML, Markdown, dan slide berasal dari blok `report:` di `targets.yml`.
-Baris "Alat" menampilkan nama Security Audit Kit.
+Baris "Alat" menampilkan nama Ronda Sentinel.
 
 ```yaml
 report:
@@ -331,7 +341,7 @@ report:
 - Jika field tidak diisi, laporan memakai nilai bawaan kit: operator "Sapto Hadi", perusahaan "PT. Wahana Reka Tekindo", kontak "wahanarekatekindo@gmail.com" (kontak hanya untuk perusahaan bawaan). Isi blok di atas agar laporan memuat identitas Anda.
 - Opsi `--operator`, `--org`, dan `--contact` menimpa `targets.yml` dan env untuk satu run, misalnya `python audit.py --operator "Jane Doe" --org "Example Corp" --contact audit@example.com report`. Nilai kosong (`--org ""`) menyembunyikan field.
 - Env `SAK_REPORT_OPERATOR`, `SAK_REPORT_ORG`, dan `SAK_REPORT_CONTACT` menimpa `targets.yml`. Nama lama `prepared_by` dan `SAK_REPORT_AUTHOR` tetap berfungsi.
-- **Versi dokumen** dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi laporan, misalnya setelah perbaikan lalu run ulang. Run ulang dengan hasil yang sama tidak menaikkan nomor. Laporan pentest dan laporan kapasitas dinomori masing-masing. Nomor disimpan di `reports/versi-dokumen.json`, dipertahankan oleh `clean`; hapus berkas itu untuk mulai dari 1 lagi. Isi `version` di `targets.yml` untuk menetapkan nomor secara manual.
+- **Versi dokumen** dinomori otomatis mulai dari 1 dan bertambah satu setiap run mengubah isi laporan, misalnya setelah perbaikan lalu run ulang. Run ulang dengan hasil yang sama tidak menaikkan nomor. Laporan pentest dan laporan kapasitas dinomori masing-masing. Nomor disimpan di `reports/document-versions.json`, dipertahankan oleh `clean`; hapus berkas itu untuk mulai dari 1 lagi. Isi `version` di `targets.yml` untuk menetapkan nomor secara manual.
 
 ### Teknologi dan lingkungan di laporan
 

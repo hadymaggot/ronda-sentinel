@@ -43,4 +43,4 @@ Mengunci temuan dari laporan pentest (misalnya BSSN/Gov-CSIRT) menjadi test, aga
 3. Jalankan `python audit.py all`. Temuan lama harus gagal (merah): artinya test benar-benar menangkap celahnya.
 4. Perbaiki app, jalankan lagi sampai lulus (hijau), lalu pasang di CI agar regresi terdeteksi otomatis.
 
-`reports/laporan.html` memuat per temuan: deskripsi, bukti, dampak, alasan severity, rekomendasi beserta contoh solusi, dan rujukan standar. Siap dilampirkan sebagai bukti tindak lanjut.
+`reports/<prefix>-pentest-report-v<N>.html` memuat per temuan: deskripsi, bukti, dampak, alasan severity, rekomendasi beserta contoh solusi, dan rujukan standar. Siap dilampirkan sebagai bukti tindak lanjut.

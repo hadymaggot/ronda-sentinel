@@ -6,7 +6,7 @@
 |---|---|
 | Dibuat pada | 2026-11-19 (contoh) |
 | Operator | Budi Santoso — PT Contoh Aman (audit@contoh.example) |
-| Alat | Security Audit Kit |
+| Alat | Ronda Sentinel |
 | Target | Contoh Aplikasi (demo) (https://dev.contoh.example) |
 | Versi dokumen | 1 |
 
@@ -61,7 +61,7 @@ Pendekatan pengujian dibedakan menurut informasi yang tersedia bagi penguji (NIS
 
 | Tool | Version | Source |
 |---|---|---|
-| Security Audit Kit | 1.0.0 | CITATION.cff |
+| Ronda Sentinel | 1.0.0 | CITATION.cff |
 | Python | 3.12.3 | runtime |
 
 ## 3. Ringkasan Risiko
@@ -253,7 +253,7 @@ Pemeriksaan yang diuji dan berperilaku benar (bukan temuan) — bukti cakupan uj
 
 ## 6. Lampiran
 
-**Tooling & acuan.** OWASP ZAP (DAST); Trivy (SCA/CVE); semgrep (SAST); gitleaks (secret); testssl.sh (TLS); runner internal Security Audit Kit (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection). Acuan: OWASP Top 10 2021, OWASP API Security Top 10 2023, OWASP ASVS, OWASP Risk Rating Methodology.
+**Tooling & acuan.** OWASP ZAP (DAST); Trivy (SCA/CVE); semgrep (SAST); gitleaks (secret); testssl.sh (TLS); runner internal Ronda Sentinel (authz, mass-assignment, upload, auth-policy, client-leak, cors, open-redirect, webstack, injection). Acuan: OWASP Top 10 2021, OWASP API Security Top 10 2023, OWASP ASVS, OWASP Risk Rating Methodology.
 
 **Catatan CVSS.** Skor CVSS bersifat indikatif (pemetaan kualitatif dari OWASP Risk Rating + vektor v3.1 representatif per jenis temuan); skor+vektor final tetap perlu diverifikasi manual per konteks target.
 

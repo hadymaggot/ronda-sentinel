@@ -1,11 +1,11 @@
-# Remediation form (formulir-perbaikan.md/.html in reports/). Copy to
+# Remediation form (<prefix>-remediation-form-v<N>.md/.html in reports/). Copy to
 # projects/<name>/config/remediation-form.yml. Every field is optional: without this file the form is
 # still generated on each report build that has findings, with empty boxes to be completed by hand.
 #
 # The kit fills in by itself, from real test results only: the finding list, severity, status
-# (fixed / in progress), and the retest result. Statuses cannot be typed here, except `accepted`
-# (risk accepted by the system owner). A finding becomes "fixed" only after its module was run
-# again and no longer reports it.
+# (fixed / in progress), the retest result, and for a fixed finding the retest evidence (the checks
+# that now pass). Statuses cannot be typed here, except `accepted` (risk accepted by the system
+# owner). A finding becomes "fixed" only after its module was run again and no longer reports it.
 
 title: "Laporan Perbaikan Hasil Uji Keamanan"
 number: ""                      # document number
@@ -16,6 +16,13 @@ url: ""                         # default: base_url in targets.yml
 ip: ""
 environment: ""                 # production | staging | development
 fixed_by: ""                    # team that implemented the fixes; default: report organization
+
+# Fix evidence from git: the commits listed per finding are read with `git show` from a LOCAL clone
+# of the target's source code (a private remote is fine, no network access is made). The form shows
+# the commit id, subject, author, date, and changed files, never the diff body.
+source_repo: ""                 # path to the clone, absolute or relative to projects/<name>/
+commit_files: true              # false: leave out the changed-file list (e.g. sensitive paths)
+commit_url: ""                  # optional link per commit, e.g. https://git.example.org/team/app/commit/{sha}
 
 assessment:
   name: ""                      # e.g. the name of the assessment program
@@ -39,8 +46,10 @@ signature:
 #       Server-side validation now compares the requested role level with the actor's level
 #       on create and update; equal or higher levels are refused.
 #     evidence:
-#       fix: evidence/role-escalation-fix.png        # relative to projects/<name>/
-#       retest: evidence/role-escalation-retest.png
+#       commits: [3f2c9a1, 8b7d410]                  # fix commits in source_repo (full or short id)
+#       repo: ../other-service                       # optional: another clone for this finding
+#       fix: evidence/role-escalation-fix.png        # optional screenshot, relative to projects/<name>/
+#       retest: evidence/role-escalation-retest.png  # optional screenshot
 #   captcha-solvable:
 #     status: accepted                               # risk accepted by the system owner
 #     fix: >-

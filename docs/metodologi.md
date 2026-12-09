@@ -48,7 +48,7 @@ Label keseluruhan menggabungkan pendekatan yang berjalan, misalnya *Blackbox + G
 | `webstack` | Versi web server dari banner, dipetakan ke CVE yang diketahui (mis. Apache mod_http2, NGINX HTTP/2); non-destruktif. |
 | `tls`, `headers` | Protokol/cipher TLS usang dan security *header* yang kurang. |
 
-**Laporan:** `python audit.py report` merangkai `reports/laporan.html`, `laporan.md`, dan `laporan-slides.html`. Perintah `audit.py all` memanggil report secara otomatis di akhir. Hasil uji kapasitas (modul `load`) selalu masuk ke laporan terpisah, `laporan-kapasitas.html` dan `laporan-kapasitas.md`, bukan ke laporan pentest.
+**Laporan:** `python audit.py report` merangkai `reports/<prefix>-pentest-report-v<N>.html`, `.md`, dan `<prefix>-pentest-slides-v<N>.html`. Perintah `audit.py all` memanggil report secara otomatis di akhir. Hasil uji kapasitas (modul `load`) selalu masuk ke laporan terpisah, `<prefix>-capacity-report-v<N>.html` dan `.md`, bukan ke laporan pentest.
 
 Modul lain di `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, serta `recon`. Modul `load` (uji kapasitas) hanya dijalankan eksplisit dengan persetujuan tertulis; tata caranya ada di [panduan uji kapasitas](uji-kapasitas.md).
 

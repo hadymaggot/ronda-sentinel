@@ -1,4 +1,6 @@
-# Security Audit Kit
+# Ronda Sentinel by WRT
+
+> Pemeriksaan Keamanan Berkala (sebelumnya bernama Security Audit Kit).
 
 > Toolkit otomatisasi security testing web/API (DAST + SCA + SAST), lintas sistem operasi dan
 > berbasis konfigurasi, non-destruktif dengan rollback otomatis, dengan laporan berstandar
@@ -29,6 +31,12 @@ Bagian ini berlaku bila yang mengonfigurasi dan menjalankan kit adalah agen AI. 
   menyusun laporan dan rollback. Modul tunggal: `python audit.py --project <nama> <modul>`.
 - `load` (uji kapasitas) tidak termasuk `all`. Jalankan hanya dengan persetujuan tertulis
   pemilik sistem yang dicatat di `plan.approval`.
+- `load` mensyaratkan node_exporter (atau endpoint Prometheus lain dengan metrik
+  `node_cpu_seconds_total`, `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes`) di
+  `monitor.sources`; tanpa itu kit menolak menjalankan uji. Pemasangan node_exporter di server
+  target termasuk perubahan target, jadi minta persetujuan pengguna terlebih dahulu.
+- Allowlist IP penguji pada rate limiter tidak wajib. Bila HTTP 429 menghentikan uji sebelum
+  batas kapasitas tercapai, sampaikan kepada pengguna dan biarkan laporan mencatat kondisi itu.
 - Mode bug bounty (`bounty.enabled` di `targets.yml`) menolak modul aktif kecuali tercantum di
   `bounty.allow_active`. Jangan menambahkannya tanpa izin aturan program.
 - Atur jeda (`delay_seconds`) di bawah rate limit target agar hasil tidak berakhir SKIP.
@@ -36,9 +44,12 @@ Bagian ini berlaku bila yang mengonfigurasi dan menjalankan kit adalah agen AI. 
 ### 3. Membaca hasil
 - `projects/<nama>/reports/*.json`: hasil per modul. Tiap baris memuat `ok` (lolos),
   `skipped` (tidak terukur), `kind`, `note`, `url`.
-- `reports/laporan.md` / `laporan.html`: laporan pentest gabungan. `laporan-kapasitas.*`:
-  uji kapasitas. `formulir-perbaikan.*`: formulir perbaikan (ada bila ada temuan).
-- `reports/versi-dokumen.json`: nomor versi dokumen. `reports/baseline.json`: temuan awal
+- Nama dokumen: `<prefix>-<dokumen>-v<N>.<ext>` (md, html), dengan `<dokumen>` salah satu dari
+  `pentest-report` (laporan pentest gabungan), `pentest-slides`, `capacity-report` (uji
+  kapasitas), dan `remediation-form` (formulir perbaikan, ada bila ada temuan). Jangan
+  menebak nama: baca kunci `files` di `reports/document-versions.json`. Versi lama ada di
+  `reports/archive/`; jangan memindahkan atau mengganti nama file laporan secara manual.
+- `reports/document-versions.json`: nomor versi dan nama file terkini. `reports/baseline.json`: temuan awal
   yang menjadi acuan formulir perbaikan.
 
 ### 4. Menilai apakah hasil memenuhi standar
@@ -61,6 +72,10 @@ Periksa tiga hal, lalu laporkan ke pengguna:
   jangan mengubah apa pun di target.
 - Setelah perbaikan disetujui dan diterapkan, jalankan ulang modul yang menemukan masalah
   itu. Perbaikan dianggap selesai hanya bila uji ulang tidak lagi menemukannya.
+- Perbaikan yang dibuat agen AI di-commit di repo target (dengan izin pengguna), satu commit per
+  temuan bila memungkinkan, agar ID commit-nya dapat dicantumkan sebagai bukti perbaikan.
+- Bila perbaikan dikerjakan engineer, jangan menebak commit-nya. Minta pengguna menyebutkan
+  commit atau PR-nya, atau usulkan kandidat dari `git log` lalu minta konfirmasi.
 - Setelah pengujian awal lengkap dan sebelum perbaikan pertama, jalankan
   `python audit.py --project <nama> baseline` agar seluruh temuan awal menjadi acuan.
 
@@ -76,8 +91,27 @@ Periksa tiga hal, lalu laporkan ke pengguna:
   - uraian perbaikan (`findings.<kind>.fix`) harus faktual dan sesuai perubahan yang benar-
     benar diterapkan; jangan mengarang perbaikan yang tidak ada;
   - `status: accepted` hanya atas keputusan pemilik sistem;
-  - gambar bukti (`evidence.fix`, `evidence.retest`) hanya dari tangkapan layar nyata;
   - susun ulang laporan dengan `python audit.py --project <nama> report`.
+- Bukti perbaikan diisi kit dari data nyata, bukan ditulis agen AI:
+  - **Bukti 1 (perbaikan)**: commit di `findings.<kind>.evidence.commits`, dibaca dengan
+    `git show` dari clone lokal di `source_repo`. Formulir memuat ID commit, subjek, author,
+    tanggal, dan daftar file yang berubah, tanpa isi diff. Commit yang tidak dapat dibaca
+    tercantum sebagai galat, bukan dihilangkan.
+  - **Bukti 2 (pengujian ulang)**: untuk temuan berstatus Diperbaiki, kit menampilkan cek yang
+    kini lolos dengan endpoint, bukti saat gagal (dari baseline), dan bukti saat lolos (dari uji
+    ulang). Ini bukti utama: auditor dapat mengirim ulang request yang sama ke target tanpa
+    akses ke source code.
+  - Tangkapan layar (`evidence.fix`, `evidence.retest`) opsional dan harus tangkapan layar
+    nyata, mis. diambil dari browser saat uji ulang; jangan membuat gambar rekaan.
+- Repo target private: cukup clone lokal yang dapat dibaca git di mesin yang menjalankan kit;
+  kit tidak mengakses jaringan. `commit_files: false` menyembunyikan daftar file, dan
+  `commit_url` (dengan `{sha}`) menambahkan tautan commit yang hanya dapat dibuka pihak berakses.
+- Metadata commit hanya untuk ketertelusuran (perubahan mana yang menutup temuan), bukan bukti
+  bahwa celahnya tertutup. Bila auditor perlu memeriksa kode dari repo private, sarankan kepada
+  pengguna: akses baca sementara ke commit atau PR terkait, atau patch (`git format-patch`)
+  yang diserahkan lewat kanal rahasia. Jangan menyalin isi diff ke formulir atau ke repo kit.
+- Laporan kapasitas tidak memakai CVSS dan tidak masuk formulir perbaikan; formulir hanya untuk
+  temuan pentest.
 
 ### 8. Setelah selesai
 - Pastikan rollback sudah berjalan (`python audit.py --project <nama> rollback`).

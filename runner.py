@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Autonomous audit runner for the Security Audit Kit.
+"""Autonomous audit runner for Ronda Sentinel.
 
 One command runs the whole flow with no manual steps and no AI involved:
   1. check prerequisites and load the project config,
@@ -39,6 +39,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+
+import report_files as RFN
 
 KIT = Path(__file__).resolve().parent
 USER_AGENT = "security-audit-kit/1.0"
@@ -154,7 +156,7 @@ DATA_README_TEXT = {
     "id": {
         "name": "README.md",
         "title": "Data mentah audit",
-        "intro": ("Folder ini berisi keluaran mentah setiap modul Security Audit Kit pada run ini. Berkas-berkas ini "
+        "intro": ("Folder ini berisi keluaran mentah setiap modul Ronda Sentinel pada run ini. Berkas-berkas ini "
                   "**bukan konfigurasi**. Report (html, md, dan slide di folder induk) disusun dari data ini, sehingga "
                   "simpan folder ini bersama report bila bukti suatu temuan perlu ditelusuri."),
         "contents": "Isi",
@@ -173,7 +175,7 @@ DATA_README_TEXT = {
     "en": {
         "name": "README.en.md",
         "title": "Raw audit data",
-        "intro": ("This folder holds the raw output of every Security Audit Kit module for this run. These files are "
+        "intro": ("This folder holds the raw output of every Ronda Sentinel module for this run. These files are "
                   "**not configuration**. The report (html, md and slides in the parent folder) is built from this data, "
                   "so keep this folder with the report if the evidence behind a finding must be traced."),
         "contents": "Contents",
@@ -192,7 +194,7 @@ DATA_README_TEXT = {
     "de": {
         "name": "README.de.md",
         "title": "Rohdaten des Audits",
-        "intro": ("Dieser Ordner enthält die Rohausgabe jedes Moduls des Security Audit Kit für diesen Lauf. Diese Dateien "
+        "intro": ("Dieser Ordner enthält die Rohausgabe jedes Moduls von Ronda Sentinel für diesen Lauf. Diese Dateien "
                   "sind **keine Konfiguration**. Der Report (html, md und Folien im übergeordneten Ordner) wird aus diesen "
                   "Daten erstellt. Bewahren Sie den Ordner daher zusammen mit dem Report auf, falls die Belege eines "
                   "Befunds nachvollzogen werden müssen."),
@@ -1717,33 +1719,38 @@ def run_name(ctx: Context, stamp: str) -> str:
     return f"security-audit-kit_{ctx.cfg.key}_{target}_{stamp}"
 
 
-def write_summary(ctx: Context, out: Path, name: str) -> None:
+RUN_SUMMARY = "run-summary.md"
+
+
+def write_summary(ctx: Context, out: Path, name: str, report: str = "") -> None:
     version = kit_version()
     lines = [f"# Ringkasan eksekusi audit {ctx.target_name}", "",
              f"- Proyek: {ctx.cfg.get('project.name')}", f"- Waktu: {time.strftime('%Y-%m-%d %H:%M:%S')}",
-             f"- Target: {ctx.base} ({ctx.level})", f"- Bahasa report: {ctx.language}", f"- Security Audit Kit: {version}",
+             f"- Target: {ctx.base} ({ctx.level})", f"- Bahasa report: {ctx.language}", f"- Ronda Sentinel: {version}",
              f"- Jumlah akun login: {len({id(s) for s in ctx.sessions.values()})}", "",
              "| Modul | Status | Catatan |", "|---|---|---|"]
     lines += [f"| {m} | {s} | {c} |" for m, s, c in ctx.summary]
-    lines += ["", f"Hasil per modul dan temuan ada di {name}.md; data mentah modul ada di folder data/. Berkas ini dibuat otomatis oleh runner.py."]
-    (out / f"{name}-ringkasan.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    report = report or f"{name}.md"
+    lines += ["", f"Hasil per modul dan temuan ada di {report}; data mentah modul ada di folder data/. Berkas ini dibuat otomatis oleh runner.py."]
+    (out / RUN_SUMMARY).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def append_history(base: Path, name: str, ctx: Context, totals: list[str]) -> None:
+def append_history(base: Path, name: str, ctx: Context, totals: list[str], report: str = "") -> None:
     """One line per run in RIWAYAT.md, newest last, so earlier runs stay easy to find and compare."""
     history = base / "RIWAYAT.md"
     if not history.exists():
         history.write_text("# Riwayat audit\n\n| Run | Target | Ringkasan |\n|---|---|---|\n", encoding="utf-8")
     summary = " ".join(t.replace("|", "/") for t in totals) or "-"
     with history.open("a", encoding="utf-8") as f:
-        f.write(f"| [{name}]({name}/{name}.md) | {ctx.target_name} | {summary} |\n")
+        f.write(f"| [{name}]({name}/{report or name + '.md'}) | {ctx.target_name} | {summary} |\n")
 
 
 def finish(ctx: Context) -> int:
     log("Menyusun report")
     code, out = ctx.audit(ctx.project, ["report"], name="report")
     reports = ctx.project / "reports"
-    if code != 0 or not (reports / "laporan.md").exists():
+    report_md = RFN.current(reports, RFN.PENTEST_REPORT, "md")
+    if code != 0 or report_md is None:
         raise AuditError("Report gagal disusun. Lihat log/report.log pada folder kerja.")
     totals = [ln.strip() for ln in out.splitlines() if ln.strip().startswith(("Total", "Critical"))]
     base = Path(ctx.args.out) if getattr(ctx.args, "out", None) else Path(ctx.cfg.get("project.output", "docs/security-audit"))
@@ -1757,31 +1764,32 @@ def finish(ctx: Context) -> int:
         suffix += 1
     name = out_dir.name
     out_dir.mkdir(parents=True)
-    skip = {"snapshots", "__pycache__", "zap_auth_hook.py", "zap.yaml"}
-    renamed = {"laporan.md": f"{name}.md", "laporan.html": f"{name}.html", "laporan-slides.html": f"{name}-slides.html"}
+    skip = {"snapshots", "__pycache__", "zap_auth_hook.py", "zap.yaml", RFN.ARCHIVE_DIR}
+    # The documents keep their names (<prefix>-<document>-v<version>.<ext>, see report_files.py), with the
+    # asset files that share their stem (capacity charts), at the top of the run folder.
+    documents = {p.name for doc in RFN.DOCUMENTS for ext in ("md", "html")
+                 for p in [RFN.current(reports, doc, ext)] if p is not None}
+    stems = tuple(Path(n).stem + "-" for n in documents)
     data_dir = out_dir / "data"
     for src in reports.iterdir():
         if src.name in skip:
             continue
         if src.is_dir():                         # evidence images are linked from the report by relative path
             shutil.copytree(src, out_dir / src.name)
-        elif src.name in renamed:
-            shutil.copy2(src, out_dir / renamed[src.name])
+        elif src.name in documents or (stems and src.name.startswith(stems) and src.suffix == ".svg"):
+            shutil.copy2(src, out_dir / src.name)
         else:                                    # raw module output stays out of sight in data/
             data_dir.mkdir(exist_ok=True)
             shutil.copy2(src, data_dir / src.name)
     if data_dir.exists():
         for readme_name, readme_text in data_readmes().items():
             (data_dir / readme_name).write_text(readme_text, encoding="utf-8")
-    slides = out_dir / renamed["laporan-slides.html"]
-    if slides.exists():                          # the slides mention the full report by file name
-        slides.write_text(slides.read_text(encoding="utf-8").replace("laporan.html", f"{name}.html"), encoding="utf-8")
     leaked = scan_secrets(out_dir, ctx.secrets)
     if leaked:
         shutil.rmtree(out_dir)                   # only this run; earlier runs are never touched
         raise AuditError(f"Pemindaian rahasia GAGAL: {', '.join(leaked)} memuat kredensial. Hasil dihapus, tidak disalin.")
-    write_summary(ctx, out_dir, name)
-    append_history(base, name, ctx, totals)
+    write_summary(ctx, out_dir, name, report_md.name)
+    append_history(base, name, ctx, totals, report_md.name)
     log(f"Report disalin ke {out_dir}")
     for line in totals:
         log("  " + line)
@@ -1887,7 +1895,7 @@ def command_stack(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Runner audit otonom untuk Security Audit Kit.")
+    ap = argparse.ArgumentParser(description="Runner audit otonom untuk Ronda Sentinel.")
     sub = ap.add_subparsers(dest="command", required=True)
 
     def common(p, target_required=False):
