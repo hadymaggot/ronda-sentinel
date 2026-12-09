@@ -427,13 +427,77 @@ def derive(spec, samples, previous):
     return None if value is None else round(value * float(spec.get("scale", 1)), 2)
 
 
+# node_exporter is a precondition of a capacity test: without CPU and memory of the server the saturation point can
+# not be tied to a resource, and the resource and bottleneck sections of the report stay empty.
+NODE_EXPORTER_METRICS = [{"key": "cpu", "kind": "cpu_utilization", "unit": "%"},
+                         {"key": "memory", "kind": "memory_used_ratio", "unit": "%"},
+                         {"key": "load1", "metric": "node_load1"}]
+NODE_CPU = ("node_cpu_seconds_total",)
+NODE_MEMORY = ("node_memory_MemAvailable_bytes", "node_memory_MemTotal_bytes")
+
+
+def monitor_sources(cfg):
+    """`monitor.sources` with the node_exporter metric set filled in for a source that lists no metrics."""
+    out = []
+    for src in (cfg.get("monitor") or {}).get("sources") or []:
+        if isinstance(src, dict):
+            out.append({**src, "metrics": src.get("metrics") or [dict(m) for m in NODE_EXPORTER_METRICS]})
+    return out
+
+
+def required_names(spec):
+    if spec.get("kind") == "cpu_utilization":
+        return NODE_CPU
+    if spec.get("kind") == "memory_used_ratio":
+        return NODE_MEMORY
+    return (spec.get("metric"),) if spec.get("metric") else ()
+
+
+def check_monitor(cfg, session):
+    """Problems that stop a capacity test before any load is sent (one GET per source). Required: at least one
+    reachable node_exporter source whose CPU and memory metrics are present; every configured metric must exist."""
+    sources = monitor_sources(cfg)
+    if not sources:
+        return ["monitor.sources kosong: pasang node_exporter di server target (port 9100) dan isi monitor.sources "
+                "dengan URL /metrics-nya."]
+    problems, node_ok = [], False
+    for src in sources:
+        name = src.get("name") or src.get("url") or "?"
+        if not src.get("url"):
+            problems.append(f"{name}: url wajib diisi.")
+            continue
+        try:
+            resp = session.get(src["url"], headers=src.get("headers") or {}, timeout=10)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(f"{name}: {src['url']} tidak dapat diakses ({type(exc).__name__}).")
+            continue
+        if resp.status_code >= 400:
+            problems.append(f"{name}: {src['url']} menjawab HTTP {resp.status_code}.")
+            continue
+        names = {n for n, _l, _v in parse_prometheus(resp.text)}
+        if not names:
+            problems.append(f"{name}: response bukan format metrik Prometheus.")
+            continue
+        for spec in src["metrics"]:
+            missing = [n for n in required_names(spec) if n not in names]
+            if missing:
+                problems.append(f"{name}/{spec.get('key', '?')}: metrik {', '.join(missing)} tidak ditemukan.")
+        kinds = {spec.get("kind") for spec in src["metrics"]}
+        if {"cpu_utilization", "memory_used_ratio"} <= kinds and set(NODE_CPU + NODE_MEMORY) <= names:
+            node_ok = True
+    if not node_ok:
+        problems.append("butuh minimal satu sumber node_exporter dengan metrik CPU (node_cpu_seconds_total) dan "
+                        "memori (node_memory_MemAvailable_bytes, node_memory_MemTotal_bytes).")
+    return problems
+
+
 class Monitor:
     """Polls server metric endpoints in a background thread for the whole test."""
 
     def __init__(self, cfg, session_factory):
         mon = cfg.get("monitor") or {}
         self.interval = float(mon.get("interval_seconds", 5))
-        self.sources = mon.get("sources") or []
+        self.sources = monitor_sources(cfg)
         self.points = []  # (epoch, source name, metric key, value)
         self._stop = threading.Event()
         self._thread = None
@@ -801,7 +865,7 @@ def capacity_summary(cfg, history, reason, started, finished, confirmed=None, so
                                      for e in cfg.get("endpoints") or []]},
         "plan": cfg.get("plan") or {},
         "monitor_sources": [{"name": s.get("name"), "metrics": [m.get("key") for m in s.get("metrics") or []]}
-                            for s in (cfg.get("monitor") or {}).get("sources") or []],
+                            for s in monitor_sources(cfg)],
         "environment": {"client_cpu_count": os.cpu_count(), "client_platform": platform.platform(),
                         "python": platform.python_version(), "target": cfg.get("base_url"),
                         "started": started.isoformat(timespec="seconds"),
@@ -859,7 +923,8 @@ def detect_stack(make_session, base, cfg):
 def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress=None,
             condition="without-allowlist"):
     """One run under one rate limiter condition. Returns (rows, history, reason, capacity summary)."""
-    monitor = Monitor(cfg, make_session)
+    # Metrics are read with a plain session: the target's Authorization header must not reach the exporter.
+    monitor = Monitor(cfg, lambda: _session({}, getattr(make_session(), "verify", True) is False))
     monitor.start()
     started = datetime.now(timezone.utc)
     runner = Runner(cfg, base, make_session, sender, monitor)
@@ -992,6 +1057,11 @@ def main(argv=None):
         print("CATATAN: kriteria penerimaan belum disepakati (acceptance.target_rps); ini uji garis dasar dan laporan "
               "akan mengusulkan kriteria.", file=sys.stderr)
     auth, insecure = cfg.get("auth") or {}, os.environ.get("SAK_INSECURE_TLS") == "1"
+    problems = check_monitor(cfg, _session({}, insecure))
+    if problems:
+        print("Ditolak: node_exporter adalah syarat uji kapasitas, agar titik jenuh dapat dikaitkan dengan CPU dan "
+              "memori server serta seluruh bagian laporan terisi.\n  - " + "\n  - ".join(problems), file=sys.stderr)
+        return 2
     runs, allowlist_on = {}, False
     try:
         for condition in conditions_of(chosen):

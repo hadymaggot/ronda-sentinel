@@ -77,7 +77,7 @@ The allowlist holds only the generator address, applies only during the agreed w
 1. Obtain the written approval and record its reference in `plan.approval`.
 2. Choose the environment. Prefer a production-like staging environment. Test production only with explicit approval, outside peak hours and with an agreed load ceiling.
 3. Inform the NOC/SOC, the hosting provider and the WAF or CDN operator so the test traffic is not treated as an attack. To measure the application behind a rate limiter, ask for an exemption of the generator IP address in the test environment. Without it, what is measured is the rate limiter.
-4. Install server monitoring, for example node_exporter, and fill `monitor.sources` so the saturation point can be tied to CPU, memory or another resource.
+4. **Required:** install [node_exporter](https://github.com/prometheus/node_exporter) on the target server (port 9100 by default) and put its `/metrics` URL in `monitor.sources`. Without node_exporter `load` refuses to run, because the saturation point can not be tied to CPU and memory and the resource and bottleneck sections of the report stay empty. Before the first load is sent, the module checks every source: it must be reachable from the generator machine, answer in the Prometheus text format, and contain `node_cpu_seconds_total`, `node_memory_MemAvailable_bytes`, and `node_memory_MemTotal_bytes`. A source without a `metrics` list uses the default set (CPU, memory, `node_load1`); extra metrics, e.g. from postgres_exporter, must really exist on their endpoint. Metrics are read without the target's authentication header; restrict port 9100 to the generator machine during the test window.
 5. Choose read-only endpoints, with weights that reflect the real access pattern.
 6. Prepare a load generator with enough resources and keep its CPU use below about 70% during the test.
 7. Start from a low load (`start_rps`) as a smoke test before the full ramp.
@@ -86,7 +86,7 @@ The allowlist holds only the generator address, applies only during the agreed w
 python audit.py --project my-app init load
 ```
 
-The command above copies the example configuration to `tests/load/load.yml` in the project folder. Complete the `plan` and `endpoints` blocks and, where available, `acceptance` and `monitor`.
+The command above copies the example configuration to `tests/load/load.yml` in the project folder. Complete the `plan`, `endpoints`, and `monitor` blocks, and `acceptance` once it is agreed.
 
 ## Running the test
 

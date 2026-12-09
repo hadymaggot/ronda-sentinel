@@ -77,7 +77,7 @@ rate_limit:
 1. Dapatkan persetujuan tertulis dan catat referensinya di `plan.approval`.
 2. Pilih lingkungan. Utamakan *staging* yang setara produksi. Uji di produksi hanya dengan persetujuan eksplisit, di luar jam sibuk, dan dengan batas beban yang disepakati.
 3. Beri tahu NOC/SOC, penyedia *hosting*, serta pengelola WAF atau CDN agar trafik uji tidak dianggap serangan. Untuk mengukur kapasitas aplikasi di balik *rate limiter*, minta pengecualian alamat IP generator di lingkungan uji. Tanpa pengecualian itu, yang terukur adalah *rate limiter*.
-4. Pasang pemantauan server, mis. node_exporter, lalu isi `monitor.sources` agar titik jenuh dapat dikaitkan dengan CPU, memori, atau sumber daya lain.
+4. **Wajib:** pasang [node_exporter](https://github.com/prometheus/node_exporter) di server target (bawaan port 9100), lalu isi `monitor.sources` dengan URL `/metrics`-nya. Tanpa node_exporter, `load` menolak berjalan, karena titik jenuh tidak dapat dikaitkan dengan CPU dan memori dan bagian sumber daya serta analisis *bottleneck* di laporan tidak terisi. Sebelum beban pertama dikirim, modul memeriksa setiap sumber: harus dapat diakses dari mesin generator, menjawab format metrik Prometheus, dan memuat `node_cpu_seconds_total`, `node_memory_MemAvailable_bytes`, serta `node_memory_MemTotal_bytes`. Sumber tanpa daftar `metrics` otomatis memakai set baku (CPU, memori, `node_load1`); metrik tambahan, mis. dari postgres_exporter, harus benar-benar ada di endpoint-nya. Metrik dipungut tanpa *header* autentikasi target; batasi akses port 9100 hanya untuk mesin generator selama jendela uji.
 5. Pilih *endpoint* yang hanya membaca data, dengan bobot yang mencerminkan pola akses nyata.
 6. Siapkan mesin generator dengan spesifikasi cukup dan pastikan pemakaian CPU-nya tetap di bawah sekitar 70% selama uji.
 7. Mulai dari beban rendah (`start_rps`) sebagai *smoke test* sebelum ramp penuh.
@@ -86,7 +86,7 @@ rate_limit:
 python audit.py --project my-app init load
 ```
 
-Perintah di atas menyalin contoh konfigurasi ke `tests/load/load.yml` pada folder project. Lengkapi blok `plan`, `endpoints`, dan bila ada, `acceptance` serta `monitor`.
+Perintah di atas menyalin contoh konfigurasi ke `tests/load/load.yml` pada folder project. Lengkapi blok `plan`, `endpoints`, dan `monitor`, serta `acceptance` bila sudah disepakati.
 
 ## Menjalankan uji
 
