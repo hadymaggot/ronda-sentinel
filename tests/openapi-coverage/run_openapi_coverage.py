@@ -5,6 +5,7 @@ Reads an OpenAPI 3.x spec (URL or file), records which operations declare `secur
 sends ANONYMOUS requests for GET operations ONLY and compares the result:
   - protected per spec but OPEN without login         -> auth enforcement gap
   - no auth declared, not in public allowlist, open   -> needs review
+  - explicitly public (`security: []`) and open        -> as declared (listed, not a finding)
   - no auth declared but actually rejects anonymous   -> inaccurate spec
 Write operations (POST/PUT/PATCH/DELETE) are never sent, only analyzed statically.
 
@@ -142,6 +143,7 @@ def analyze(ops, send, cfg, label=""):
     enforced = open_ok = inconclusive = sent = 0
     mismatch = []                      # undeclared, but rejects anonymous
     pub_mismatch = []                  # public (allowlist), but spec says protected
+    declared_public = []               # explicit `security: []` and open, as declared
     errors = []                        # 5xx on anonymous requests
     gateway = []                       # 502/503/504 answered by the proxy
     for o in gets:
@@ -171,6 +173,10 @@ def analyze(ops, send, cfg, label=""):
                              "kind": "auth-coverage-gap"})
             elif is_public_allowed(o["path"], allow):
                 open_ok += 1
+            elif o["explicit_public"]:
+                # The spec states the operation is public on purpose: not "undeclared".
+                declared_public.append(o["path"])
+                open_ok += 1
             else:
                 rows.append({"check": f"{tag}GET {o['path']}: terbuka tanpa autentikasi",
                              "status": status, "ok": False,
@@ -187,10 +193,18 @@ def analyze(ops, send, cfg, label=""):
 
     rows.append({"check": f"{tag}penegakan autentikasi (GET)", "status": None, "ok": True,
                  "note": f"{sent} request anonim: {enforced} ditolak 401/403, "
-                         f"{open_ok} publik (allowlist), {inconclusive} tak dapat dipastikan "
+                         f"{open_ok} publik (allowlist atau `security: []`), {inconclusive} tak dapat dipastikan "
                          f"(404/405/422 dll.), {len(errors)} error 5xx, {len(gateway)} tidak "
                          "diteruskan gateway (502/503/504).", "url": base,
                  "kind": "auth-coverage-gap"})
+    if declared_public:
+        sample = ", ".join(declared_public[:8]) + (" ..." if len(declared_public) > 8 else "")
+        rows.append({"check": f"{tag}endpoint publik sesuai deklarasi spesifikasi (GET)",
+                     "status": None, "ok": True,
+                     "note": f"{len(declared_public)} operasi GET dideklarasikan publik "
+                             f"(`security: []`) dan terbuka tanpa login, sesuai deklarasi: {sample}. "
+                             "Pastikan daftar ini memang sengaja publik dan tidak memuat data "
+                             "pribadi atau rahasia.", "url": base, "kind": "auth-coverage-gap"})
     if pub_mismatch:
         sample = ", ".join(pub_mismatch[:8]) + (" ..." if len(pub_mismatch) > 8 else "")
         rows.append({"check": f"{tag}spesifikasi tak akurat: endpoint publik dideklarasikan "
