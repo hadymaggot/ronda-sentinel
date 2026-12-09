@@ -28,6 +28,9 @@ from urllib.parse import urlparse
 import requests
 import yaml
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import stack as STACK  # noqa: E402  (technology inventory shared with the report)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import _color as C  # noqa: E402  (shared ANSI console colors)
 
@@ -130,6 +133,7 @@ def check_target(sess, url, known, http2_probe=supports_http2):
     h2 = http2_probe(url)
     if altsvc and "h2" in altsvc.lower() and h2 is None:
         h2 = True
+    out[0]["stack"] = {"url": url, **STACK.header_stack(r.headers), "http2": h2}   # inventory for the report
     candidates = []
     if name:
         candidates.append(("Server", name, ver))
@@ -198,6 +202,7 @@ def main():
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
             json.dump({"module": "webstack", "failures": failures,
+                       "stack": [r["stack"] for r in results if "stack" in r],
                        "results": results}, f, ensure_ascii=False, indent=2)
     return 1 if failures else 0
 

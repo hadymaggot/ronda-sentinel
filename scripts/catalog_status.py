@@ -27,7 +27,8 @@ import i18n  # noqa: E402
 import remediation  # noqa: E402
 
 # Module-level names in report.py whose value is a source string (or a dict of them).
-NAMED = ("METHODOLOGY", "LIMITATIONS", "CLASSIFICATION", "CVSS_NOTE", "REFERENCE_NOTE", "KIND_LABEL", "TOOLS")
+NAMED = ("METHODOLOGY", "LIMITATIONS", "CLASSIFICATION", "CVSS_NOTE", "REFERENCE_NOTE", "KIND_LABEL", "TOOLS",
+         "STACK_KIND", "STACK_INTRO", "STACK_EMPTY", "STACK_REDACTED", "APPROACH_INTRO", "APPROACH_DEF")
 
 
 def _constant(node, env):
@@ -61,7 +62,9 @@ def source_strings(path: Path | None = None) -> list[str]:
             add(item)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "T" and node.args:
-            add(_constant(node.args[0], env))
+            arg = node.args[0]
+            for branch in ((arg.body, arg.orelse) if isinstance(arg, ast.IfExp) else (arg,)):   # T("a" if x else "b")
+                add(_constant(branch, env))
     return found
 
 

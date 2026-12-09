@@ -70,6 +70,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import _color as C  # noqa: E402  (shared ANSI console colors)
 import _throttle  # noqa: E402  (bounty mode paces traffic; a stress test can not run under it)
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import stack as STACK  # noqa: E402  (technology inventory shared with the report)
+
 ENV_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
 
 DEFAULTS = {
@@ -842,6 +845,17 @@ def limiter_row(status, history, reason, cfg, url):
             "url": url, "kind": "load-no-ratelimit"}
 
 
+def detect_stack(make_session, base, cfg):
+    """Technology the target announces (Server, X-Powered-By, Via, TLS version) from one request; {} when it fails."""
+    try:
+        sess = make_session()
+        first = (cfg.get("endpoints") or [{}])[0].get("path", "/")
+        resp = sess.get(base.rstrip("/") + first, timeout=10, allow_redirects=True)
+        return STACK.detect(base, resp.headers, getattr(sess, "verify", True) is False)
+    except Exception:  # noqa: BLE001  (best effort: the test result does not depend on it)
+        return {}
+
+
 def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress=None,
             condition="without-allowlist"):
     """One run under one rate limiter condition. Returns (rows, history, reason, capacity summary)."""
@@ -879,6 +893,7 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
     url = f"{base} ({len(cfg.get('endpoints') or [])} endpoint)"
     rows = build_rows(history, reason, cfg, recovered, url, confirmed, soak, spike, acceptance)
     summary = capacity_summary(cfg, history, reason, started, finished, confirmed, soak, spike, acceptance, recovered)
+    summary["environment"]["stack"] = detect_stack(make_session, base, cfg)
     status = limiter_status(cfg, runner, history, reason)
     summary["condition"], summary["rate_limit"] = condition, status
     if condition == "without-allowlist":
