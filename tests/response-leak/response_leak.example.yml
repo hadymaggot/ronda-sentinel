@@ -26,3 +26,8 @@ random_404_probe: true
 
 # Check for leaked internal IP addresses (RFC1918) in response bodies.
 check_internal_ips: true
+# The tester's own source address toward base_url is not counted as a leak (e.g. an "active
+# sessions" page that shows the client's IP). Set false to count it anyway.
+# ignore_tester_ip: true
+# Extra addresses that are not a leak, e.g. the tester's address as seen behind NAT.
+# allow_ips: ["10.20.30.40"]
