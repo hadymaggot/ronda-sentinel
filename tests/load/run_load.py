@@ -981,8 +981,12 @@ def main(argv=None):
     try:
         for condition in conditions_of(chosen):
             if chosen == "both":
-                switch_allowlist(cfg, condition == "with-allowlist")
-                allowlist_on = condition == "with-allowlist"
+                turning_on = condition == "with-allowlist"
+                # Mark it on before the command runs: a command that fails halfway can leave the
+                # allowlist on, and the finally block must still turn it off.
+                allowlist_on = allowlist_on or turning_on
+                switch_allowlist(cfg, turning_on)
+                allowlist_on = turning_on
             label = "allowlist aktif" if condition == "with-allowlist" else "allowlist tidak aktif"
             print(f"Kondisi: {label}", flush=True)
             rows, history, reason, summary = run_all(

@@ -482,6 +482,22 @@ def test_main_both_always_switches_the_allowlist_off(tmp_path, monkeypatch, abor
     assert data["primary"] == "with-allowlist"
 
 
+def test_main_both_switches_the_allowlist_off_when_switching_on_fails(tmp_path, monkeypatch):
+    switches = []
+
+    def failing_switch(cfg, on, **kw):
+        switches.append(on)
+        if on:
+            raise RuntimeError("allowlist_on failed")
+
+    monkeypatch.setattr(LD, "switch_allowlist", failing_switch)
+    monkeypatch.setattr(LD, "run_all", lambda *a, **kw: pytest.fail("load must not start"))
+    cfg = _main_cfg(tmp_path, "rate_limit: { allowlist_on: 'on', allowlist_off: 'off' }\n")
+    with pytest.raises(RuntimeError):
+        LD.main(["--config", str(cfg), "--scenario", "both"])
+    assert switches == [True, False]
+
+
 @pytest.mark.parametrize("lang", ["id", "en", "de"])
 def test_report_compares_both_conditions(lang, monkeypatch):
     monkeypatch.setattr(CAP.i18n, "language", lambda: lang)
