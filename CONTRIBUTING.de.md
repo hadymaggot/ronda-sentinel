@@ -9,8 +9,8 @@ Dieses Toolkit wird projektübergreifend wiederverwendet. Ein neuer Check muss *
 Voraussetzungen: Python 3.10+ (die CI nutzt 3.12) und git. Docker wird nur zum Ausführen der Scanner (ZAP, Trivy, ...) benötigt, nicht für die Unit-Tests.
 
 ```bash
-git clone https://github.com/hadymaggot/security-audit-kit.git
-cd security-audit-kit
+git clone https://github.com/hadymaggot/ronda-sentinel.git
+cd ronda-sentinel
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest tests/unit -q
 ```

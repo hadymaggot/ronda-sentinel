@@ -15,9 +15,9 @@ environment variables. References: OWASP Top 10 2021, OWASP API Security Top 10 
 - Destructive tests (e.g. mass-assignment) are restored automatically through the rollback journal.
 
 ## Links
-- Repo: https://github.com/hadymaggot/security-audit-kit
-- Guide: https://github.com/hadymaggot/security-audit-kit/blob/main/docs/panduan-penggunaan.en.md
-- Methodology: https://github.com/hadymaggot/security-audit-kit/blob/main/docs/metodologi.en.md
-- Sample report (Indonesian): https://hadymaggot.github.io/security-audit-kit/contoh-laporan.html
-- Open scanner (passive): https://hadymaggot.github.io/security-audit-kit/scan.html
-- Site and docs in three languages: English (default), Indonesian https://hadymaggot.github.io/security-audit-kit/id/, German https://hadymaggot.github.io/security-audit-kit/de/
+- Repo: https://github.com/hadymaggot/ronda-sentinel
+- Guide: https://github.com/hadymaggot/ronda-sentinel/blob/main/docs/panduan-penggunaan.en.md
+- Methodology: https://github.com/hadymaggot/ronda-sentinel/blob/main/docs/metodologi.en.md
+- Sample report (Indonesian): https://hadymaggot.github.io/ronda-sentinel/contoh-laporan.html
+- Open scanner (passive): https://hadymaggot.github.io/ronda-sentinel/scan.html
+- Site and docs in three languages: English (default), Indonesian https://hadymaggot.github.io/ronda-sentinel/id/, German https://hadymaggot.github.io/ronda-sentinel/de/

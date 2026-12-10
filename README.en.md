@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)
-[![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/security-audit-kit/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/security-audit-kit/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/ronda-sentinel/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/ronda-sentinel/actions/workflows/ci.yml)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor_on-GitHub-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/hadymaggot)
 [![Support on Saweria](https://img.shields.io/badge/Support_on-Saweria-faae2b?style=flat&logo=buymeacoffee&logoColor=white)](https://saweria.co/hadymaggot)
 
@@ -21,8 +21,8 @@ A file-configured security testing toolkit for web apps: it turns pentest findin
 ## Quick start
 
 ```bash
-git clone https://github.com/hadymaggot/security-audit-kit.git
-cd security-audit-kit
+git clone https://github.com/hadymaggot/ronda-sentinel.git
+cd ronda-sentinel
 pip install -r requirements.txt
 python audit.py --project my-app init
 # edit projects/my-app/config/targets.yml: base_url: "https://dev.example.com"
@@ -146,7 +146,7 @@ General form: `python audit.py [global options] <command> [arguments]`. Global o
 | [Example report](docs/contoh-laporan.md) | Sample output with fictional data ([HTML](docs/contoh-laporan.html), [slides](docs/contoh-laporan-slides.html)) |
 | [Capacity test example report](docs/contoh-laporan-kapasitas.md) | Sample capacity test output with fictional data ([HTML](docs/contoh-laporan-kapasitas-html.html)) |
 | [Contributing](CONTRIBUTING.en.md) | Contribution flow and how to add a check |
-| [Site](https://hadymaggot.github.io/security-audit-kit/) | Project page and passive open scanner ([Worker setup](worker/README.md)) |
+| [Site](https://hadymaggot.github.io/ronda-sentinel/) | Project page and passive open scanner ([Worker setup](worker/README.md)) |
 
 Advanced options (in the guide): [multiple projects](docs/panduan-penggunaan.en.md#multiple-projects-in-parallel), [running from any directory](docs/panduan-penggunaan.en.md#running-from-any-directory), [console colors](docs/panduan-penggunaan.en.md#console-colors), [language and terms](docs/panduan-penggunaan.en.md#language-and-technical-terms).
 

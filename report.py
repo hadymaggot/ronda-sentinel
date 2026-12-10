@@ -270,7 +270,7 @@ LIMITATIONS = (
 # The report preparer (tester/organization) is separate and dynamic: see report_meta().
 KIT_NAME = "Ronda Sentinel by WRT"
 KIT_AUTHOR = "hadymaggot"
-KIT_URL = "https://github.com/hadymaggot/security-audit-kit"
+KIT_URL = "https://github.com/hadymaggot/ronda-sentinel"
 
 
 VERSION_FILE = RFN.VERSION_FILE          # in reports/; `audit.py clean` keeps it so the numbering continues

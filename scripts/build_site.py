@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 import glossary  # noqa: E402
 
 SITE, DOCS = ROOT / "site", ROOT / "docs"
-BASE_URL = "https://hadymaggot.github.io/security-audit-kit/"
+BASE_URL = "https://hadymaggot.github.io/ronda-sentinel/"
 # The default language (en) lives at the root; the others in a sub folder.
 LANGS = {
     "en": {"dir": "", "locale": "en_US", "flag": "gb", "label": "English"},

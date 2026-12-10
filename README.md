@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)
-[![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/security-audit-kit/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/security-audit-kit/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/ronda-sentinel/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/ronda-sentinel/actions/workflows/ci.yml)
 [![Sponsor di GitHub](https://img.shields.io/badge/Sponsor_di-GitHub-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/hadymaggot)
 [![Dukung di Saweria](https://img.shields.io/badge/Dukung_di-Saweria-faae2b?style=flat&logo=buymeacoffee&logoColor=black)](https://saweria.co/hadymaggot)
 
@@ -21,8 +21,8 @@ Toolkit security testing berbasis *file* config untuk web app: mengubah temuan p
 ## Mulai cepat
 
 ```bash
-git clone https://github.com/hadymaggot/security-audit-kit.git
-cd security-audit-kit
+git clone https://github.com/hadymaggot/ronda-sentinel.git
+cd ronda-sentinel
 pip install -r requirements.txt
 python audit.py --project my-app init
 # edit projects/my-app/config/targets.yml: base_url: "https://dev.example.com"
@@ -146,7 +146,7 @@ Perintah `install` hanya ada di wrapper: `.\audit.ps1 install` atau `make instal
 | [Contoh report](docs/contoh-laporan.md) | Contoh output dengan data fiktif ([HTML](docs/contoh-laporan.html), [slide](docs/contoh-laporan-slides.html)) |
 | [Contoh report uji kapasitas](docs/contoh-laporan-kapasitas.md) | Contoh output uji kapasitas dengan data fiktif ([HTML](docs/contoh-laporan-kapasitas-html.html)) |
 | [Contributing](CONTRIBUTING.md) | Alur kontribusi dan cara menambah check |
-| [Situs](https://hadymaggot.github.io/security-audit-kit/id/) | Halaman proyek dan open scanner pasif ([setup Worker](worker/README.md)) |
+| [Situs](https://hadymaggot.github.io/ronda-sentinel/id/) | Halaman proyek dan open scanner pasif ([setup Worker](worker/README.md)) |
 
 Opsi lanjutan (di panduan): [multi-project](docs/panduan-penggunaan.md#multi-project-paralel), [menjalankan dari folder mana pun](docs/panduan-penggunaan.md#menjalankan-dari-folder-mana-pun), [warna keluaran](docs/panduan-penggunaan.md#warna-konsol), [bahasa dan istilah](docs/panduan-penggunaan.md#bahasa-dan-istilah-teknis).
 
