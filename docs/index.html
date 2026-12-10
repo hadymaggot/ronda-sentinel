@@ -188,6 +188,7 @@
  .mep-box p{margin:.3rem 0;font-size:.85rem;color:var(--text)}
  .mep-box .mep-msg{color:var(--secondary);min-height:1.3em}
  .mep-act{display:flex;gap:.6rem;margin-top:.7rem}
+ .mep-act .btn:disabled{cursor:progress;opacity:.8}
  @media (prefers-reduced-motion:reduce){.mepin .dot{animation:none}}
  @media (max-width:720px){.mapctl{bottom:3rem}}
 </style>
@@ -532,19 +533,26 @@ python audit.py --project my-app all    # scan + report</code></pre>
          var place=[j.city||j.region||j.country,j.country_code].filter(Boolean).join(", "); me.city=place||null; fillCard();
        }).catch(function(){ fillCard(); }).then(function(){clearTimeout(to);});
    }
-   function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; $("mepAllow").disabled=false; $("mepAllow").focus(); }
+   // The Allow button carries the progress state itself: "Locating…" while busy, "Try again" after a failure.
+   function allowBtn(label,busy){ var b=$("mepAllow"); b.textContent=label; b.disabled=busy; b.setAttribute("aria-busy",busy?"true":"false"); }
+   function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; allowBtn(T.me_allow,false); $("mepAllow").focus(); }
    function closePanel(){ panel.hidden=true; $("mepMsg").textContent=""; }
    function flyToMe(ms){ // on wide screens put the pin left of center so its card stays clear of the page card
      var z=zForTile(STREET), off=innerWidth>=980?W*.34/(k()*z):0; goTo(z,me.lon+off,me.lat,ms);
    }
    function start(){
      if(!navigator.geolocation){ $("mepMsg").textContent=T.me_unsupported; return; }
-     $("mepMsg").textContent=T.me_loading; $("mepAllow").disabled=true;
+     $("mepMsg").textContent=""; allowBtn(T.me_loading,true);
      navigator.geolocation.getCurrentPosition(function(pos){
-       $("mepAllow").disabled=false; consented=true; closePanel();
+       allowBtn(T.me_allow,false); consented=true; closePanel();
        me={lon:pos.coords.longitude,lat:pos.coords.latitude,acc:pos.coords.accuracy,ip:null,city:null};
        fillCard(); dirty=true; if(reduce)paint(); placePin(); flyToMe(2800); lookup();
-     },function(err){ $("mepAllow").disabled=false; $("mepMsg").textContent=(err&&err.code===1)?T.me_denied:T.me_failed; },
+     },function(err){
+       // 1 = permission denied (retrying cannot re-prompt), 3 = timeout, otherwise the device has no position.
+       var code=err&&err.code; panel.hidden=false;
+       allowBtn(code===1?T.me_allow:T.me_retry,false);
+       $("mepMsg").textContent=code===1?T.me_denied:code===3?T.me_timeout:T.me_failed;
+     },
      {enableHighAccuracy:false,timeout:12000,maximumAge:300000});
    }
    $("mcMe").addEventListener("click",function(){ if(me){ flyToMe(1200); return; } if(consented){ start(); } else openPanel(); });
@@ -587,7 +595,7 @@ python audit.py --project my-app all    # scan + report</code></pre>
    " \\___/|_|  |___/\\___/_/ \\_\\_|\\_|_|\\_|___|_|_\\"
  ];
  // backend tetap (Worker). ?api= hanya untuk self-host; tanpa override localStorage yang lengket.
- var T = {"active_title": "! ACTIVE/intrusive scan", "ai_1": "active scans do not run through this public demo (to prevent abuse).", "ai_2": "run it on your machine — set the target base_url in config/targets.yml, then:", "ai_authz": "access control / IDOR (credentials per role)", "ai_foot": "credentials via environment variable. guide: docs/panduan-penggunaan.en.md", "backend_err": "cannot reach the backend ({api}): {err}", "cancelled": "cancelled.", "chk1": "checking security headers, cookie flags...", "chk2": "checking CORS...", "chk3": "checking Server/X-Powered-By banner -&gt; CVE...", "continue_q": "continue? [y/N]", "copied": "Copied", "copy_fail": "Failed", "done": "done: {n} findings out of {m} checks.", "error_prefix": "error", "failed_word": "failed", "genrep": "click to generate the HTML report", "h_active": "confirm an active/intrusive scan (shown as a CLI command, not run via the demo)", "h_args": "ARGUMENTS", "h_clear": "clear the screen", "h_exit": "close the terminal", "h_help": "show this help", "h_note": "only test targets you own or are authorized to test. no payloads are sent and no data is written.", "h_note_title": "NOTE", "h_recon": "active recon (via CLI; the public demo stays passive)", "h_scan": "scan a target, e.g. scan https://example.com", "h_scope": "(passive · non-intrusive)", "h_scope_title": "SCOPE", "h_url": "(same — the word 'scan' is optional)", "h_usage": "USAGE", "help_title": "passive open scanner (Ronda Sentinel)", "hint": "type <span style='color:var(--primary)'>help<\/span> for help.", "me_denied": "Location permission was denied. Nothing was shown.", "me_failed": "Could not get your location. Try again.", "me_loading": "Locating…", "me_unavailable": "unavailable", "me_unsupported": "This browser does not support location.", "no_backend": "backend unavailable.", "on": "on", "only_own": "only for targets you own or are authorized to test.", "r_badge": "PASSIVE · NON-INTRUSIVE", "r_footer": "Made by <b>hadymaggot<\/b> · Ronda Sentinel · passive checks, not a substitute for an in-depth audit.", "r_lead": "<b>{n}<\/b> findings out of <b>{m}<\/b> passive checks on <code>{t}<\/code>.", "r_title": "Passive Scan Report", "recon_c1": "osint+infra (default, non-intrusive)", "recon_foot": "needs subfinder · dnsx · httpx · naabu · nuclei installed. guide: docs/panduan-penggunaan.en.md", "recon_note": "this public demo is passive — active recon does not run here. run it on your machine against a target you own or are authorized to test:", "recon_title": "! ACTIVE/intrusive recon", "report_opened": "report opened in a new tab.", "scanning": "scanning", "url_must": "the URL must start with http(s)://", "use_recon": "usage: recon &lt;target&gt; — e.g. recon example.com", "use_scan": "usage: scan &lt;url&gt; — e.g. scan https://example.com"}, LANG = "en";
+ var T = {"active_title": "! ACTIVE/intrusive scan", "ai_1": "active scans do not run through this public demo (to prevent abuse).", "ai_2": "run it on your machine — set the target base_url in config/targets.yml, then:", "ai_authz": "access control / IDOR (credentials per role)", "ai_foot": "credentials via environment variable. guide: docs/panduan-penggunaan.en.md", "backend_err": "cannot reach the backend ({api}): {err}", "cancelled": "cancelled.", "chk1": "checking security headers, cookie flags...", "chk2": "checking CORS...", "chk3": "checking Server/X-Powered-By banner -&gt; CVE...", "continue_q": "continue? [y/N]", "copied": "Copied", "copy_fail": "Failed", "done": "done: {n} findings out of {m} checks.", "error_prefix": "error", "failed_word": "failed", "genrep": "click to generate the HTML report", "h_active": "confirm an active/intrusive scan (shown as a CLI command, not run via the demo)", "h_args": "ARGUMENTS", "h_clear": "clear the screen", "h_exit": "close the terminal", "h_help": "show this help", "h_note": "only test targets you own or are authorized to test. no payloads are sent and no data is written.", "h_note_title": "NOTE", "h_recon": "active recon (via CLI; the public demo stays passive)", "h_scan": "scan a target, e.g. scan https://example.com", "h_scope": "(passive · non-intrusive)", "h_scope_title": "SCOPE", "h_url": "(same — the word 'scan' is optional)", "h_usage": "USAGE", "help_title": "passive open scanner (Ronda Sentinel)", "hint": "type <span style='color:var(--primary)'>help<\/span> for help.", "me_allow": "Allow", "me_denied": "Location permission was denied. Nothing was shown.", "me_failed": "Your device could not determine its location. Make sure location services are turned on in the system settings.", "me_loading": "Locating…", "me_retry": "Try again", "me_timeout": "Finding your location took too long.", "me_unavailable": "unavailable", "me_unsupported": "This browser does not support location.", "no_backend": "backend unavailable.", "on": "on", "only_own": "only for targets you own or are authorized to test.", "r_badge": "PASSIVE · NON-INTRUSIVE", "r_footer": "Made by <b>hadymaggot<\/b> · Ronda Sentinel · passive checks, not a substitute for an in-depth audit.", "r_lead": "<b>{n}<\/b> findings out of <b>{m}<\/b> passive checks on <code>{t}<\/code>.", "r_title": "Passive Scan Report", "recon_c1": "osint+infra (default, non-intrusive)", "recon_foot": "needs subfinder · dnsx · httpx · naabu · nuclei installed. guide: docs/panduan-penggunaan.en.md", "recon_note": "this public demo is passive — active recon does not run here. run it on your machine against a target you own or are authorized to test:", "recon_title": "! ACTIVE/intrusive recon", "report_opened": "report opened in a new tab.", "scanning": "scanning", "url_must": "the URL must start with http(s)://", "use_recon": "usage: recon &lt;target&gt; — e.g. recon example.com", "use_scan": "usage: scan &lt;url&gt; — e.g. scan https://example.com"}, LANG = "en";
  function fmt(s,o){return s.replace(/\{(\w+)\}/g,function(_,k){return o[k];});}
  var api = new URLSearchParams(location.search).get("api") || "https://security-audit-kit-scanner.saptohadi.workers.dev";
  var stage=document.getElementById("stage");

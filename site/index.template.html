@@ -185,6 +185,7 @@
  .mep-box p{margin:.3rem 0;font-size:.85rem;color:var(--text)}
  .mep-box .mep-msg{color:var(--secondary);min-height:1.3em}
  .mep-act{display:flex;gap:.6rem;margin-top:.7rem}
+ .mep-act .btn:disabled{cursor:progress;opacity:.8}
  @media (prefers-reduced-motion:reduce){.mepin .dot{animation:none}}
  @media (max-width:720px){.mapctl{bottom:3rem}}
 </style>
@@ -525,19 +526,26 @@ python audit.py --project my-app all    # {{code_c2}}</code></pre>
          var place=[j.city||j.region||j.country,j.country_code].filter(Boolean).join(", "); me.city=place||null; fillCard();
        }).catch(function(){ fillCard(); }).then(function(){clearTimeout(to);});
    }
-   function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; $("mepAllow").disabled=false; $("mepAllow").focus(); }
+   // The Allow button carries the progress state itself: "Locating…" while busy, "Try again" after a failure.
+   function allowBtn(label,busy){ var b=$("mepAllow"); b.textContent=label; b.disabled=busy; b.setAttribute("aria-busy",busy?"true":"false"); }
+   function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; allowBtn(T.me_allow,false); $("mepAllow").focus(); }
    function closePanel(){ panel.hidden=true; $("mepMsg").textContent=""; }
    function flyToMe(ms){ // on wide screens put the pin left of center so its card stays clear of the page card
      var z=zForTile(STREET), off=innerWidth>=980?W*.34/(k()*z):0; goTo(z,me.lon+off,me.lat,ms);
    }
    function start(){
      if(!navigator.geolocation){ $("mepMsg").textContent=T.me_unsupported; return; }
-     $("mepMsg").textContent=T.me_loading; $("mepAllow").disabled=true;
+     $("mepMsg").textContent=""; allowBtn(T.me_loading,true);
      navigator.geolocation.getCurrentPosition(function(pos){
-       $("mepAllow").disabled=false; consented=true; closePanel();
+       allowBtn(T.me_allow,false); consented=true; closePanel();
        me={lon:pos.coords.longitude,lat:pos.coords.latitude,acc:pos.coords.accuracy,ip:null,city:null};
        fillCard(); dirty=true; if(reduce)paint(); placePin(); flyToMe(2800); lookup();
-     },function(err){ $("mepAllow").disabled=false; $("mepMsg").textContent=(err&&err.code===1)?T.me_denied:T.me_failed; },
+     },function(err){
+       // 1 = permission denied (retrying cannot re-prompt), 3 = timeout, otherwise the device has no position.
+       var code=err&&err.code; panel.hidden=false;
+       allowBtn(code===1?T.me_allow:T.me_retry,false);
+       $("mepMsg").textContent=code===1?T.me_denied:code===3?T.me_timeout:T.me_failed;
+     },
      {enableHighAccuracy:false,timeout:12000,maximumAge:300000});
    }
    $("mcMe").addEventListener("click",function(){ if(me){ flyToMe(1200); return; } if(consented){ start(); } else openPanel(); });

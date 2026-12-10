@@ -188,6 +188,7 @@
  .mep-box p{margin:.3rem 0;font-size:.85rem;color:var(--text)}
  .mep-box .mep-msg{color:var(--secondary);min-height:1.3em}
  .mep-act{display:flex;gap:.6rem;margin-top:.7rem}
+ .mep-act .btn:disabled{cursor:progress;opacity:.8}
  @media (prefers-reduced-motion:reduce){.mepin .dot{animation:none}}
  @media (max-width:720px){.mapctl{bottom:3rem}}
 </style>
@@ -532,19 +533,26 @@ python audit.py --project my-app all    # scan + laporan</code></pre>
          var place=[j.city||j.region||j.country,j.country_code].filter(Boolean).join(", "); me.city=place||null; fillCard();
        }).catch(function(){ fillCard(); }).then(function(){clearTimeout(to);});
    }
-   function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; $("mepAllow").disabled=false; $("mepAllow").focus(); }
+   // The Allow button carries the progress state itself: "Locating…" while busy, "Try again" after a failure.
+   function allowBtn(label,busy){ var b=$("mepAllow"); b.textContent=label; b.disabled=busy; b.setAttribute("aria-busy",busy?"true":"false"); }
+   function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; allowBtn(T.me_allow,false); $("mepAllow").focus(); }
    function closePanel(){ panel.hidden=true; $("mepMsg").textContent=""; }
    function flyToMe(ms){ // on wide screens put the pin left of center so its card stays clear of the page card
      var z=zForTile(STREET), off=innerWidth>=980?W*.34/(k()*z):0; goTo(z,me.lon+off,me.lat,ms);
    }
    function start(){
      if(!navigator.geolocation){ $("mepMsg").textContent=T.me_unsupported; return; }
-     $("mepMsg").textContent=T.me_loading; $("mepAllow").disabled=true;
+     $("mepMsg").textContent=""; allowBtn(T.me_loading,true);
      navigator.geolocation.getCurrentPosition(function(pos){
-       $("mepAllow").disabled=false; consented=true; closePanel();
+       allowBtn(T.me_allow,false); consented=true; closePanel();
        me={lon:pos.coords.longitude,lat:pos.coords.latitude,acc:pos.coords.accuracy,ip:null,city:null};
        fillCard(); dirty=true; if(reduce)paint(); placePin(); flyToMe(2800); lookup();
-     },function(err){ $("mepAllow").disabled=false; $("mepMsg").textContent=(err&&err.code===1)?T.me_denied:T.me_failed; },
+     },function(err){
+       // 1 = permission denied (retrying cannot re-prompt), 3 = timeout, otherwise the device has no position.
+       var code=err&&err.code; panel.hidden=false;
+       allowBtn(code===1?T.me_allow:T.me_retry,false);
+       $("mepMsg").textContent=code===1?T.me_denied:code===3?T.me_timeout:T.me_failed;
+     },
      {enableHighAccuracy:false,timeout:12000,maximumAge:300000});
    }
    $("mcMe").addEventListener("click",function(){ if(me){ flyToMe(1200); return; } if(consented){ start(); } else openPanel(); });
@@ -587,7 +595,7 @@ python audit.py --project my-app all    # scan + laporan</code></pre>
    " \\___/|_|  |___/\\___/_/ \\_\\_|\\_|_|\\_|___|_|_\\"
  ];
  // backend tetap (Worker). ?api= hanya untuk self-host; tanpa override localStorage yang lengket.
- var T = {"active_title": "! scan AKTIF/intrusif", "ai_1": "scan aktif tidak dijalankan via demo publik ini (mencegah penyalahgunaan).", "ai_2": "jalankan di mesin Anda — set base_url target di config/targets.yml, lalu:", "ai_authz": "<i>access control<\/i> / IDOR (kredensial per role)", "ai_foot": "kredensial lewat <i>environment variable<\/i>. panduan: docs/panduan-penggunaan.md", "backend_err": "tidak bisa menghubungi <i>backend<\/i> ({api}): {err}", "cancelled": "dibatalkan.", "chk1": "cek security <i>headers<\/i>, <i>cookie<\/i> flags...", "chk2": "cek CORS...", "chk3": "cek banner Server/X-Powered-By -&gt; CVE...", "continue_q": "lanjutkan? [y/N]", "copied": "Tersalin", "copy_fail": "Gagal", "done": "selesai: {n} temuan dari {m} pemeriksaan.", "error_prefix": "<i>error<\/i>", "failed_word": "gagal", "genrep": "klik untuk generate laporan HTML", "h_active": "konfirmasi scan aktif/intrusif (ditampilkan sebagai perintah CLI, bukan via demo)", "h_args": "ARGUMEN", "h_clear": "bersihkan layar", "h_exit": "tutup terminal", "h_help": "tampilkan bantuan ini", "h_note": "uji hanya target milik/berwenang Anda. tidak mengirim <i>payload<\/i> / menulis data.", "h_note_title": "CATATAN", "h_recon": "recon aktif (via CLI; demo publik tetap pasif)", "h_scan": "pindai target, mis. scan https://contoh.example", "h_scope": "(pasif · non-intrusif)", "h_scope_title": "CAKUPAN", "h_url": "(sama — kata 'scan' opsional)", "h_usage": "PENGGUNAAN", "help_title": "open scanner pasif (Ronda Sentinel)", "hint": "ketik <span style='color:var(--primary)'>help<\/span> untuk bantuan.", "me_denied": "Izin lokasi ditolak. Tidak ada yang ditampilkan.", "me_failed": "Lokasi tidak dapat diperoleh. Coba lagi.", "me_loading": "Mencari lokasi…", "me_unavailable": "tidak tersedia", "me_unsupported": "Browser ini tidak mendukung lokasi.", "no_backend": "<i>backend<\/i> tidak tersedia.", "on": "pada", "only_own": "hanya untuk target yang Anda miliki/berwenang uji.", "r_badge": "PASIF · NON-INTRUSIF", "r_footer": "Dibuat oleh <b>hadymaggot<\/b> · Ronda Sentinel · pemeriksaan pasif, bukan pengganti audit mendalam.", "r_lead": "<b>{n}<\/b> temuan dari <b>{m}<\/b> pemeriksaan pasif pada <code>{t}<\/code>.", "r_title": "Laporan Scan Pasif", "recon_c1": "osint+infra (default, non-intrusif)", "recon_foot": "butuh subfinder · dnsx · httpx · naabu · nuclei terpasang. panduan: docs/panduan-penggunaan.md", "recon_note": "demo publik ini pasif — recon aktif tidak dijalankan di sini. jalankan di mesin Anda pada target yang Anda miliki/berwenang:", "recon_title": "! recon AKTIF/intrusif", "report_opened": "laporan dibuka di tab baru.", "scanning": "memindai", "url_must": "URL harus diawali http(s)://", "use_recon": "penggunaan: recon &lt;target&gt; — mis. recon contoh.example", "use_scan": "penggunaan: scan &lt;url&gt; — mis. scan https://contoh.example"}, LANG = "id";
+ var T = {"active_title": "! scan AKTIF/intrusif", "ai_1": "scan aktif tidak dijalankan via demo publik ini (mencegah penyalahgunaan).", "ai_2": "jalankan di mesin Anda — set base_url target di config/targets.yml, lalu:", "ai_authz": "<i>access control<\/i> / IDOR (kredensial per role)", "ai_foot": "kredensial lewat <i>environment variable<\/i>. panduan: docs/panduan-penggunaan.md", "backend_err": "tidak bisa menghubungi <i>backend<\/i> ({api}): {err}", "cancelled": "dibatalkan.", "chk1": "cek security <i>headers<\/i>, <i>cookie<\/i> flags...", "chk2": "cek CORS...", "chk3": "cek banner Server/X-Powered-By -&gt; CVE...", "continue_q": "lanjutkan? [y/N]", "copied": "Tersalin", "copy_fail": "Gagal", "done": "selesai: {n} temuan dari {m} pemeriksaan.", "error_prefix": "<i>error<\/i>", "failed_word": "gagal", "genrep": "klik untuk generate laporan HTML", "h_active": "konfirmasi scan aktif/intrusif (ditampilkan sebagai perintah CLI, bukan via demo)", "h_args": "ARGUMEN", "h_clear": "bersihkan layar", "h_exit": "tutup terminal", "h_help": "tampilkan bantuan ini", "h_note": "uji hanya target milik/berwenang Anda. tidak mengirim <i>payload<\/i> / menulis data.", "h_note_title": "CATATAN", "h_recon": "recon aktif (via CLI; demo publik tetap pasif)", "h_scan": "pindai target, mis. scan https://contoh.example", "h_scope": "(pasif · non-intrusif)", "h_scope_title": "CAKUPAN", "h_url": "(sama — kata 'scan' opsional)", "h_usage": "PENGGUNAAN", "help_title": "open scanner pasif (Ronda Sentinel)", "hint": "ketik <span style='color:var(--primary)'>help<\/span> untuk bantuan.", "me_allow": "Izinkan", "me_denied": "Izin lokasi ditolak. Tidak ada yang ditampilkan.", "me_failed": "Perangkat tidak dapat menentukan lokasinya. Pastikan layanan lokasi aktif di pengaturan sistem.", "me_loading": "Mencari lokasi…", "me_retry": "Coba lagi", "me_timeout": "Pencarian lokasi memakan waktu terlalu lama.", "me_unavailable": "tidak tersedia", "me_unsupported": "Browser ini tidak mendukung lokasi.", "no_backend": "<i>backend<\/i> tidak tersedia.", "on": "pada", "only_own": "hanya untuk target yang Anda miliki/berwenang uji.", "r_badge": "PASIF · NON-INTRUSIF", "r_footer": "Dibuat oleh <b>hadymaggot<\/b> · Ronda Sentinel · pemeriksaan pasif, bukan pengganti audit mendalam.", "r_lead": "<b>{n}<\/b> temuan dari <b>{m}<\/b> pemeriksaan pasif pada <code>{t}<\/code>.", "r_title": "Laporan Scan Pasif", "recon_c1": "osint+infra (default, non-intrusif)", "recon_foot": "butuh subfinder · dnsx · httpx · naabu · nuclei terpasang. panduan: docs/panduan-penggunaan.md", "recon_note": "demo publik ini pasif — recon aktif tidak dijalankan di sini. jalankan di mesin Anda pada target yang Anda miliki/berwenang:", "recon_title": "! recon AKTIF/intrusif", "report_opened": "laporan dibuka di tab baru.", "scanning": "memindai", "url_must": "URL harus diawali http(s)://", "use_recon": "penggunaan: recon &lt;target&gt; — mis. recon contoh.example", "use_scan": "penggunaan: scan &lt;url&gt; — mis. scan https://contoh.example"}, LANG = "id";
  function fmt(s,o){return s.replace(/\{(\w+)\}/g,function(_,k){return o[k];});}
  var api = new URLSearchParams(location.search).get("api") || "https://security-audit-kit-scanner.saptohadi.workers.dev";
  var stage=document.getElementById("stage");
