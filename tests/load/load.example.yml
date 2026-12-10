@@ -44,6 +44,7 @@ max_p95_ms: 3000          # p95 latency limit
 behind_ratio: 0.9         # open model: the system completes less than 90% of the offered rate
 max_limited_rate: 0.5     # share of HTTP 429 (a rate limiter answers: capacity behind it is not measured)
 plateau_gain: 0.05        # two stages in a row below this gain mean saturation
+refine_steps: 2           # after an overload stop, halve the gap to the last passing stage this many times (0 = off)
 
 # Confirmation of the maximum: the best stage is repeated; a coefficient of variation above stable_cv is unstable.
 confirm_runs: 3

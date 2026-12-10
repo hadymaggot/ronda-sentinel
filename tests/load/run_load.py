@@ -81,7 +81,7 @@ DEFAULTS = {
     "step_seconds": 30, "settle_seconds": 5, "warmup_seconds": 10,
     "max_error_rate": 0.01, "max_p95_ms": 3000, "max_limited_rate": 0.5, "plateau_gain": 0.05, "behind_ratio": 0.9,
     "request_timeout": 15, "cooldown_seconds": 10, "recovery_seconds": 60, "apdex_t_ms": 500,
-    "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10,
+    "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10, "refine_steps": 2,
 }
 SOAK_DEFAULTS = {"enabled": True, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
 SPIKE_DEFAULTS = {"enabled": True, "multiplier": 1.5, "seconds": 30, "baseline_share": 0.5, "baseline_seconds": 20,
@@ -320,12 +320,29 @@ def decide_stop(history, cfg):
     return None
 
 
+def stage_passes(stage, cfg):
+    """True when a stage stayed under the error, 429 and latency limits and kept up with the offered load."""
+    return bool(stage["error_rate"] <= setting(cfg, "max_error_rate")
+                and stage["limited_rate"] < setting(cfg, "max_limited_rate")
+                and stage["p95"] <= setting(cfg, "max_p95_ms") and not is_behind(stage, cfg))
+
+
 def best_stage(history, cfg):
     """Stage with the highest throughput that stayed under the error and latency limits and kept up with the load."""
-    ok = [s for s in history if s["error_rate"] <= setting(cfg, "max_error_rate")
-          and s["limited_rate"] < setting(cfg, "max_limited_rate")
-          and s["p95"] <= setting(cfg, "max_p95_ms") and not is_behind(s, cfg)]
+    ok = [s for s in history if stage_passes(s, cfg)]
     return max(ok, key=lambda s: s["rps"]) if ok else None
+
+
+# The ramp grows the load by a factor, so the real limit lies somewhere between the last passing and the first
+# failing stage. Refinement bisects that gap; it only makes sense when the ramp stopped on an overload signal.
+REFINE_REASONS = ("errors", "latency", "behind")
+
+
+def refine_level(low, high, integer):
+    """Midpoint between a passing and a failing load, or None when no distinct level is left between them."""
+    mid = (low + high) / 2.0
+    mid = int(round(mid)) if integer else round(mid, 1)
+    return mid if low < mid < high else None
 
 
 def confirm_summary(runs):
@@ -740,6 +757,29 @@ class Runner:
                 return history, reason
             level = next_level(level, float(setting(self.cfg, "growth")), self.cap(), self.model != "open")
 
+    def refine(self, reason, progress=None):
+        """Bisect between the best passing stage and the failing one; the history ends up ordered by load."""
+        steps = int(setting(self.cfg, "refine_steps"))
+        best = best_stage(self.history, self.cfg)
+        if reason not in REFINE_REASONS or steps <= 0 or not best:
+            return
+        seconds, settle = float(setting(self.cfg, "step_seconds")), float(setting(self.cfg, "settle_seconds"))
+        low, high = best["level"], self.history[-1]["level"]
+        for _ in range(steps):
+            level = refine_level(low, high, self.model != "open")
+            if level is None:
+                break
+            stage = self.stage(level, seconds, settle)
+            stage["refine"] = True
+            self.history.append(stage)
+            if progress:
+                progress(stage)
+            if stage_passes(stage, self.cfg):
+                low = level
+            else:
+                high = level
+        self.history.sort(key=lambda s: s["level"])
+
     def confirm(self, best):
         runs = int(setting(self.cfg, "confirm_runs"))
         if not best or runs <= 0:
@@ -806,7 +846,10 @@ def level_unit(model):
 def stage_row(index, stage, url, model):
     note = (f"{stage['rps']} RPS selesai, p50 {stage['p50']:g} ms, p95 {stage['p95']:g} ms, p99 {stage['p99']:g} ms, "
             f"error {stage['error_rate'] * 100:.1f}%, dibatasi 429 {stage['limited_rate'] * 100:.1f}%.")
-    return {"check": f"beban: tahap {index}, {stage['level']:g} {level_unit(model)}", "status": None, "ok": True,
+    label = f"beban: tahap {index}, {stage['level']:g} {level_unit(model)}"
+    if stage.get("refine"):
+        label += " (penyempurnaan)"
+    return {"check": label, "status": None, "ok": True,
             "note": note, "url": url, "kind": "load"}
 
 
@@ -951,6 +994,7 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
         confirmed = soak = spike = None
         try:
             history, reason = runner.ramp(progress)
+            runner.refine(reason, progress)
             best = best_stage(history, cfg)
             # Behind a rate limiter, repeating the load would only measure the limiter again.
             measured = None if reason == "limited" else best

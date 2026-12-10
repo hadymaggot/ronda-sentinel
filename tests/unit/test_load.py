@@ -141,6 +141,49 @@ def test_acceptance_is_derived_from_concurrent_users():
         LD.resolve_acceptance({"concurrent_users": 0})
 
 
+def test_refine_level_halves_the_gap_until_no_level_is_left():
+    assert LD.refine_level(16.8, 25.2, False) == 21.0
+    assert LD.refine_level(4, 8, True) == 6
+    assert LD.refine_level(4, 5, True) is None
+    assert LD.refine_level(10.0, 10.1, False) is None
+
+
+def _refining_runner(limit, reason_level, cfg=None):
+    """Runner whose stages pass up to `limit` RPS and fail above it, after a ramp that failed at `reason_level`."""
+    runner = LD.Runner(cfg or quick_cfg(), "http://t", lambda: None)
+    runner.stage = lambda level, seconds, settle: (stage(level, level) if level <= limit
+                                                   else stage(level, limit, error_rate=0.2))
+    runner.history[:] = [stage(11.2, 11.2), stage(16.8, 16.8), stage(25.2, 21.0, error_rate=0.25)]
+    return runner
+
+
+def test_refinement_bisects_between_the_last_pass_and_the_first_failure():
+    runner = _refining_runner(limit=22.0, reason_level=25.2)
+    runner.refine("errors")
+    levels = [s["level"] for s in runner.history]
+    assert levels == sorted(levels) == [11.2, 16.8, 21.0, 23.1, 25.2]
+    assert [s.get("refine", False) for s in runner.history] == [False, False, True, True, False]
+    assert LD.best_stage(runner.history, quick_cfg())["level"] == 21.0
+
+
+@pytest.mark.parametrize("reason,steps", [("cap", 2), ("limited", 2), ("plateau", 2), ("errors", 0)])
+def test_no_refinement_without_an_overload_signal_or_when_disabled(reason, steps):
+    runner = _refining_runner(limit=22.0, reason_level=25.2, cfg=quick_cfg(refine_steps=steps))
+    runner.refine(reason)
+    assert [s["level"] for s in runner.history] == [11.2, 16.8, 25.2]
+
+
+def test_refined_stages_are_labelled_in_rows_and_report():
+    runner = _refining_runner(limit=22.0, reason_level=25.2)
+    runner.refine("errors")
+    rows = LD.build_rows(runner.history, "errors", quick_cfg(), True, "u")
+    assert sum("(penyempurnaan)" in r["check"] for r in rows) == 2
+    data = {"stages": runner.history, "capacity": {"best": LD.best_stage(runner.history, quick_cfg())}}
+    _, table = CAP.stage_table(data)
+    assert [r[0] for r in table] == ["1", "2", "3+*", "4+", "5"]
+    assert "+" in CAP.stage_notes(data) and "+" not in CAP.stage_notes({"stages": [stage(5, 5)]})
+
+
 def test_soak_and_spike_are_on_by_default():
     assert LD.block({}, "soak", LD.SOAK_DEFAULTS)["enabled"] is True
     assert LD.block({}, "spike", LD.SPIKE_DEFAULTS)["enabled"] is True

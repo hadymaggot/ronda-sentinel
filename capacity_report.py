@@ -232,6 +232,8 @@ TXT = {
     "p_start": ("Beban awal", "Starting load", "Startlast"),
     "p_cap": ("Batas atas beban", "Upper load limit", "Obere Lastgrenze"),
     "p_growth": ("Faktor kenaikan per tahap", "Growth factor per stage", "Steigerungsfaktor je Stufe"),
+    "p_refine": ("Langkah penyempurnaan setelah batas", "Refinement steps after the limit",
+                 "Verfeinerungsschritte nach der Grenze"),
     "p_step": ("Durasi tahap / tidak diukur di awal (detik)", "Stage duration / unmeasured start (seconds)",
                "Stufendauer / ungemessener Anfang (Sekunden)"),
     "p_warm": ("Pemanasan (detik)", "Warm-up (seconds)", "Aufwärmphase (Sekunden)"),
@@ -358,6 +360,13 @@ TXT = {
                    "the measured window; latency is in milliseconds.",
                    "Ein Sternchen markiert die Stufe der maximalen Kapazität. RPS zählt die im Messfenster abgeschlossenen "
                    "Requests pro Sekunde; Latenz in Millisekunden."),
+    "stage_refine_note": ("Tanda + menandai tahap penyempurnaan: beban di antara tahap terakhir yang lolos dan tahap "
+                          "pertama yang gagal, dibagi dua berulang agar batas kapasitas lebih presisi.",
+                          "A plus sign marks a refinement stage: a load between the last passing and the first failing "
+                          "stage, halved repeatedly to locate the capacity limit more precisely.",
+                          "Ein Pluszeichen markiert eine Verfeinerungsstufe: eine Last zwischen der letzten bestandenen "
+                          "und der ersten nicht bestandenen Stufe, wiederholt halbiert, um die Kapazitätsgrenze genauer "
+                          "zu bestimmen."),
     # 6 confirmation
     "confirm": ("Konfirmasi Kapasitas Maksimum", "Confirmation of the Maximum Capacity",
                 "Bestätigung der maximalen Kapazität"),
@@ -1338,6 +1347,7 @@ def parameter_rows(data):
         (tx("e_duration"), env["duration_seconds"]),
         (tx("p_model"), tx("p_open") if is_open(data) else tx("p_closed")),
         (tx("p_start"), start), (tx("p_cap"), top), (tx("p_growth"), p["growth"]),
+        (tx("p_refine"), p.get("refine_steps", 0)),
         (tx("p_step"), f"{num(p['step_seconds'])} / {num(p.get('settle_seconds', 0))}"),
         (tx("p_warm"), num(p.get("warmup_seconds", 0))), (tx("p_err"), f"{p['max_error_rate'] * 100:g}%"),
         (tx("p_p95"), p["max_p95_ms"]), (tx("p_plateau"), f"{p['plateau_gain'] * 100:g}%"),
@@ -1392,11 +1402,19 @@ def stage_table(data):
               tx("h_err"), tx("h_lim"), "Apdex"]
     rows = []
     for i, s in enumerate(data["stages"], 1):
-        mark = "*" if best and s["level"] == best["level"] else ""
+        mark = ("+" if s.get("refine") else "") + ("*" if best and s["level"] == best["level"] else "")
         rows.append([f"{i}{mark}", num(s["level"]), s["requests"], s["rps"], num(s["mean"]), num(s["p50"]),
                      num(s["p90"]), num(s["p95"]), num(s["p99"]), num(s["max"]),
                      f"{s['error_rate'] * 100:.1f}", f"{s['limited_rate'] * 100:.1f}", f"{s['apdex']:.2f}"])
     return header, rows
+
+
+def stage_notes(data):
+    """Legend under the stage table; the refinement mark is explained only when such a stage exists."""
+    notes = tx("stage_note")
+    if any(s.get("refine") for s in data["stages"]):
+        notes += " " + tx("stage_refine_note")
+    return notes
 
 
 def confirm_table(data):
@@ -1628,7 +1646,7 @@ def capacity_md(data, number, charts=None, chart_stem=DEFAULT_CHART_STEM):
         if key in charts:
             L += _md_fig(next(fig), key, chart_stem)
     header, rows = stage_table(data)
-    L += [f"**{tx('stages')}**", ""] + _md_table(header, rows) + ["", tx("stage_note"), ""]
+    L += [f"**{tx('stages')}**", ""] + _md_table(header, rows) + ["", stage_notes(data), ""]
     L += [f"### {n}.6 {tx('confirm')}", ""] + confirm_lines(data) + [""]
     header, rows = confirm_table(data)
     if rows:
@@ -1714,7 +1732,7 @@ def capacity_html(data, number, charts):
     parts += [figure(k) for k in ("rps", "lat", "err", "cls", "apdex") if k in charts]
     header, rows = stage_table(data)
     parts += [f"<p><b>{e(tx('stages'))}</b></p>", _html_table(header, rows, "cap-table"),
-              f"<p><small>{e(tx('stage_note'))}</small></p>"]
+              f"<p><small>{e(stage_notes(data))}</small></p>"]
     parts += [f"<h3>{n}.6 {e(tx('confirm'))}</h3>"] + [f"<p>{e(x)}</p>" for x in confirm_lines(data)]
     header, rows = confirm_table(data)
     if rows:

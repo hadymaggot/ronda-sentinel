@@ -292,6 +292,7 @@ modules:
     model: open                    # open = fixed arrival rate (default); closed = parallel users
     start_rps: 5
     growth: 1.5
+    refine_steps: 2                # bisect between the last passing and the failing stage (0 = off)
     max_rps: 300                   # safety limit of the tool; the agreed ceiling goes in plan.max_load
     step_seconds: 60
     warmup_seconds: 30
