@@ -141,6 +141,12 @@ def test_acceptance_is_derived_from_concurrent_users():
         LD.resolve_acceptance({"concurrent_users": 0})
 
 
+def test_soak_and_spike_are_on_by_default():
+    assert LD.block({}, "soak", LD.SOAK_DEFAULTS)["enabled"] is True
+    assert LD.block({}, "spike", LD.SPIKE_DEFAULTS)["enabled"] is True
+    assert LD.block({"soak": {"enabled": False}}, "soak", LD.SOAK_DEFAULTS)["enabled"] is False
+
+
 def test_topology_detects_a_loopback_target():
     assert LD.topology({"base_url": "http://127.0.0.1:8080"}) == "same-host"
     assert LD.topology({"base_url": "http://localhost"}) == "same-host"
@@ -194,7 +200,8 @@ def test_open_stage_offers_the_scheduled_number_of_requests():
 def quick_cfg(**extra):
     cfg = {"base_url": "http://127.0.0.1:1", "endpoints": [{"name": "Home", "path": "/"}], "start_rps": 50,
            "growth": 2, "max_rps": 200, "step_seconds": 0.3, "settle_seconds": 0.05, "warmup_seconds": 0,
-           "confirm_runs": 2, "confirm_seconds": 0.2, "cooldown_seconds": 0, "recovery_seconds": 0}
+           "confirm_runs": 2, "confirm_seconds": 0.2, "cooldown_seconds": 0, "recovery_seconds": 0,
+           "soak": {"enabled": False}, "spike": {"enabled": False}}   # on by default; tests opt in explicitly
     cfg.update(extra)
     return cfg
 
@@ -467,7 +474,8 @@ def test_switch_allowlist_runs_the_command_or_asks_the_operator():
 
 def _main_cfg(tmp_path, extra=""):
     cfg = tmp_path / "load.yml"
-    cfg.write_text("base_url: http://127.0.0.1:1\nendpoints:\n  - { path: / }\n" + extra, encoding="utf-8")
+    cfg.write_text("base_url: http://127.0.0.1:1\nendpoints:\n  - { path: / }\n"
+                   "soak: { enabled: false }\nspike: { enabled: false }\n" + extra, encoding="utf-8")
     return cfg
 
 

@@ -72,9 +72,9 @@ rate_limit:
   # allowlist_off: "./allowlist.sh off"
   switch_wait_seconds: 15   # pause after a switch, for example while the service restarts
 
-# Optional phases after the ramp, at a share of the confirmed capacity.
-soak: { enabled: false, seconds: 1800, rate_share: 0.7, window_seconds: 60, max_drift: 0.5 }
-spike: { enabled: false, multiplier: 1.5, seconds: 30, baseline_share: 0.5, baseline_seconds: 60, recovery_window_seconds: 120 }
+# Phases after the ramp, at a share of the confirmed capacity. On by default; set enabled: false to skip one.
+soak: { enabled: true, seconds: 600, rate_share: 0.7, window_seconds: 60, max_drift: 0.5 }
+spike: { enabled: true, multiplier: 1.5, seconds: 30, baseline_share: 0.5, baseline_seconds: 60, recovery_window_seconds: 120 }
 
 # After the load the service must answer normally again within this time.
 cooldown_seconds: 10

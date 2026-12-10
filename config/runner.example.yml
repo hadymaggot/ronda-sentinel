@@ -299,7 +299,7 @@ modules:
     max_p95_ms: 2000
     confirm_runs: 3
     acceptance: { concurrent_users: 100 }   # target = users / 10 s * 1.5 = 15 RPS; or target_rps; leave out for a baseline test
-    soak: { enabled: false, seconds: 1800, rate_share: 0.7 }
+    soak: { enabled: true, seconds: 600, rate_share: 0.7 }
     spike: { enabled: false, multiplier: 1.5, seconds: 30 }
     plan:
       objective: "Verify that the portal serves the expected peak load"

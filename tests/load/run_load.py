@@ -83,8 +83,8 @@ DEFAULTS = {
     "request_timeout": 15, "cooldown_seconds": 10, "recovery_seconds": 60, "apdex_t_ms": 500,
     "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10,
 }
-SOAK_DEFAULTS = {"enabled": False, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
-SPIKE_DEFAULTS = {"enabled": False, "multiplier": 1.5, "seconds": 30, "baseline_share": 0.5, "baseline_seconds": 20,
+SOAK_DEFAULTS = {"enabled": True, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
+SPIKE_DEFAULTS = {"enabled": True, "multiplier": 1.5, "seconds": 30, "baseline_share": 0.5, "baseline_seconds": 20,
                   "recovery_window_seconds": 60}
 # Acceptance derived from the expected concurrent active users when no explicit target_rps is given:
 # target_rps = concurrent_users / request_interval_seconds * headroom, judged with these p95 and error limits.
