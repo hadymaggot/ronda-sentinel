@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/assets/images/ico2.png" type="image/png">
 <title>Ronda Sentinel by WRT — Toolkit für Web-/API-Sicherheitstests (DAST + SCA)</title>
-<meta name="description" content="Ronda Sentinel: plattformübergreifende, konfigurationsgesteuerte Automatisierung von Web-/API-Sicherheitstests. DAST-Module (Access Control, Upload, Injection, CORS u. a.) und SCA (CVE, SAST, Secrets), nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität. Open Source, Apache-2.0.">
+<meta name="description" content="Ronda Sentinel: plattformübergreifende, konfigurationsgesteuerte Automatisierung von Web-/API-Sicherheitstests. DAST-Module (Access Control, Upload, Injection, CORS u. a.) SCA (CVE, SAST, Secrets) sowie Lasttests mit Kapazitätsbericht, nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität. Open Source, Apache-2.0.">
 <meta name="keywords" content="security audit, DAST, SCA, OWASP, pentest, web security, api security, vulnerability scanner, SAST, devsecops, security testing, open scanner">
-<link rel="canonical" href="https://hadymaggot.github.io/security-audit-kit/de/">
-<link rel="alternate" hreflang="en" href="https://hadymaggot.github.io/security-audit-kit/">
-<link rel="alternate" hreflang="id" href="https://hadymaggot.github.io/security-audit-kit/id/">
-<link rel="alternate" hreflang="de" href="https://hadymaggot.github.io/security-audit-kit/de/">
-<link rel="alternate" hreflang="x-default" href="https://hadymaggot.github.io/security-audit-kit/">
+<link rel="canonical" href="https://hadymaggot.github.io/ronda-sentinel/de/">
+<link rel="alternate" hreflang="en" href="https://hadymaggot.github.io/ronda-sentinel/">
+<link rel="alternate" hreflang="id" href="https://hadymaggot.github.io/ronda-sentinel/id/">
+<link rel="alternate" hreflang="de" href="https://hadymaggot.github.io/ronda-sentinel/de/">
+<link rel="alternate" hreflang="x-default" href="https://hadymaggot.github.io/ronda-sentinel/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="de_DE">
 <meta property="og:title" content="Ronda Sentinel by WRT — Toolkit für Web-/API-Sicherheitstests">
 <meta property="og:description" content="DAST + SCA, konfigurationsgesteuert, nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität. Open Source.">
-<meta property="og:url" content="https://hadymaggot.github.io/security-audit-kit/de/">
+<meta property="og:url" content="https://hadymaggot.github.io/ronda-sentinel/de/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,8 +31,8 @@
   "operatingSystem": "Windows, Linux, macOS",
   "description": "Toolkit zur Automatisierung von Web-/API-Sicherheitstests (DAST + SCA), konfigurationsgesteuert, nicht-destruktiv mit automatischem Rollback, Berichte in Beraterqualität.",
   "inLanguage": "de",
-  "url": "https://hadymaggot.github.io/security-audit-kit/de/",
-  "codeRepository": "https://github.com/hadymaggot/security-audit-kit",
+  "url": "https://hadymaggot.github.io/ronda-sentinel/de/",
+  "codeRepository": "https://github.com/hadymaggot/ronda-sentinel",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
   "author": { "@type": "Person", "name": "hadymaggot" },
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -197,7 +197,7 @@
 <header class="topbar">
   <a href="https://hadymaggot.github.io/">&larr; Startseite</a>
   <span id="winmenu">
-    <button id="rCard" class="winchip" type="button" onclick="restoreCard()" hidden>&#9638; Audit Kit</button>
+    <button id="rCard" class="winchip" type="button" onclick="restoreCard()" hidden>&#9638; Ronda Sentinel</button>
     <button id="rTerm" class="winchip" type="button" onclick="restoreTerm()" hidden>&#9638; Scanner</button>
   </span>
   <span class="tb-lang">
@@ -205,7 +205,7 @@
     <a href="../id/" hreflang="id" lang="id" title="Indonesia"><img src="https://flagcdn.com/id.svg" width="20" alt="Indonesia"></a>
     <a href="../de/" hreflang="de" lang="de" title="Deutsch" aria-current="page"><img src="https://flagcdn.com/de.svg" width="20" alt="Deutsch"></a>
   </span>
-  <a href="https://github.com/hadymaggot/security-audit-kit"><i class="fab fa-github"></i> GitHub</a>
+  <a href="https://github.com/hadymaggot/ronda-sentinel"><i class="fab fa-github"></i> GitHub</a>
 </header>
 
 <main class="stage" id="stage">
@@ -216,15 +216,15 @@
         <button class="term-btn yellow" type="button" onclick="minCard()" aria-label="Box minimieren" title="Minimieren"></button>
         <span class="term-btn green"></span>
       </div>
-      <div class="brand"><i class="fas fa-shield-halved"></i> ~/security-audit-kit<span class="cur"></span></div>
+      <div class="brand"><i class="fas fa-shield-halved"></i> ~/ronda-sentinel<span class="cur"></span></div>
     </div>
     <h1>Ronda Sentinel by WRT</h1>
     <p class="lead tagline"><b>Pemeriksaan Keamanan Berkala</b></p>
-    <p class="lead">Plattformübergreifende, konfigurationsgesteuerte Automatisierung von <b>Web-/API-Sicherheitstests</b>. Macht aus dem OWASP-Pentest-Ablauf <b><i>automated regression testing</i></b> — lokal oder in CI, ein Einstiegspunkt: <code>python audit.py</code>.</p>
+    <p class="lead">Plattformübergreifende, konfigurationsgesteuerte Automatisierung von <b>Web-/API-Sicherheitstests</b>. Macht aus dem OWASP-Pentest-Ablauf <b><i>automated regression testing</i></b> — lokal oder in CI, ein Einstiegspunkt: <code>python audit.py</code>. Über 25 Module, von <i>Access Control</i> bis zum Lasttest mit Kapazitätsbericht.</p>
     <div class="chips"><span>DAST + SCA</span><span>Plattformübergreifend</span><span>Automatischer <i>Rollback</i></span><span>Bericht in Beraterqualität</span><span>Apache-2.0</span></div>
 
     <div class="cta">
-      <a class="btn fill" href="https://github.com/hadymaggot/security-audit-kit"><i class="fab fa-github"></i> GitHub</a>
+      <a class="btn fill" href="https://github.com/hadymaggot/ronda-sentinel"><i class="fab fa-github"></i> GitHub</a>
       <button class="btn" type="button" onclick="openScan()"><i class="fas fa-terminal"></i> Open scanner</button>
       <a class="btn" href="../contoh-laporan.html"><i class="fas fa-file-lines"></i> Beispielbericht (Indonesisch)</a>
     </div>
@@ -232,16 +232,20 @@
     <p class="sect">Schnellstart</p>
     <div class="code-block">
       <div class="code-head"><span>bash</span><button class="code-copy" type="button" data-copy>Kopieren</button></div>
-      <pre><code class="language-bash">pip install -r requirements.txt
-cp config/targets.example.yml config/targets.yml   # base_url des Ziels eintragen
-python audit.py all                                # Scan + Bericht</code></pre>
+      <pre><code class="language-bash">git clone https://github.com/hadymaggot/ronda-sentinel.git &amp;&amp; cd ronda-sentinel
+pip install -r requirements.txt
+python audit.py --project my-app init   # dann base_url in projects/my-app/config/targets.yml eintragen
+python audit.py --project my-app all    # Scan + Bericht</code></pre>
     </div>
 
     <p class="sect">Module</p>
     <div class="mods">
       <span>Access control</span><span>IDOR / BOPLA</span><span>Mass assignment</span>
       <span>Injection (SQLi)</span><span>Upload</span><span>CORS / redirect</span>
-      <span>TLS / header</span><span>Webstack &rarr; CVE</span><span>SCA + SAST</span>
+      <span>JWT / SSRF</span><span>Captcha</span><span>Rate limit / session</span>
+      <span>Response leak</span><span>TLS / header</span><span>Webstack &rarr; CVE</span>
+      <span>OWASP ZAP</span><span>SCA + SAST</span><span>Recon / OSINT</span>
+      <span>LLM injection</span><span>Lasttest &rarr; Kapazität</span>
     </div>
   </section>
 

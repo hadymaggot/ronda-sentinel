@@ -4,8 +4,8 @@ message: "Jika Anda menggunakan toolkit ini, mohon sitasi seperti berikut."
 type: software
 authors:
   - alias: hadymaggot
-repository-code: "https://github.com/hadymaggot/security-audit-kit"
-url: "https://hadymaggot.github.io/security-audit-kit/"
+repository-code: "https://github.com/hadymaggot/ronda-sentinel"
+url: "https://hadymaggot.github.io/ronda-sentinel/"
 abstract: >-
   Toolkit otomatisasi security testing web/API lintas sistem operasi dan berbasis
   konfigurasi (DAST + SCA), non-destruktif dengan rollback otomatis, dengan laporan

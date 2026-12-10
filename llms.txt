@@ -169,9 +169,9 @@ Periksa tiga hal, lalu laporkan ke pengguna:
 - `docs/temuan-to-test-mapping.md`: menerjemahkan temuan laporan pentest menjadi test.
 
 ## Tautan
-- Repo: https://github.com/hadymaggot/security-audit-kit
-- Panduan: https://github.com/hadymaggot/security-audit-kit/blob/main/docs/panduan-penggunaan.md
-- Metodologi: https://github.com/hadymaggot/security-audit-kit/blob/main/docs/metodologi.md
-- Contoh laporan: https://hadymaggot.github.io/security-audit-kit/contoh-laporan.html
-- Open scanner (pasif): https://hadymaggot.github.io/security-audit-kit/scan.html
+- Repo: https://github.com/hadymaggot/ronda-sentinel
+- Panduan: https://github.com/hadymaggot/ronda-sentinel/blob/main/docs/panduan-penggunaan.md
+- Metodologi: https://github.com/hadymaggot/ronda-sentinel/blob/main/docs/metodologi.md
+- Contoh laporan: https://hadymaggot.github.io/ronda-sentinel/contoh-laporan.html
+- Open scanner (pasif): https://hadymaggot.github.io/ronda-sentinel/scan.html
 - Dokumentasi tiga bahasa: ID (README.md), EN (README.en.md), DE (README.de.md)

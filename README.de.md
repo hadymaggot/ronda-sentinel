@@ -4,7 +4,7 @@
 
 ![License](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)
-[![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/security-audit-kit/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/security-audit-kit/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/hadymaggot/ronda-sentinel/ci.yml?branch=main&style=flat&label=CI)](https://github.com/hadymaggot/ronda-sentinel/actions/workflows/ci.yml)
 [![Sponsern auf GitHub](https://img.shields.io/badge/Sponsern_auf-GitHub-ea4aaa?style=flat&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/hadymaggot)
 [![Unterstützen auf Saweria](https://img.shields.io/badge/Unterst%C3%BCtzen_auf-Saweria-faae2b?style=flat&logo=buymeacoffee&logoColor=white)](https://saweria.co/hadymaggot)
 
@@ -21,8 +21,8 @@ Ein per Datei konfiguriertes Security-Testing-Toolkit für Webanwendungen: Es ü
 ## Quick start
 
 ```bash
-git clone https://github.com/hadymaggot/security-audit-kit.git
-cd security-audit-kit
+git clone https://github.com/hadymaggot/ronda-sentinel.git
+cd ronda-sentinel
 pip install -r requirements.txt
 python audit.py --project my-app init
 # projects/my-app/config/targets.yml bearbeiten: base_url: "https://dev.example.com"
@@ -146,7 +146,7 @@ Allgemeine Form: `python audit.py [globale Optionen] <Befehl> [Argumente]`. Glob
 | [Beispielbericht](docs/contoh-laporan.md) | Beispielausgabe mit fiktiven Daten ([HTML](docs/contoh-laporan.html), [Slides](docs/contoh-laporan-slides.html)) |
 | [Beispielbericht Kapazitätstest](docs/contoh-laporan-kapasitas.md) | Beispielausgabe des Kapazitätstests mit fiktiven Daten ([HTML](docs/contoh-laporan-kapasitas-html.html)) |
 | [Contributing](CONTRIBUTING.de.md) | Beitragsablauf und Hinzufügen eines Checks |
-| [Website](https://hadymaggot.github.io/security-audit-kit/de/) | Projektseite und passiver Open Scanner ([Worker-Setup](worker/README.md)) |
+| [Website](https://hadymaggot.github.io/ronda-sentinel/de/) | Projektseite und passiver Open Scanner ([Worker-Setup](worker/README.md)) |
 
 Erweiterte Optionen (im Handbuch): [mehrere Projekte](docs/panduan-penggunaan.de.md#mehrere-projekte-parallel), [aus beliebigem Verzeichnis ausführen](docs/panduan-penggunaan.de.md#aus-einem-beliebigen-verzeichnis-ausführen), [Konsolenfarben](docs/panduan-penggunaan.de.md#farben-in-der-konsole), [Sprache und Begriffe](docs/panduan-penggunaan.de.md#sprache-und-technische-begriffe).
 

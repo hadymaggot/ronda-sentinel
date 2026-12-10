@@ -22,8 +22,8 @@ Playwright installieren Sie mit `pip install playwright`, danach `python -m play
 ## 2. Installation
 
 ```
-git clone https://github.com/hadymaggot/security-audit-kit.git
-cd security-audit-kit
+git clone https://github.com/hadymaggot/ronda-sentinel.git
+cd ronda-sentinel
 pip install -r requirements.txt
 ```
 
@@ -273,10 +273,10 @@ Bei gleichzeitigem Betrieb:
 Der Projektordner kann beliebig liegen, da die Konfiguration aus dem Projektordner gelesen wird.
 
 ```
-python C:\tools\security-audit-kit\audit.py --project C:\Users\you\sak-projects\my-app all
-& C:\tools\security-audit-kit\audit.ps1 all -Project C:\Users\you\sak-projects\my-app
-python3 /opt/security-audit-kit/audit.py --project ~/sak-projects/my-app all
-make -C /opt/security-audit-kit all PROJECT=/home/you/sak-projects/my-app
+python C:\tools\ronda-sentinel\audit.py --project C:\Users\you\sak-projects\my-app all
+& C:\tools\ronda-sentinel\audit.ps1 all -Project C:\Users\you\sak-projects\my-app
+python3 /opt/ronda-sentinel/audit.py --project ~/sak-projects/my-app all
+make -C /opt/ronda-sentinel all PROJECT=/home/you/sak-projects/my-app
 ```
 
 Zeile 1-2 gelten für Windows PowerShell, Zeile 3-4 für Linux/macOS. Bei `make -C` einen absoluten Pfad verwenden, da `make` in den Kit-Ordner wechselt.
@@ -284,8 +284,8 @@ Zeile 1-2 gelten für Windows PowerShell, Zeile 3-4 für Linux/macOS. Bei `make 
 Die Abkürzung `sak` erspart den langen Pfad. Einmalig einrichten:
 
 ```
-function sak { python C:\tools\security-audit-kit\audit.py @args }
-alias sak='python3 /opt/security-audit-kit/audit.py'
+function sak { python C:\tools\ronda-sentinel\audit.py @args }
+alias sak='python3 /opt/ronda-sentinel/audit.py'
 sak --project C:\Users\you\sak-projects\my-app all
 sak --project C:\Users\you\sak-projects\client-b headers
 ```

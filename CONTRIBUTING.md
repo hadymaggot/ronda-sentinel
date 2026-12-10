@@ -9,8 +9,8 @@ Toolkit ini digunakan ulang lintas project. Check baru harus **generik** (dikonf
 Prasyarat: Python 3.10+ (CI memakai 3.12) dan git. Docker hanya diperlukan untuk menjalankan scanner (ZAP, Trivy, dan sebagainya), bukan untuk unit test.
 
 ```bash
-git clone https://github.com/hadymaggot/security-audit-kit.git
-cd security-audit-kit
+git clone https://github.com/hadymaggot/ronda-sentinel.git
+cd ronda-sentinel
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest tests/unit -q
 ```
