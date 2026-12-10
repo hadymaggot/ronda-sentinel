@@ -15,6 +15,7 @@
     "minimize": "Minimieren",
     "aria_close_scanner": "Scanner schließen",
     "aria_min_scanner": "Scanner minimieren",
+    "tagline": "Regelmäßige Sicherheitsprüfungen",
     "lead": "Plattformübergreifende, konfigurationsgesteuerte Automatisierung von <b>Web-/API-Sicherheitstests</b>. Macht aus dem OWASP-Pentest-Ablauf <b>automated regression testing</b> — lokal oder in CI, ein Einstiegspunkt: <code>python audit.py</code>. Über 25 Module, von Access Control bis zum Lasttest mit Kapazitätsbericht.",
     "chip_os": "Plattformübergreifend",
     "chip_rollback": "Automatischer Rollback",

@@ -15,6 +15,7 @@
     "minimize": "Minimize",
     "aria_close_scanner": "Tutup scanner",
     "aria_min_scanner": "Minimize scanner",
+    "tagline": "Pemeriksaan Keamanan Berkala",
     "lead": "Toolkit otomatisasi <b>security testing web/API</b> lintas sistem operasi, berbasis konfigurasi. Mengubah alur pentest OWASP menjadi <b>automated regression testing</b> — jalan lokal maupun di CI, satu entry point <code>python audit.py</code>. Lebih dari 25 modul, dari access control hingga uji beban dengan laporan kapasitas.",
     "chip_os": "Lintas-OS",
     "chip_rollback": "Rollback otomatis",
