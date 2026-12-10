@@ -66,6 +66,51 @@ def test_zap_baseline_no_network_when_unset(monkeypatch):
     assert "--network" not in calls[0]
 
 
+def test_zap_baseline_gets_options_and_named_container(monkeypatch):
+    calls = _capture(monkeypatch)
+    AU.mod_zap({"base_url": "http://x.example", "zap_spider_minutes": 2, "zap_timeout_minutes": 15},
+               "baseline")
+    cmd = calls[0]
+    assert cmd[cmd.index("--name") + 1].startswith("sak-zap-baseline-")
+    assert cmd.index("--name") < cmd.index("zap-baseline.py")
+    assert cmd[cmd.index("-m") + 1] == "2" and cmd[cmd.index("-T") + 1] == "15"
+
+
+def test_zap_wall_minutes():
+    assert AU.zap_wall_minutes({}, "baseline") == AU.ZAP_BASELINE_MAX_MINUTES
+    assert AU.zap_wall_minutes({}, "full") is None
+    assert AU.zap_wall_minutes({"zap_timeout_minutes": 20, "zap_spider_minutes": 3}, "full") == \
+        20 + 3 + AU.ZAP_DEADLINE_GRACE_MINUTES
+    assert AU.zap_wall_minutes({"zap_max_minutes": 45, "zap_timeout_minutes": 20}, "baseline") == 45
+
+
+def test_run_with_deadline_kills_hung_container(monkeypatch):
+    killed = []
+
+    class InstantTimer:
+        def __init__(self, _secs, fn):
+            self.fn = fn
+            self.daemon = False
+
+        def start(self):
+            self.fn()                       # deadline reached while the scan "runs"
+
+        def cancel(self):
+            pass
+
+    monkeypatch.setattr(AU.threading, "Timer", InstantTimer)
+    monkeypatch.setattr(AU.subprocess, "call", lambda cmd, **kw: killed.append(cmd) or 0)
+    monkeypatch.setattr(AU, "run", lambda cmd: 137)
+    assert AU.run_with_deadline(["docker", "run"], "sak-zap-x", 1) == 3
+    assert killed == [["docker", "kill", "sak-zap-x"]]
+
+
+def test_run_with_deadline_passes_rc_when_in_time(monkeypatch):
+    monkeypatch.setattr(AU, "run", lambda cmd: 2)
+    assert AU.run_with_deadline(["docker", "run"], "sak-zap-x", 60) == 2
+    assert AU.run_with_deadline(["docker", "run"], "sak-zap-x", None) == 2
+
+
 def test_tls_uses_network(monkeypatch):
     calls = _capture(monkeypatch)
     AU.mod_tls({"tls_host": "x.example", "docker_network": "host"})
