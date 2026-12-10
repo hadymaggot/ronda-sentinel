@@ -37,6 +37,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 try:
@@ -315,8 +316,10 @@ def mod_zap(tgt, sub="baseline"):
         return 2
     image = os.environ.get("ZAP_IMAGE", "ghcr.io/zaproxy/zaproxy:stable")
     out = dockervol(reports_dir())
-    base = (["docker", "run", "--rm"] + docker_net_args(tgt)
+    name = f"sak-zap-{sub}-{os.getpid()}"
+    base = (["docker", "run", "--rm", "--name", name] + docker_net_args(tgt)
             + ["-v", f"{out}:/zap/wrk:rw", image])
+    limit = zap_wall_minutes(tgt, sub)
     extra = []
     hdr = os.environ.get("ZAP_AUTH_HEADER")  # e.g. "Authorization: Bearer xxx"
     if hdr:
@@ -336,8 +339,9 @@ def zap_started(zap, target):
         base = base[:-1] + ["-e", "ZAP_AUTH_HEADER", image]
         extra = ["--hook=/zap/wrk/zap_auth_hook.py"]
     if sub == "baseline":
-        return run(base + ["zap-baseline.py", "-t", tgt["base_url"],
-                           "-r", "zap-baseline.html", "-J", "zap-baseline.json", "-I"] + extra)
+        return run_with_deadline(base + ["zap-baseline.py", "-t", tgt["base_url"],
+                                         "-r", "zap-baseline.html", "-J", "zap-baseline.json", "-I"]
+                                 + zap_scan_opts(tgt) + extra, name, limit)
     if sub in ("api", "full"):
         # An active scan writes to the target at random: wrap it in a data snapshot when configured.
         if sub == "api" and not tgt.get("openapi"):
@@ -351,7 +355,8 @@ def zap_started(zap, target):
         import _snapshot  # noqa: E402
         try:
             with _snapshot.Guard(tgt.get("snapshot"), reports_dir(), f"ZAP {sub}") as g:
-                rc = run(base + zap_scan_cmd(tgt, sub) + zap_scan_opts(tgt) + extra)
+                rc = run_with_deadline(base + zap_scan_cmd(tgt, sub) + zap_scan_opts(tgt) + extra,
+                                       name, limit)
         except _snapshot.SnapshotError as exc:
             print(f"Snapshot gagal — scan DIBATALKAN: {exc}", file=sys.stderr)
             return 2
@@ -369,9 +374,56 @@ def zap_scan_cmd(tgt, sub):
             "-I"]
 
 
+ZAP_BASELINE_MAX_MINUTES = 60   # hard limit for a passive baseline when targets.yml sets none
+ZAP_DEADLINE_GRACE_MINUTES = 10  # margin above -T/-m so ZAP can still write its report
+
+
+def zap_wall_minutes(tgt, sub):
+    """Wall-clock limit (minutes) for the ZAP container, or None for no limit.
+
+    zap_max_minutes wins; otherwise it is derived from zap_timeout_minutes + zap_spider_minutes plus a
+    grace margin. A baseline always gets a limit because a stuck ZAP (no output, unhealthy container)
+    would otherwise block the whole run forever; an active scan stays unbounded unless configured."""
+    if tgt.get("zap_max_minutes"):
+        return int(tgt["zap_max_minutes"])
+    if tgt.get("zap_timeout_minutes"):
+        return (int(tgt["zap_timeout_minutes"]) + int(tgt.get("zap_spider_minutes") or 0)
+                + ZAP_DEADLINE_GRACE_MINUTES)
+    return ZAP_BASELINE_MAX_MINUTES if sub == "baseline" else None
+
+
+def run_with_deadline(cmd, container, minutes):
+    """run() with a watchdog that kills the named container once `minutes` have passed.
+
+    Returns 3 (ZAP's own code for "other failure") when the watchdog fired, so a hung scan is reported
+    as an error instead of hanging or silently passing."""
+    if not minutes:
+        return run(cmd)
+    fired = threading.Event()
+
+    def kill():
+        fired.set()
+        subprocess.call(["docker", "kill", container], stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL)
+
+    timer = threading.Timer(minutes * 60, kill)
+    timer.daemon = True
+    timer.start()
+    try:
+        rc = run(cmd)
+    finally:
+        timer.cancel()
+    if fired.is_set():
+        print(C.warn(f"ZAP dihentikan setelah melewati batas {minutes} menit (container {container}); "
+                     "laporan ZAP untuk run ini tidak lengkap. Atur zap_timeout_minutes/zap_max_minutes "
+                     "di targets.yml bila target memang membutuhkan waktu lebih lama."), file=sys.stderr)
+        return 3
+    return rc
+
+
 def zap_scan_opts(tgt):
-    """Extra active-scan options from targets.yml: zap_exclude (URL regexes to skip, e.g. logout/delete),
-    zap_spider_minutes (-m) and zap_timeout_minutes (-T)."""
+    """Extra ZAP options from targets.yml (baseline, full and api): zap_exclude (URL regexes to skip,
+    e.g. logout/delete), zap_spider_minutes (-m) and zap_timeout_minutes (-T)."""
     opts = []
     if tgt.get("zap_spider_minutes"):
         opts += ["-m", str(int(tgt["zap_spider_minutes"]))]

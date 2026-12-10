@@ -117,7 +117,9 @@ code_path: "."
 #       backup:  { cmd: ["docker","exec","db","mysqldump","-uroot","app"], stdout_to: "{dir}/app.sql" }
 #       restore: { cmd: ["docker","exec","-i","db","mysql","-uroot","app"], stdin_from: "{dir}/app.sql" }
 #
-# Extra ZAP active-scan options:
+# Extra ZAP options (baseline, full and api):
 # zap_exclude: [".*/logout.*", ".*/delete.*"]   # full-URL regexes the scanner skips
 # zap_spider_minutes: 3                         # -m : spider duration (minutes)
 # zap_timeout_minutes: 20                       # -T : time limit (minutes)
+# zap_max_minutes: 45                           # hard wall-clock limit; the ZAP container is killed
+#                                               # after it (default: -T + -m + 10, or 60 for baseline)
