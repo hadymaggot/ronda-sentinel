@@ -163,7 +163,7 @@
  .mapctl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
  .mapattr{position:fixed;right:.9rem;bottom:.35rem;z-index:41;font:.62rem var(--mono);color:#cfe3cf;background:rgba(18,18,18,.65);padding:.1rem .4rem;border-radius:4px}
  .mapattr[hidden]{display:none} .mapattr:hover{color:#fff}
- .mepin{position:fixed;left:0;top:0;z-index:1;width:0;height:0;pointer-events:none;will-change:transform}
+ .mepin{position:fixed;left:0;top:0;z-index:2;width:0;height:0;pointer-events:none;will-change:transform}
  .mepin[hidden]{display:none}
  .mepin .shape{position:absolute;left:-20px;top:-52px;width:40px;height:52px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.55))}
  .mepin .shape svg{display:block;width:40px;height:52px}
@@ -519,6 +519,42 @@ python audit.py --project my-app all    # Scan + Bericht</code></pre>
      pin.hidden=off; if(off)return;
      pin.style.transform="translate("+x.toFixed(1)+"px,"+y.toFixed(1)+"px)";
      pin.classList.toggle("below",y<230);
+     // Keep the info card on screen and, when there is room, on the free side of the page card.
+     var mc=pin.querySelector(".mecard"), r=cardRect();
+     if(!mc)return;
+     var side=r?(x<=r.left?r.left:x>=r.right?innerWidth-r.right:0):0;   // free strip the pin sits in
+     var fit=side-16>=140?(side-16)+"px":"";   // narrow strips: let the info card wrap instead of covering the page card
+     mc.style.maxWidth=fit; mc.style.minWidth=fit&&side-16<210?fit:"";
+     var w=mc.offsetWidth; if(!w)return;
+     var lo=8, hi=innerWidth-8-w;
+     if(r){
+       if(x<=r.left&&r.left-8-w>=lo)hi=Math.min(hi,r.left-8-w);
+       else if(x>=r.right&&r.right+8<=hi)lo=Math.max(lo,r.right+8);
+     }
+     var left=Math.max(lo,Math.min(hi,x-w/2));
+     mc.style.transform="translateX("+(left-x).toFixed(1)+"px)";
+   }
+   // Visible page card (null while minimized), widened by the scanner panel when it sits beside it.
+   function cardRect(){
+     var card=document.querySelector(".stage .card");
+     if(!card||document.body.classList.contains("cardmin"))return null;
+     var r=card.getBoundingClientRect(), b={left:r.left,right:r.right,top:r.top,bottom:r.bottom};
+     var sp=document.querySelector(".stage.scanning .scanpanel");
+     if(sp){ var q=sp.getBoundingClientRect(); if(q.width>0){ b.left=Math.min(b.left,q.left); b.right=Math.max(b.right,q.right); b.top=Math.min(b.top,q.top); b.bottom=Math.max(b.bottom,q.bottom); } }
+     return b.right>b.left?b:null;
+   }
+   // Screen spot (CSS px) for the pin tip: middle of the widest free strip left or right of the page card;
+   // on narrow screens above or below it; the screen centre when the card is minimized.
+   function pinSpot(){
+     var cx=innerWidth/2, cy=innerHeight/2, r=cardRect();
+     if(!r)return [cx,cy];
+     var gl=r.left, gr=innerWidth-r.right;
+     if(Math.max(gl,gr)>=120)return [gl>=gr?gl/2:r.right+gr/2, Math.max(cy,250)];
+     var tb=document.querySelector(".topbar"), top0=tb?tb.getBoundingClientRect().bottom:0;
+     var gt=r.top-top0, gb=innerHeight-r.bottom;
+     if(gb>=gt&&gb>=70)return [cx,r.bottom+Math.min(gb/2+26,gb-8)];   // tip low enough for the 52px pin to clear the card
+     if(gt>=70)return [cx,r.top-8];
+     return null;                       // no free space: the card covers the map
    }
    function fillCard(){
      if(!me)return;
@@ -537,8 +573,10 @@ python audit.py --project my-app all    # Scan + Bericht</code></pre>
    function allowBtn(label,busy){ var b=$("mepAllow"); b.textContent=label; b.disabled=busy; b.setAttribute("aria-busy",busy?"true":"false"); }
    function openPanel(){ panel.hidden=false; $("mepMsg").textContent=""; allowBtn(T.me_allow,false); $("mepAllow").focus(); }
    function closePanel(){ panel.hidden=true; $("mepMsg").textContent=""; }
-   function flyToMe(ms){ // on wide screens put the pin left of center so its card stays clear of the page card
-     var z=zForTile(STREET), off=innerWidth>=980?W*.34/(k()*z):0; goTo(z,me.lon+off,me.lat,ms);
+   function flyToMe(ms){ // land with the pin in free space beside the page card, never under it
+     var z=zForTile(STREET), s=pinSpot(), kz=k()*z;
+     if(!s){ minCard(); s=[innerWidth/2,innerHeight/2]; }   // e.g. phones: fold the card away so the pin shows
+     goTo(z, me.lon-(s[0]*DPR-W/2)/kz, unmerc(merc(me.lat)+(s[1]*DPR-H/2)/kz), ms);
    }
    function start(){
      if(!navigator.geolocation){ $("mepMsg").textContent=T.me_unsupported; return; }
