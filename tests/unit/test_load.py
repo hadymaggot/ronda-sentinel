@@ -127,6 +127,20 @@ def test_acceptance_and_proposal():
     assert LD.propose_acceptance(hist, None) is None
 
 
+def test_acceptance_is_derived_from_concurrent_users():
+    acc = LD.resolve_acceptance({"concurrent_users": 100})
+    assert acc["target_rps"] == 15.0 and acc["derived"] is True
+    assert (acc["p95_ms"], acc["error_rate"], acc["request_interval_seconds"], acc["headroom"]) == (1000, 0.01, 10.0, 1.5)
+    custom = LD.resolve_acceptance({"concurrent_users": 300, "request_interval_seconds": 30, "headroom": 2, "p95_ms": 500})
+    assert custom["target_rps"] == 20.0 and custom["p95_ms"] == 500
+    explicit = LD.resolve_acceptance({"concurrent_users": 100, "target_rps": 40})
+    assert explicit["target_rps"] == 40 and "derived" not in explicit
+    assert LD.resolve_acceptance({"target_rps": 5}) == {"target_rps": 5}
+    assert LD.resolve_acceptance(None) == {}
+    with pytest.raises(ValueError):
+        LD.resolve_acceptance({"concurrent_users": 0})
+
+
 def test_topology_detects_a_loopback_target():
     assert LD.topology({"base_url": "http://127.0.0.1:8080"}) == "same-host"
     assert LD.topology({"base_url": "http://localhost"}) == "same-host"
@@ -303,6 +317,8 @@ def test_baseline_report_proposes_criteria_and_verification_shows_headroom(monke
     ver = "\n".join(CAP.capacity_md(report_data(acceptance_cfg={"target_rps": 10, "p95_ms": 100}), 6))
     assert "Headroom over the target" in ver and "Verification against agreed" in ver
     assert "Proposed acceptance criteria" not in ver
+    users = "\n".join(CAP.capacity_md(report_data(acceptance_cfg=LD.resolve_acceptance({"concurrent_users": 100})), 6))
+    assert "derived from 100 concurrent active users" in users and "= 15 RPS" in users
 
 
 def test_report_warns_about_a_generator_on_the_target_host(monkeypatch):

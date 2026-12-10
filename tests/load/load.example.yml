@@ -51,7 +51,10 @@ confirm_seconds: 60
 stable_cv: 0.10
 
 # Acceptance criteria agreed with the owner (verification). Leave them out for a baseline test: the report then
-# proposes criteria from the measurement.
+# proposes criteria from the measurement. Default: give the expected concurrent active users at peak; the target is
+# users / request_interval_seconds (10) * headroom (1.5), judged with p95_ms 1000 and error_rate 0.01. Any of these
+# can be overridden, or set target_rps directly instead.
+# acceptance: { concurrent_users: 100 }                      # -> target 15 RPS
 # acceptance: { target_rps: 50, p95_ms: 1000, error_rate: 0.01 }
 
 # Rate limiter condition. without-allowlist (default): the generator goes through the rate limiter like any client;
