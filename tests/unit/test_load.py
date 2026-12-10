@@ -127,6 +127,26 @@ def test_acceptance_and_proposal():
     assert LD.propose_acceptance(hist, None) is None
 
 
+def test_acceptance_is_derived_from_concurrent_users():
+    acc = LD.resolve_acceptance({"concurrent_users": 100})
+    assert acc["target_rps"] == 15.0 and acc["derived"] is True
+    assert (acc["p95_ms"], acc["error_rate"], acc["request_interval_seconds"], acc["headroom"]) == (1000, 0.01, 10.0, 1.5)
+    custom = LD.resolve_acceptance({"concurrent_users": 300, "request_interval_seconds": 30, "headroom": 2, "p95_ms": 500})
+    assert custom["target_rps"] == 20.0 and custom["p95_ms"] == 500
+    explicit = LD.resolve_acceptance({"concurrent_users": 100, "target_rps": 40})
+    assert explicit["target_rps"] == 40 and "derived" not in explicit
+    assert LD.resolve_acceptance({"target_rps": 5}) == {"target_rps": 5}
+    assert LD.resolve_acceptance(None) == {}
+    with pytest.raises(ValueError):
+        LD.resolve_acceptance({"concurrent_users": 0})
+
+
+def test_soak_and_spike_are_on_by_default():
+    assert LD.block({}, "soak", LD.SOAK_DEFAULTS)["enabled"] is True
+    assert LD.block({}, "spike", LD.SPIKE_DEFAULTS)["enabled"] is True
+    assert LD.block({"soak": {"enabled": False}}, "soak", LD.SOAK_DEFAULTS)["enabled"] is False
+
+
 def test_topology_detects_a_loopback_target():
     assert LD.topology({"base_url": "http://127.0.0.1:8080"}) == "same-host"
     assert LD.topology({"base_url": "http://localhost"}) == "same-host"
@@ -180,7 +200,8 @@ def test_open_stage_offers_the_scheduled_number_of_requests():
 def quick_cfg(**extra):
     cfg = {"base_url": "http://127.0.0.1:1", "endpoints": [{"name": "Home", "path": "/"}], "start_rps": 50,
            "growth": 2, "max_rps": 200, "step_seconds": 0.3, "settle_seconds": 0.05, "warmup_seconds": 0,
-           "confirm_runs": 2, "confirm_seconds": 0.2, "cooldown_seconds": 0, "recovery_seconds": 0}
+           "confirm_runs": 2, "confirm_seconds": 0.2, "cooldown_seconds": 0, "recovery_seconds": 0,
+           "soak": {"enabled": False}, "spike": {"enabled": False}}   # on by default; tests opt in explicitly
     cfg.update(extra)
     return cfg
 
@@ -303,6 +324,8 @@ def test_baseline_report_proposes_criteria_and_verification_shows_headroom(monke
     ver = "\n".join(CAP.capacity_md(report_data(acceptance_cfg={"target_rps": 10, "p95_ms": 100}), 6))
     assert "Headroom over the target" in ver and "Verification against agreed" in ver
     assert "Proposed acceptance criteria" not in ver
+    users = "\n".join(CAP.capacity_md(report_data(acceptance_cfg=LD.resolve_acceptance({"concurrent_users": 100})), 6))
+    assert "derived from 100 concurrent active users" in users and "= 15 RPS" in users
 
 
 def test_report_warns_about_a_generator_on_the_target_host(monkeypatch):
@@ -451,7 +474,8 @@ def test_switch_allowlist_runs_the_command_or_asks_the_operator():
 
 def _main_cfg(tmp_path, extra=""):
     cfg = tmp_path / "load.yml"
-    cfg.write_text("base_url: http://127.0.0.1:1\nendpoints:\n  - { path: / }\n" + extra, encoding="utf-8")
+    cfg.write_text("base_url: http://127.0.0.1:1\nendpoints:\n  - { path: / }\n"
+                   "soak: { enabled: false }\nspike: { enabled: false }\n" + extra, encoding="utf-8")
     return cfg
 
 

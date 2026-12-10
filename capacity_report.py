@@ -133,6 +133,13 @@ TXT = {
                              "entfernt über das öffentliche Internet"),
     "topo_unrecorded": ("tidak dicatat (`plan.topology`)", "not recorded (`plan.topology`)",
                         "nicht erfasst (`plan.topology`)"),
+    "acc_derived": (
+        "Target {target} RPS diturunkan dari {users} pengguna aktif bersamaan: {users} pengguna ÷ {interval} detik "
+        "antar-request per pengguna × cadangan {headroom} = {target} RPS.",
+        "The target of {target} RPS is derived from {users} concurrent active users: {users} users ÷ {interval} s "
+        "between requests per user × headroom {headroom} = {target} RPS.",
+        "Das Ziel von {target} RPS ergibt sich aus {users} gleichzeitig aktiven Nutzern: {users} Nutzer ÷ {interval} s "
+        "zwischen Anfragen je Nutzer × Reserve {headroom} = {target} RPS."),
     "acc_headroom": (
         "Headroom terhadap target: kapasitas terukur {ratio} kali target {target} RPS.",
         "Headroom over the target: the measured capacity is {ratio} times the target of {target} RPS.",
@@ -1355,9 +1362,14 @@ def acceptance_table(data):
 def acceptance_notes(data):
     cap = data["capacity"]
     target = next((a["limit"] for a in cap.get("acceptance") or [] if a["criterion"] == "capacity"), None)
+    notes = []
+    acc = (cap.get("parameters") or {}).get("acceptance") or {}
+    if acc.get("derived") and target is not None:
+        notes.append(tx("acc_derived", users=num(acc["concurrent_users"]), interval=num(acc["request_interval_seconds"]),
+                        headroom=num(acc["headroom"]), target=num(target)))
     if cap.get("headroom") is not None and target is not None:
-        return [tx("acc_headroom", ratio=num(cap["headroom"]), target=num(target))]
-    return []
+        notes.append(tx("acc_headroom", ratio=num(cap["headroom"]), target=num(target)))
+    return notes
 
 
 def proposed_table(data):

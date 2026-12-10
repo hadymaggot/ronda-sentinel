@@ -83,9 +83,12 @@ DEFAULTS = {
     "request_timeout": 15, "cooldown_seconds": 10, "recovery_seconds": 60, "apdex_t_ms": 500,
     "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10,
 }
-SOAK_DEFAULTS = {"enabled": False, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
-SPIKE_DEFAULTS = {"enabled": False, "multiplier": 1.5, "seconds": 30, "baseline_share": 0.5, "baseline_seconds": 20,
+SOAK_DEFAULTS = {"enabled": True, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
+SPIKE_DEFAULTS = {"enabled": True, "multiplier": 1.5, "seconds": 30, "baseline_share": 0.5, "baseline_seconds": 20,
                   "recovery_window_seconds": 60}
+# Acceptance derived from the expected concurrent active users when no explicit target_rps is given:
+# target_rps = concurrent_users / request_interval_seconds * headroom, judged with these p95 and error limits.
+ACCEPTANCE_DEFAULTS = {"request_interval_seconds": 10.0, "headroom": 1.5, "p95_ms": 1000, "error_rate": 0.01}
 SAFE_LOAD_SHARE = 0.7  # common rule of thumb: plan to run at about 70% of the measured maximum
 TOPOLOGIES = ("same-host", "same-network", "remote-vpn", "remote-internet")
 LOCAL_HOSTS = {"localhost", "::1", "0.0.0.0"}
@@ -146,6 +149,22 @@ def topology(cfg):
         return str(declared)
     host = (urlparse(cfg.get("base_url") or "").hostname or "").lower()
     return "same-host" if host in LOCAL_HOSTS or host.startswith("127.") else "unrecorded"
+
+
+def resolve_acceptance(acc):
+    """The acceptance block with target_rps derived from `concurrent_users` when only the users were given."""
+    acc = dict(acc or {})
+    if acc.get("concurrent_users") is None:
+        return acc
+    for key, value in ACCEPTANCE_DEFAULTS.items():
+        acc.setdefault(key, value)
+    users, interval, headroom = (float(acc[k]) for k in ("concurrent_users", "request_interval_seconds", "headroom"))
+    if users <= 0 or interval <= 0 or headroom <= 0:
+        raise ValueError("acceptance.concurrent_users, request_interval_seconds dan headroom harus lebih dari 0.")
+    if acc.get("target_rps") is None:
+        acc["target_rps"] = round(users / interval * headroom, 2)
+        acc["derived"] = True
+    return acc
 
 
 def engagement(cfg):
@@ -1032,6 +1051,11 @@ def main(argv=None):
         print("Modul load dinonaktifkan di mode bounty: uji kapasitas adalah serangan DoS terkontrol.", file=sys.stderr)
         return 2
     cfg = expand(yaml.safe_load(Path(args.config).read_text(encoding="utf-8")) or {})
+    try:
+        cfg["acceptance"] = resolve_acceptance(cfg.get("acceptance"))
+    except (TypeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
     if not cfg.get("base_url") or not cfg.get("endpoints"):
         print("base_url dan endpoints wajib diisi di config.", file=sys.stderr)
         return 2
@@ -1054,8 +1078,8 @@ def main(argv=None):
         print("PERINGATAN: generator beban berjalan di host target; generator berebut CPU dan memori dengan sistem "
               "yang diuji sehingga hasilnya bias. Gunakan mesin generator terpisah untuk uji formal.", file=sys.stderr)
     if engagement(cfg) == "baseline":
-        print("CATATAN: kriteria penerimaan belum disepakati (acceptance.target_rps); ini uji garis dasar dan laporan "
-              "akan mengusulkan kriteria.", file=sys.stderr)
+        print("CATATAN: kriteria penerimaan belum disepakati (acceptance.concurrent_users atau acceptance.target_rps); "
+              "ini uji garis dasar dan laporan akan mengusulkan kriteria.", file=sys.stderr)
     auth, insecure = cfg.get("auth") or {}, os.environ.get("SAK_INSECURE_TLS") == "1"
     problems = check_monitor(cfg, _session({}, insecure))
     if problems:
