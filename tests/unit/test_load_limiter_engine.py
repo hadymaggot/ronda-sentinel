@@ -218,9 +218,24 @@ def test_async_engine_times_out_and_counts_the_failure(server):
     assert samples and all(s[0] is None for s in samples)
 
 
-def test_async_engine_reports_refused_connections_as_failures():
+def test_async_engine_reports_refused_connections_as_failures_never_sent():
     samples, _ = LD.run_open_stage_async(lambda: _Sess(), "http://127.0.0.1:1", [{"path": "/"}], 5, 0.4, 1, 5)
-    assert samples and all(s[0] is None for s in samples)
+    assert samples and all(s[0] is None and s[6] is None for s in samples)
+    # Requests that never got a connection did not reach the target: they do not count as sent.
+    assert LD.summarize(samples, 0.4, 5)["sent_rps"] == 0
+
+
+def test_async_engine_records_the_send_time_of_written_requests(server):
+    samples, _ = LD.run_open_stage_async(lambda: _Sess(), server, [{"path": "/slow"}], 4, 0.5, 3, 10)
+    assert samples and all(s[0] == 200 for s in samples)
+    for s in samples:
+        assert s[3] <= s[6] <= s[4] and s[5] >= 900   # written after its slot, answered about 1 s later
+
+
+def test_sent_time_prefers_the_recorded_send_time():
+    assert LD.sent_time((200, 10, "a", 1.0, 2.0, 500.0)) == 1.5
+    assert LD.sent_time((200, 10, "a", 1.0, 2.0, 500.0, 1.2)) == 1.2
+    assert LD.sent_time((None, 10, "a", 1.0, 2.0, 500.0, None)) is None
 
 
 def test_async_engine_keeps_the_base_path_and_host_header():

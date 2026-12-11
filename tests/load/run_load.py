@@ -233,18 +233,26 @@ def apdex(latencies, t_ms):
     return round((satisfied + tolerating / 2) / len(latencies), 3)
 
 
+def sent_time(sample):
+    """Seconds into the stage when a request left the generator, or None when it never did."""
+    if len(sample) > 6:
+        return sample[6]
+    return sample[4] - sample[5] / 1000.0
+
+
 def summarize(samples, total_seconds, level, t_ms=500, offered=None, settle=0.0):
     """Statistics of one stage over its measured window [settle, total_seconds].
 
     Latency and error figures use the requests that were meant to start inside the window; throughput counts
     the requests that COMPLETED inside it, so a system that falls behind shows a lower rate than the offered one.
-    The sent rate counts the requests that actually LEFT the generator inside the window (done minus service time):
-    it is the rate that reached the target, which a rate limiter judges.
+    The sent rate counts the requests that actually LEFT the generator inside the window: it is the rate that
+    reached the target, which a rate limiter judges. A sample may carry its send time as a 7th field (async engine:
+    the moment the request was written, None when it never got a connection); otherwise done minus service time.
     """
     window = max(0.001, total_seconds - settle)
     kept = [s for s in samples if s[3] >= settle]
     done_in_window = sum(1 for s in samples if settle <= s[4] <= total_seconds)
-    sent_in_window = sum(1 for s in samples if settle <= s[4] - s[5] / 1000.0 <= total_seconds)
+    sent_in_window = sum(1 for s in samples if (t := sent_time(s)) is not None and settle <= t <= total_seconds)
     total = len(kept)
     answered = [s for s in kept if s[0] is not None]
     lat = [s[1] for s in answered]
@@ -690,7 +698,8 @@ class AsyncHTTP:
     Proxy environment variables are not honored.
     """
 
-    def __init__(self, base, headers, verify=True):
+    def __init__(self, base, headers, verify=True, clock=time.monotonic):
+        self.clock = clock
         u = urlparse(base)
         self.https = u.scheme == "https"
         self.host = u.hostname
@@ -723,12 +732,14 @@ class AsyncHTTP:
         lines += [f"{k}: {v}" for k, v in headers.items() if k.lower() != "host"]
         return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1") + body, method
 
-    async def _exchange(self, conn, ep):
-        """Send one request on `conn`; returns (status, connection reusable)."""
+    async def _exchange(self, conn, ep, wrote=None):
+        """Send one request on `conn`; returns (status, connection reusable). `wrote` gets the send time."""
         reader, writer = conn
         payload, method = self._request_bytes(ep)
         writer.write(payload)
         await writer.drain()
+        if wrote is not None:
+            wrote.append(self.clock())
         status_line = await reader.readline()
         if not status_line:
             raise ConnectionError("connection closed before the response")
@@ -759,19 +770,20 @@ class AsyncHTTP:
             keep = False
         return status, keep
 
-    async def _attempt(self, ep):
+    async def _attempt(self, ep, wrote):
         reused = bool(self.idle)
         conn = self.idle.pop() if reused else await self._connect()
         try:
-            status, keep = await self._exchange(conn, ep)
+            status, keep = await self._exchange(conn, ep, wrote)
         except (ConnectionError, asyncio.IncompleteReadError, ValueError, OSError):
             self._close(conn)
             if not reused:
                 raise
             # The server may close an idle keep-alive connection at any time: retry once on a fresh one.
+            wrote.clear()
             conn = await self._connect()
             try:
-                status, keep = await self._exchange(conn, ep)
+                status, keep = await self._exchange(conn, ep, wrote)
             except BaseException:
                 self._close(conn)
                 raise
@@ -785,11 +797,17 @@ class AsyncHTTP:
         return status
 
     async def request(self, ep, timeout):
-        """Status code of one request, or None on a connection error or timeout."""
+        """(status or None on a connection error or timeout, monotonic time the request was written or None).
+
+        A request that never got a connection was never sent: the target did not see it, so it must not count
+        towards the rate a rate limiter judges.
+        """
+        wrote = []
         try:
-            return await asyncio.wait_for(self._attempt(ep), timeout)
+            status = await asyncio.wait_for(self._attempt(ep, wrote), timeout)
         except Exception:  # noqa: BLE001  (any failure is a failed request, like the thread engine)
-            return None
+            status = None
+        return status, (wrote[-1] if wrote else None)
 
     @staticmethod
     def _close(conn):
@@ -813,10 +831,14 @@ async def _open_stage_async(client, endpoints, rate, seconds, timeout, max_worke
         async with gate:
             ep = mix[k % len(mix)]
             begun = clock()
-            status = await client.request(ep, timeout)
+            status, wrote = await client.request(ep, timeout)
             done = clock()
+        # Service time runs from the moment the request was written (connect and TLS time are generator side
+        # waiting, kept in the latency); the 7th field is the send time, None when it never left.
+        sent = None if wrote is None else max(begun, min(done, wrote))
+        service = (done - (sent if sent is not None else begun)) * 1000.0
         samples.append((status, (done - intended) * 1000.0, ep.get("name") or ep["path"], intended - t0, done - t0,
-                        (done - begun) * 1000.0))
+                        service, None if sent is None else sent - t0))
 
     tasks = []
     try:
@@ -834,7 +856,7 @@ async def _open_stage_async(client, endpoints, rate, seconds, timeout, max_worke
 def run_open_stage_async(make_session, base, endpoints, rate, seconds, timeout, max_workers, clock=time.monotonic):
     """Same contract as `run_open_stage` on one asyncio event loop: `max_workers` caps the requests in flight."""
     sess = make_session()
-    client = AsyncHTTP(base, getattr(sess, "headers", {}) or {}, getattr(sess, "verify", True) is not False)
+    client = AsyncHTTP(base, getattr(sess, "headers", {}) or {}, getattr(sess, "verify", True) is not False, clock)
     return asyncio.run(_open_stage_async(client, endpoints, float(rate), seconds, timeout, max_workers, clock))
 
 
