@@ -130,6 +130,37 @@ def test_analysis_points_to_a_per_service_limit_when_the_host_is_not_saturated()
                    for line in CAP.analysis_lines(_cap_data(cpu_max=65, reason="limited")))
 
 
+def _unmeasured_run():
+    st = {"engaged": False, "healthy": False, "first_limited": None, "max_error_rate": 0.93, "expected": True,
+          "peak_sent_rps": 40.0, "exercised": False, "generator_bound": False, "limit_rps": 100.0}
+    stages = [stage(150, 40, p95=8000, error_rate=0.93, endpoints=[{"name": "E", "requests": 9, "rps": 1.0,
+                                                                   "p50": 1.0, "p95": 2.0, "error_rate": 0.9}])]
+    params = {"confirm_runs": 0, "soak": {"enabled": False}, "spike": {"enabled": True}}
+    return {"capacity": {"stop_reason": "errors", "best": None, "confirmed": None, "soak": None, "spike": None,
+                         "model": "open", "parameters": params, "rate_limit": st, "condition": "without-allowlist",
+                         "recovered": True},
+            "stages": stages, "stop_reason": "errors"}
+
+
+def test_empty_capacity_cells_say_why():
+    data = _unmeasured_run()
+    rows = dict(CAP.summary_rows(data))
+    assert rows[CAP.tx("m_cap")] == CAP.tx("n_unmeasured") and rows[CAP.tx("m_level")] == CAP.tx("c_unmeasured")
+    assert rows[CAP.tx("m_stable")] == CAP.tx("n_off") and rows[CAP.tx("m_soak")] == CAP.tx("n_off")
+    assert rows[CAP.tx("m_spike")] == CAP.tx("n_no_cap") and rows[CAP.tx("m_knee")] == CAP.tx("n_one_stage")
+    assert rows[CAP.tx("m_rec")] == CAP.tx("n_no_rec")
+    assert "-" not in rows.values()
+    assert CAP.confirm_lines(data) == [CAP.tx("conf_off")]
+    assert CAP.endurance_lines(data) == [CAP.tx("soak_off"), CAP.tx("spike_no_cap")]
+    _, ep_rows = CAP.endpoint_table(data)
+    assert ep_rows and ep_rows[0][0] == "E" and "150" in CAP.endpoint_note(data)
+    _, rl_rows = CAP.ratelimit_table(data)
+    assert rl_rows[0][2:5] == [CAP.tx("c_unmeasured"), "40 RPS", CAP.tx("c_none429")]
+    data["capacity"]["engagement"] = "baseline"
+    recs = CAP.recommendation_lines(data)
+    assert CAP.tx("r_baseline_none") in recs and CAP.tx("r_baseline") not in recs
+
+
 def test_parameter_table_names_the_engine():
     data = {"capacity": {"parameters": {"endpoints": [], "start_rps": 5, "max_rps": 50, "growth": 1.5,
                                         "step_seconds": 30, "max_error_rate": 0.01, "max_p95_ms": 3000,
