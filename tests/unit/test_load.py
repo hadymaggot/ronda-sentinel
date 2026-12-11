@@ -98,6 +98,34 @@ def test_best_stage_ignores_stages_over_a_limit_or_behind():
     assert LD.best_stage([stage(5, 5, error_rate=0.5)], {}) is None
 
 
+def test_client_bound_ignores_overload_far_above_the_capacity():
+    # Server saturated above 38 rps: answers take seconds, every worker waits, so requests start late. That lag is
+    # the server's queue reaching the generator, not a weak generator.
+    hist = [stage(25, 25, p95=80), stage(38, 38, p95=400, lag_p95=38),
+            stage(41, 38.8, p95=4000, service_p95=3970, lag_p95=110),
+            stage(50, 39.9, p95=15000, service_p95=5040, lag_p95=11000)]
+    assert LD.client_bound(hist, "open", {"max_workers": 128}) is False
+
+
+def test_client_bound_when_the_generator_lags_with_a_fast_server():
+    # Server answers in 40 ms but requests start 300 ms late at the stage that stopped the ramp: the generator.
+    hist = [stage(25, 25, p95=40), stage(38, 30, p95=340, service_p95=40, lag_p95=300)]
+    assert LD.client_bound(hist, "open", {"max_workers": 128}) is True
+    # The same lag where offered rate x service time needs the whole pool is overload, not the generator.
+    slow = [stage(25, 25, p95=40), stage(38, 30, p95=9000, service_p95=4000, lag_p95=5000)]
+    assert LD.client_bound(slow, "open", {"max_workers": 128}) is False
+    # Without a passing stage the lowest stage decides.
+    assert LD.client_bound([stage(5, 3, p95=500, service_p95=20, lag_p95=480)], "open", {}) is True
+    assert LD.client_bound([], "open", {}) is False
+
+
+def test_client_bound_closed_model_uses_littles_law_at_the_capacity_stage():
+    starved = [stage(8, 8, effective_concurrency=3.0), stage(16, 8, p95=5000, effective_concurrency=16.0)]
+    assert LD.client_bound(starved, "closed", {}) is True
+    busy = [stage(8, 8, effective_concurrency=7.5), stage(16, 8, p95=5000, effective_concurrency=15.0)]
+    assert LD.client_bound(busy, "closed", {}) is False
+
+
 def test_confirm_summary_reports_median_and_spread():
     c = LD.confirm_summary([stage(10, 9.0), stage(10, 10.0), stage(10, 11.0)])
     assert c["median_rps"] == 10.0 and c["min_rps"] == 9.0 and c["max_rps"] == 11.0
@@ -459,6 +487,26 @@ def test_an_unhealthy_service_behind_the_limiter_is_a_finding():
     st = LD.limiter_status(quick_cfg(), runner, hist, "limited")
     row = LD.limiter_row(st, hist, "limited", quick_cfg(), "u")
     assert not row["ok"] and "tetapi error 5xx" in row["note"]
+
+
+def test_a_service_failing_before_the_limiter_dominates_is_reported_as_such():
+    cfg = quick_cfg(rate_limit={"expected": True, "expected_requests": 100})
+    runner = LD.Runner(cfg, "http://t", lambda: None)
+    runner.first_limited, runner.sent = {"request": 2165, "level": 150.0}, 4500
+    hist = [stage(150, 77, error_rate=0.52, limited_rate=0.04)]
+    st = LD.limiter_status(cfg, runner, hist, "errors")
+    assert not st["engaged"] and not st["healthy"]
+    row = LD.limiter_row(st, hist, "errors", cfg, "u")
+    assert not row["ok"] and "request ke-2165" in row["note"] and "di atas kapasitas layanan" in row["note"]
+    run = {"stages": hist, "capacity": {"stop_reason": "errors", "rate_limit": st}}
+    data = {"capacity": {"model": "open"}}
+    assert CAP.overrun(st) and "request ke-2165" in CAP.limiter_line(data, run)
+    assert CAP.limiter_short(run) == "layanan gagal sebelum rate limiter menahan"
+    assert CAP.limiter_ok(st) is False
+    # Without any 429 the verdict stays "does not hold".
+    quiet = dict(st, first_limited=None)
+    assert not CAP.overrun(quiet) and CAP.limiter_short({"stages": hist, "capacity": {"rate_limit": quiet}}) == \
+        "tidak menahan"
 
 
 def test_with_allowlist_has_no_limiter_row():

@@ -276,18 +276,39 @@ def knee(history, factor=2.0):
     return next((s["level"] for s in history[1:] if s["p95"] > base * factor), None)
 
 
-def client_bound(history, model):
-    """True when the load generator itself probably limited the result.
+def generator_lagged(stage, model, workers):
+    """True when one stage shows the load generator, not the server, holding the load back.
 
-    Open model: requests started late although the server answered fast (scheduling lag above service time).
+    Open model: requests started late (scheduling lag above service time) while the worker pool was large enough for
+    the server's pace. When offered rate x service time needs the whole pool, the lag is the server's queue reaching
+    the generator (every worker waits on a slow answer), which is overload, not a weak generator.
     Closed model: Little's law, requests in flight stay far below the configured users.
     """
-    last = history[-1] if history else None
-    if not last:
-        return False
     if model == "open":
-        return bool(last["lag_p95"] > 100 and last["lag_p95"] > last["service_p95"])
-    return bool(last["level"] >= 8 and last["effective_concurrency"] < 0.6 * last["level"] and last["error_rate"] == 0)
+        lagged = stage["lag_p95"] > 100 and stage["lag_p95"] > stage["service_p95"]
+        needed = stage["offered_rps"] * stage["service_p95"] / 1000.0
+        return bool(lagged and needed < workers)
+    return bool(stage["level"] >= 8 and stage["effective_concurrency"] < 0.6 * stage["level"]
+                and stage["error_rate"] == 0)
+
+
+def client_bound(history, model, cfg):
+    """True when the load generator itself probably limited the measured maximum.
+
+    Judged where the result is decided: the best passing stage and the first stage above it (the one that stopped
+    the ramp or the refinement), or the lowest stage when none passed. Overload stages further up say nothing about
+    the generator.
+    """
+    if not history:
+        return False
+    workers = int(setting(cfg, "max_workers"))
+    best = best_stage(history, cfg)
+    if best is None:
+        judged = [min(history, key=lambda s: s["level"])]
+    else:
+        above = [s for s in history if s["level"] > best["level"]]
+        judged = [best] + ([min(above, key=lambda s: s["level"])] if above else [])
+    return any(generator_lagged(s, model, workers) for s in judged)
 
 
 def next_level(current, growth, cap, integer):
@@ -917,7 +938,7 @@ def capacity_summary(cfg, history, reason, started, finished, confirmed=None, so
         "proposed_acceptance": propose_acceptance(history, capacity) if mode == "baseline" else None,
         "stop_reason": reason, "model": model, "best": best, "confirmed": confirmed, "soak": soak, "spike": spike,
         "acceptance": list(acceptance), "capacity_rps": capacity, "recovered": recovered,
-        "knee_level": knee(history), "client_bound": client_bound(history, model),
+        "knee_level": knee(history), "client_bound": client_bound(history, model, cfg),
         "recommended_rps": round(capacity * SAFE_LOAD_SHARE, 1) if capacity else None, "safe_load_share": SAFE_LOAD_SHARE,
         "parameters": {**{key: setting(cfg, key) for key in DEFAULTS},
                        "soak": block(cfg, "soak", SOAK_DEFAULTS), "spike": block(cfg, "spike", SPIKE_DEFAULTS),
@@ -961,6 +982,13 @@ def limiter_row(status, history, reason, cfg, url):
         else:
             limit = f"{float(setting(cfg, 'max_error_rate')) * 100:g}"
             ok, note = False, f"{held}, tetapi error 5xx dan timeout mencapai {err}% (batas {limit}%).{expected}"
+    elif first and not status["healthy"]:
+        # Some 429, but the service broke down before limiting became dominant: the limit is above its capacity.
+        ok = not status["expected"]
+        note = (f"Rate limiter mulai membalas HTTP 429 pada request ke-{first['request']} pada beban "
+                f"{first['level']:g} {unit}, tetapi layanan sudah gagal lebih dulu (error 5xx dan timeout {err}%) "
+                f"sebelum pembatasan menjadi dominan. Pengujian berhenti karena {REASON_TEXT.get(reason, reason)}. "
+                f"Batas rate limiter berada di atas kapasitas layanan sehingga tidak melindunginya.{expected}")
     else:
         ok = not status["expected"]
         note = (f"Tidak ada HTTP 429 yang dominan sampai beban {top:g} {unit} ({status['requests_sent']} request). "
