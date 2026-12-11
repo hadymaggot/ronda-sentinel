@@ -47,6 +47,48 @@ TXT = {
         "because {reason}.",
         "Die maximale Kapazität lässt sich nicht angeben, da keine Stufe die Fehler- und Latenzgrenzen einhielt. Die "
         "Laststeigerung endete, weil {reason}."),
+    "exec_unconfirmed": (
+        "Kapasitas maksimum tidak terkonfirmasi: pengulangan konfirmasi pada beban {levels} melewati batas error "
+        "atau latency (percobaan terakhir: median error {err}%, p95 {p95} ms). Ramp beban berhenti karena {reason}.",
+        "The maximum capacity is not confirmed: the confirmation runs at a load of {levels} broke the error or latency "
+        "limit (last attempt: median errors {err}%, p95 {p95} ms). The load ramp stopped because {reason}.",
+        "Die maximale Kapazität ist nicht bestätigt: Die Bestätigungsläufe bei einer Last von {levels} überschritten die "
+        "Fehler- oder Latenzgrenze (letzter Versuch: Median Fehler {err} %, p95 {p95} ms). Die Laststeigerung endete, "
+        "weil {reason}."),
+    "exec_partial": ("Kesimpulan: kriteria yang dapat diukur terpenuhi, tetapi sebagian kriteria tidak dapat dinilai; "
+                     "lihat bagian kriteria penerimaan.",
+                     "Conclusion: the measurable criteria are met, but some criteria could not be judged; see the "
+                     "acceptance criteria section.",
+                     "Fazit: Die messbaren Kriterien sind erfüllt, einige Kriterien ließen sich jedoch nicht bewerten; "
+                     "siehe Abschnitt Abnahmekriterien."),
+    "n_unconfirmed": ("tidak terkonfirmasi (lihat konfirmasi kapasitas)", "not confirmed (see the capacity confirmation)",
+                      "nicht bestätigt (siehe Kapazitätsbestätigung)"),
+    "partly_met": ("terpenuhi sebagian, sisanya tidak dapat dinilai", "partly met, the rest could not be judged",
+                   "teilweise erfüllt, der Rest ließ sich nicht bewerten"),
+    "conf_attempt": ("Percobaan {i} pada beban {level}: median {rps} RPS, p95 {p95} ms, error {err}%: {verdict}.",
+                     "Attempt {i} at a load of {level}: median {rps} RPS, p95 {p95} ms, errors {err}%: {verdict}.",
+                     "Versuch {i} bei einer Last von {level}: Median {rps} RPS, p95 {p95} ms, Fehler {err} %: {verdict}."),
+    "conf_pass": ("memenuhi batas", "within the limits", "innerhalb der Grenzen"),
+    "conf_fail": ("melewati batas", "beyond the limits", "jenseits der Grenzen"),
+    "conf_stepdown": ("Bila pengulangan melewati batas error atau latency (median), beban diturunkan ke tahap lolos "
+                      "berikutnya, paling banyak {n} kali; sebelum setiap percobaan, layanan ditunggu sampai kembali "
+                      "menjawab normal.",
+                      "When the repeats break the error or latency limit (median), the load steps down to the next "
+                      "passing stage, at most {n} times; before each attempt the service is given time to answer "
+                      "normally again.",
+                      "Überschreiten die Wiederholungen die Fehler- oder Latenzgrenze (Median), sinkt die Last auf die "
+                      "nächste bestandene Stufe, höchstens {n}-mal; vor jedem Versuch wird gewartet, bis der Dienst "
+                      "wieder normal antwortet."),
+    "conf_unconfirmed": ("Kapasitas maksimum tidak terkonfirmasi: setiap percobaan melewati batas.",
+                         "The maximum capacity is not confirmed: every attempt broke the limits.",
+                         "Die maximale Kapazität ist nicht bestätigt: Jeder Versuch überschritt die Grenzen."),
+    "r_unconfirmed": ("Kapasitas tidak terkonfirmasi: telusuri penyebab error dan latency pada beban tersebut "
+                      "(sumber daya CPU, koneksi database, antrean worker), lalu ulangi pengujian setelah layanan stabil.",
+                      "The capacity is not confirmed: trace the cause of the errors and latency at that load (CPU, "
+                      "database connections, worker queue), then repeat the test once the service is stable.",
+                      "Die Kapazität ist nicht bestätigt: Ermitteln Sie die Ursache der Fehler und Latenz bei dieser Last "
+                      "(CPU, Datenbankverbindungen, Worker-Warteschlange) und wiederholen Sie den Test, sobald der Dienst "
+                      "stabil ist."),
     "exec_pass": ("Kesimpulan: seluruh kriteria penerimaan terpenuhi.", "Conclusion: all acceptance criteria are met.",
                   "Fazit: Alle Abnahmekriterien sind erfüllt."),
     "exec_fail": ("Kesimpulan: sebagian kriteria penerimaan tidak terpenuhi; lihat bagian kriteria penerimaan.",
@@ -81,6 +123,8 @@ TXT = {
     "stop_level": ("{reason} ({level})", "{reason} ({level})", "{reason} ({level})"),
     "src_conf": (" (median {n} pengulangan konfirmasi)", " (median of {n} confirmation runs)",
                  " (Median aus {n} Bestätigungsläufen)"),
+    "src_conf_level": (" (median {n} pengulangan konfirmasi pada {level})", " (median of {n} confirmation runs at {level})",
+                       " (Median aus {n} Bestätigungsläufen bei {level})"),
     "src_ramp": (" (tahap ramp)", " (ramp stage)", " (Steigerungsstufe)"),
     "v_triggered_above": ("terpicu (HTTP 429 {lim}%), tetapi layanan gagal (error {err}%): batas {limit} request/detik di "
                           "atas kapasitas {cap} RPS",
@@ -1243,7 +1287,24 @@ def level_text(data, level):
     return f"{num(level)} {unit(data)}"
 
 
+def unconfirmed(cap):
+    """The confirmation ran and every attempt broke the limits. An older output without the verdict is judged from
+    its recorded runs against the recorded limits (medians), the same rule the load module applies now."""
+    conf = cap.get("confirmed")
+    if not conf:
+        return False
+    if conf.get("ok") is not None:
+        return conf["ok"] is False
+    runs, p = conf.get("runs") or [], cap.get("parameters") or {}
+    if not runs or "max_error_rate" not in p or "max_p95_ms" not in p:
+        return False
+    return (statistics.median(r["error_rate"] for r in runs) > p["max_error_rate"]
+            or statistics.median(r["p95"] for r in runs) > p["max_p95_ms"])
+
+
 def capacity_value(cap):
+    if unconfirmed(cap):
+        return None
     if cap.get("capacity_rps") is not None:
         return cap["capacity_rps"]
     return cap["best"]["rps"] if cap.get("best") else None
@@ -1259,10 +1320,14 @@ def resource_keys(stages):
 
 
 def acceptance_verdict(cap):
-    """True, False, or None when no criterion was set or measurable."""
-    judged = [a["ok"] for a in cap.get("acceptance") or [] if a.get("ok") is not None]
+    """True, False, None when no criterion was set or measurable, or "partial" when every judged criterion is met
+    but some could not be judged."""
+    rows = cap.get("acceptance") or []
+    judged = [a["ok"] for a in rows if a.get("ok") is not None]
     if not judged:
         return None
+    if all(judged) and len(judged) < len(rows):
+        return "partial"
     return all(judged)
 
 
@@ -1437,7 +1502,7 @@ def build_charts(data):
     stages, cap = data["stages"], data["capacity"]
     params = cap["parameters"]
     labels = [num(s["level"]) for s in stages]
-    best = cap.get("best")
+    best = None if unconfirmed(cap) else cap.get("best")
     best_index = next((i for i, s in enumerate(stages) if best and s["level"] == best["level"]), None)
     markers = []
     if best_index is not None:
@@ -1580,16 +1645,21 @@ def stop_detail(data):
     return text
 
 
-def at_capacity(cap):
-    """Latency, errors and Apdex at the maximum capacity, from the same source as the capacity figure: the median of
-    the confirmation runs when they ran, else the best ramp stage. Returns (values, source text) or (None, "")."""
+def at_capacity(cap, data=None):
+    """Latency, errors and Apdex at the maximum capacity, from the same source as the capacity figure: the medians of
+    the confirmation runs when they ran, else the best ramp stage. Returns (values, source text) or (None, "");
+    None as well when the confirmation broke the limits, since there is no confirmed capacity then."""
     conf, best = cap.get("confirmed"), cap.get("best")
+    if unconfirmed(cap):
+        return None, ""
     runs = (conf or {}).get("runs") or []
     if runs and all(k in r for r in runs for k in ("p95", "p99", "error_rate", "apdex")):
         med = statistics.median
         values = {"p95": med(r["p95"] for r in runs), "p99": med(r["p99"] for r in runs),
-                  "error_rate": max(r["error_rate"] for r in runs), "apdex": med(r["apdex"] for r in runs)}
-        return values, tx("src_conf", n=len(runs))
+                  "error_rate": med(r["error_rate"] for r in runs), "apdex": med(r["apdex"] for r in runs)}
+        stepped = len(conf.get("attempts") or []) > 1 and data is not None and conf.get("level") is not None
+        return values, (tx("src_conf_level", n=len(runs), level=level_text(data, conf["level"])) if stepped
+                        else tx("src_conf", n=len(runs)))
     if best:
         return {k: best[k] for k in ("p95", "p99", "error_rate", "apdex")}, tx("src_ramp")
     return None, ""
@@ -1599,14 +1669,25 @@ def executive_lines(data):
     cap = data["capacity"]
     best = cap.get("best")
     value = capacity_value(cap)
-    if best and value is not None:
-        at, src = at_capacity(cap)
+    conf = cap.get("confirmed")
+    if unconfirmed(cap):
+        # An older output has no attempts: its only attempt was at the best stage.
+        attempts = conf.get("attempts") or [{
+            "level": best["level"] if best else None, "median_p95": conf["median_p95"],
+            "median_error_rate": statistics.median(r["error_rate"] for r in conf["runs"])}]
+        last = attempts[-1]
+        levels = ", ".join(level_text(data, a["level"]) for a in attempts if a.get("level") is not None)
+        lines = [tx("exec_unconfirmed", levels=levels or "-", err=f"{last['median_error_rate'] * 100:.1f}",
+                    p95=num(last["median_p95"]), reason=stop_detail(data))]
+    elif best and value is not None:
+        at, src = at_capacity(cap, data)
         lines = [tx("exec_cap", cap=num(value), level=level_text(data, best["level"]), p95=num(at["p95"]),
                     err=f"{at['error_rate'] * 100:.1f}", src=src, reason=stop_detail(data))]
     else:
         lines = [tx("exec_none", reason=stop_detail(data))]
     verdict = acceptance_verdict(cap)
-    lines.append(tx("exec_info") if verdict is None else tx("exec_pass") if verdict else tx("exec_fail"))
+    lines.append(tx("exec_info") if verdict is None else tx("exec_partial") if verdict == "partial"
+                 else tx("exec_pass") if verdict else tx("exec_fail"))
     without = runs_of(data).get("without-allowlist")
     if without:
         lines.append(limiter_line(data, without))
@@ -1621,7 +1702,8 @@ def summary_rows(data):
     verdict = acceptance_verdict(cap)
     p = cap.get("parameters") or {}
     # Every empty cell says why: nothing passed, a limiter answered, the phase was off, or there was no capacity.
-    missing = tx("n_limited") if cap.get("stop_reason") == "limited" else tx("n_unmeasured")
+    missing = (tx("n_unconfirmed") if unconfirmed(cap) else
+               tx("n_limited") if cap.get("stop_reason") == "limited" else tx("n_unmeasured"))
 
     def skipped(enabled):
         if not enabled:
@@ -1629,20 +1711,24 @@ def summary_rows(data):
         return tx("n_no_cap") if value is None else tx("not_run")
 
     one_stage = len(data.get("stages") or []) < 2
-    at, src = at_capacity(cap)
+    at, src = at_capacity(cap, data)
+    gap = missing if unconfirmed(cap) else tx("c_unmeasured")
     rows = [
         (tx("m_cap"), f"{num(value)} RPS" if value is not None else missing),
-        (tx("m_level"), level_text(data, best["level"]) if best else tx("c_unmeasured")),
-        (tx("m_p95"), f"{num(at['p95'])} / {num(at['p99'])} ms{src}" if at else tx("c_unmeasured")),
-        (tx("m_err"), f"{at['error_rate'] * 100:.2f}%{src}" if at else tx("c_unmeasured")),
-        (tx("m_apdex"), f"{at['apdex']:.2f} ({apdex_rating(at['apdex'])}){src}" if at else tx("c_unmeasured")),
+        (tx("m_level"), level_text(data, best["level"]) if best and value is not None else
+         missing if unconfirmed(cap) else tx("c_unmeasured")),
+        (tx("m_p95"), f"{num(at['p95'])} / {num(at['p99'])} ms{src}" if at else gap),
+        (tx("m_err"), f"{at['error_rate'] * 100:.2f}%{src}" if at else gap),
+        (tx("m_apdex"), f"{at['apdex']:.2f} ({apdex_rating(at['apdex'])}){src}" if at else gap),
         (tx("m_stable"), f"{conf['cv'] * 100:.1f}% ({tx('stable') if _stable(cap) else tx('unstable')})"
          if conf else skipped(int(p.get("confirm_runs", 1) or 0) > 0)),
         (tx("m_stop"), stop_detail(data)),
         (tx("m_knee"), level_text(data, cap["knee_level"]) if cap.get("knee_level") else
          tx("n_one_stage") if one_stage else tx("none")),
-        (tx("m_rec"), f"{num(cap['recommended_rps'])} RPS" if cap.get("recommended_rps") else tx("n_no_rec")),
-        (tx("m_acc"), tx("not_set") if verdict is None else tx("met") if verdict else tx("not_met")),
+        (tx("m_rec"), f"{num(cap['recommended_rps'])} RPS" if cap.get("recommended_rps") and not unconfirmed(cap)
+         else tx("n_no_rec")),
+        (tx("m_acc"), tx("not_set") if verdict is None else tx("partly_met") if verdict == "partial"
+         else tx("met") if verdict else tx("not_met")),
         (tx("m_soak"), skipped((p.get("soak") or {}).get("enabled", True)) if not soak else
          tx("stable") if _soak_ok(cap) else tx("degraded")),
         (tx("m_spike"), skipped((p.get("spike") or {}).get("enabled", True)) if not spike else
@@ -1783,7 +1869,8 @@ def proposed_table(data):
 
 def stage_table(data):
     """(header, rows) of the per stage table; the best stage is marked with an asterisk."""
-    best = data["capacity"].get("best")
+    cap = data["capacity"]
+    best = None if unconfirmed(cap) else cap.get("best")
     header = [tx("h_stage"), tx("h_load"), tx("h_req"), "RPS", "mean", "p50", "p90", "p95", "p99", "max",
               tx("h_err"), tx("h_lim"), "Apdex"]
     rows = []
@@ -1797,7 +1884,8 @@ def stage_table(data):
 
 def stage_notes(data):
     """Legend under the stage table; the refinement mark is explained only when such a stage exists."""
-    best = (data.get("capacity") or {}).get("best")
+    cap = data.get("capacity") or {}
+    best = None if unconfirmed(cap) else cap.get("best")
     notes = tx("stage_note" if best or data.get("capacity") is None else "stage_note_plain")
     if any(s.get("refine") for s in data["stages"]):
         notes += " " + tx("stage_refine_note")
@@ -1822,10 +1910,19 @@ def confirm_lines(data):
         if int(p.get("confirm_runs", 1) or 0) <= 0:
             return [tx("conf_off")]
         return [tx("conf_no_cap") if capacity_value(cap) is None else tx("conf_none")]
-    return [tx("conf_text", runs=len(conf["runs"]), median=num(conf["median_rps"]), low=num(conf["min_rps"]),
-               high=num(conf["max_rps"]), cv=f"{conf['cv'] * 100:.1f}",
-               verdict=tx("stable") if _stable(cap) else tx("unstable"),
-               limit=num(cap["parameters"].get("stable_cv", 0.10) * 100))]
+    lines = [tx("conf_text", runs=len(conf["runs"]), median=num(conf["median_rps"]), low=num(conf["min_rps"]),
+                high=num(conf["max_rps"]), cv=f"{conf['cv'] * 100:.1f}",
+                verdict=tx("stable") if _stable(cap) else tx("unstable"),
+                limit=num(cap["parameters"].get("stable_cv", 0.10) * 100))]
+    attempts = conf.get("attempts") or []
+    if attempts:
+        lines.append(tx("conf_stepdown", n=int(cap["parameters"].get("confirm_retries", 2))))
+        lines += [tx("conf_attempt", i=i, level=level_text(data, a["level"]), rps=num(a["median_rps"]),
+                     p95=num(a["median_p95"]), err=f"{a['median_error_rate'] * 100:.1f}",
+                     verdict=tx("conf_pass") if a["ok"] else tx("conf_fail")) for i, a in enumerate(attempts, 1)]
+    if unconfirmed(cap):
+        lines.append(tx("conf_unconfirmed"))
+    return lines
 
 
 def endurance_lines(data):
@@ -1979,7 +2076,7 @@ STOP_RECOMMENDATION = {"errors": "r_errors", "latency": "r_latency", "behind": "
 def recommendation_lines(data):
     cap = data["capacity"]
     lines = []
-    if cap.get("recommended_rps"):
+    if cap.get("recommended_rps") and not unconfirmed(cap):
         lines.append(tx("r_ceiling", rec=num(cap["recommended_rps"]), share=round(cap["safe_load_share"] * 100)))
     lines.append(tx(STOP_RECOMMENDATION.get(cap["stop_reason"], "r_saturation")))
     if cap.get("engagement") == "baseline":
@@ -1988,6 +2085,8 @@ def recommendation_lines(data):
         lines.append(tx("r_topology"))
     if cap.get("client_bound"):
         lines.append(tx("r_client"))
+    if unconfirmed(cap):
+        lines.append(tx("r_unconfirmed"))
     if cap.get("confirmed") and not _stable(cap):
         lines.append(tx("r_unstable"))
     if cap.get("soak") and not _soak_ok(cap):
