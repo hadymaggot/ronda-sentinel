@@ -1010,12 +1010,18 @@ class Runner:
         best = best_stage(self.history, self.cfg)
         if reason not in REFINE_REASONS or steps <= 0 or not best:
             return
+        self.bisect(best["level"], self.history[-1]["level"], progress)
+
+    def bisect(self, low, high, progress=None, recover=None):
+        """`refine_steps` single stages between a passing load `low` and a failing load `high`, kept in the
+        history as refinement stages; `recover` runs before each one. The history ends up ordered by load."""
         seconds, settle = float(setting(self.cfg, "step_seconds")), float(setting(self.cfg, "settle_seconds"))
-        low, high = best["level"], self.history[-1]["level"]
-        for _ in range(steps):
+        for _ in range(int(setting(self.cfg, "refine_steps"))):
             level = refine_level(low, high, self.model != "open")
             if level is None:
                 break
+            if recover:
+                recover()
             stage = self.stage(level, seconds, settle)
             stage["refine"] = True
             self.history.append(stage)
@@ -1027,27 +1033,33 @@ class Runner:
                 high = level
         self.history.sort(key=lambda s: s["level"])
 
-    def confirm(self, best, recover=None):
-        """Repeat the best load; when the repeats break the error or latency limit, step down to the next lower
-        passing stage, at most `confirm_retries` times. `recover` waits until the service answers normally
-        before each attempt, so the overload of the ramp does not spill into the confirmation."""
+    def confirm(self, best, recover=None, progress=None):
+        """Repeat the best load. When the repeats break the error or latency limit, bisect the gap between that load
+        and the next lower passing stage (`refine_steps` single stages), then confirm the highest passing stage below
+        the failed load; at most `confirm_retries` further attempts. `recover` waits until the service answers
+        normally before each attempt and stage, so the overload of the ramp does not spill into the confirmation."""
         runs = int(setting(self.cfg, "confirm_runs"))
         if not best or runs <= 0:
             return None
         seconds, settle = float(setting(self.cfg, "confirm_seconds")), float(setting(self.cfg, "settle_seconds"))
-        lower = sorted({s["level"]: s for s in self.history
-                        if s["level"] < best["level"] and stage_passes(s, self.cfg)}.values(),
-                       key=lambda s: s["level"], reverse=True)
-        attempts, summary = [], None
-        for stage in [best] + lower[:max(0, int(setting(self.cfg, "confirm_retries")))]:
+        retries = max(0, int(setting(self.cfg, "confirm_retries")))
+        attempts, summary, stage = [], None, best
+        while True:
             if recover:
                 recover()
             summary = confirm_summary([self.stage(stage["level"], seconds, settle) for _ in range(runs)])
             summary["level"], summary["ok"] = stage["level"], confirm_passes(summary, self.cfg)
             attempts.append({k: summary[k] for k in ("level", "ok", "median_rps", "median_p95", "median_error_rate",
                                                      "cv")})
-            if summary["ok"]:
+            if summary["ok"] or len(attempts) > retries:
                 break
+            failed = stage["level"]
+            below = [s for s in self.history if s["level"] < failed and stage_passes(s, self.cfg)]
+            if not below:
+                break
+            self.bisect(max(s["level"] for s in below), failed, progress, recover)
+            below = [s for s in self.history if s["level"] < failed and stage_passes(s, self.cfg)]
+            stage = max(below, key=lambda s: s["level"])
         summary["attempts"] = attempts
         return summary
 
@@ -1439,7 +1451,7 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
             measured = None if reason == "limited" else best
             endpoint = (cfg.get("endpoints") or [None])[0]
             recover = (lambda: probe(make_session, base, endpoint, cfg, sender)) if endpoint else None
-            confirmed = runner.confirm(measured, recover)
+            confirmed = runner.confirm(measured, recover, progress)
             if measured is None:
                 level_capacity = None
             elif runner.model == "open":

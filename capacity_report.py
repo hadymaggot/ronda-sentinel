@@ -70,15 +70,18 @@ TXT = {
                      "Versuch {i} bei einer Last von {level}: Median {rps} RPS, p95 {p95} ms, Fehler {err} %: {verdict}."),
     "conf_pass": ("memenuhi batas", "within the limits", "innerhalb der Grenzen"),
     "conf_fail": ("melewati batas", "beyond the limits", "jenseits der Grenzen"),
-    "conf_stepdown": ("Bila pengulangan melewati batas error atau latency (median), beban diturunkan ke tahap lolos "
-                      "berikutnya, paling banyak {n} kali; sebelum setiap percobaan, layanan ditunggu sampai kembali "
-                      "menjawab normal.",
-                      "When the repeats break the error or latency limit (median), the load steps down to the next "
-                      "passing stage, at most {n} times; before each attempt the service is given time to answer "
-                      "normally again.",
-                      "Überschreiten die Wiederholungen die Fehler- oder Latenzgrenze (Median), sinkt die Last auf die "
-                      "nächste bestandene Stufe, höchstens {n}-mal; vor jedem Versuch wird gewartet, bis der Dienst "
-                      "wieder normal antwortet."),
+    "conf_stepdown": ("Bila pengulangan melewati batas error atau latency (median), celah antara beban itu dan tahap "
+                      "lolos di bawahnya dibagi dua dengan tahap tunggal (tanda +), lalu tahap lolos tertinggi di bawah "
+                      "beban yang gagal dikonfirmasi ulang, paling banyak {n} kali; sebelum setiap percobaan dan tahap, "
+                      "layanan ditunggu sampai kembali menjawab normal.",
+                      "When the repeats break the error or latency limit (median), the gap between that load and the "
+                      "passing stage below it is bisected with single stages (marked +), and the highest passing stage "
+                      "below the failed load is confirmed again, at most {n} times; before each attempt and stage the "
+                      "service is given time to answer normally again.",
+                      "Überschreiten die Wiederholungen die Fehler- oder Latenzgrenze (Median), wird die Lücke zwischen "
+                      "dieser Last und der bestandenen Stufe darunter mit Einzelstufen halbiert (Zeichen +) und die "
+                      "höchste bestandene Stufe unterhalb der gescheiterten Last erneut bestätigt, höchstens {n}-mal; "
+                      "vor jedem Versuch und jeder Stufe wird gewartet, bis der Dienst wieder normal antwortet."),
     "conf_unconfirmed": ("Kapasitas maksimum tidak terkonfirmasi: setiap percobaan melewati batas.",
                          "The maximum capacity is not confirmed: every attempt broke the limits.",
                          "Die maximale Kapazität ist nicht bestätigt: Jeder Versuch überschritt die Grenzen."),
@@ -459,6 +462,13 @@ TXT = {
         "The load of the best stage was repeated {runs} times. Median throughput {median} RPS (range {low} to {high}), "
         "coefficient of variation {cv}%: the result is {verdict} against the limit of {limit}%.",
         "Die Last der besten Stufe wurde {runs}-mal wiederholt. Median-Durchsatz {median} RPS (Spanne {low} bis {high}), "
+        "Variationskoeffizient {cv} %: das Ergebnis ist {verdict} gegenüber der Grenze von {limit} %."),
+    "conf_text_level": (
+        "Beban {level} diulang {runs} kali. Median throughput {median} RPS (rentang {low} sampai {high}), koefisien "
+        "variasi {cv}%: hasil {verdict} terhadap batas {limit}%.",
+        "The load of {level} was repeated {runs} times. Median throughput {median} RPS (range {low} to {high}), "
+        "coefficient of variation {cv}%: the result is {verdict} against the limit of {limit}%.",
+        "Die Last von {level} wurde {runs}-mal wiederholt. Median-Durchsatz {median} RPS (Spanne {low} bis {high}), "
         "Variationskoeffizient {cv} %: das Ergebnis ist {verdict} gegenüber der Grenze von {limit} %."),
     "conf_none": ("Konfirmasi tidak dijalankan (`confirm_runs: 0` atau tidak ada tahap yang lolos batas).",
                   "The confirmation was not run (`confirm_runs: 0` or no stage passed the limits).",
@@ -1910,11 +1920,14 @@ def confirm_lines(data):
         if int(p.get("confirm_runs", 1) or 0) <= 0:
             return [tx("conf_off")]
         return [tx("conf_no_cap") if capacity_value(cap) is None else tx("conf_none")]
-    lines = [tx("conf_text", runs=len(conf["runs"]), median=num(conf["median_rps"]), low=num(conf["min_rps"]),
-                high=num(conf["max_rps"]), cv=f"{conf['cv'] * 100:.1f}",
-                verdict=tx("stable") if _stable(cap) else tx("unstable"),
-                limit=num(cap["parameters"].get("stable_cv", 0.10) * 100))]
     attempts = conf.get("attempts") or []
+    values = dict(runs=len(conf["runs"]), median=num(conf["median_rps"]), low=num(conf["min_rps"]),
+                  high=num(conf["max_rps"]), cv=f"{conf['cv'] * 100:.1f}",
+                  verdict=tx("stable") if _stable(cap) else tx("unstable"),
+                  limit=num(cap["parameters"].get("stable_cv", 0.10) * 100))
+    # After a step down the repeats shown are those of the last attempt, not of the best ramp stage.
+    lines = [tx("conf_text_level", level=level_text(data, conf["level"]), **values)
+             if len(attempts) > 1 and conf.get("level") is not None else tx("conf_text", **values)]
     if attempts:
         lines.append(tx("conf_stepdown", n=int(cap["parameters"].get("confirm_retries", 2))))
         lines += [tx("conf_attempt", i=i, level=level_text(data, a["level"]), rps=num(a["median_rps"]),
