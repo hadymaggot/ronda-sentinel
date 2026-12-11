@@ -269,6 +269,22 @@ kb:
       - "If a slider is kept: add noise and distortion to the image, several decoy holes, and varying piece shapes so that template matching fails."
       - "Do not rely on drag-trajectory analysis as the only discriminator; trajectories can be synthesised."
       - "Keep the other layers: rate limiting per IP and per account, progressive lockout, and anomaly detection."
+  captcha-replay:
+    description: "A proof-of-work captcha solution payload that already passed verification is accepted again when resent."
+    impact: "One solution can be exchanged for new captcha tokens repeatedly, so the computational cost at the heart of proof-of-work is paid only once and mass automation becomes cheap again."
+    severity_basis: "High likelihood (resending the same request is enough) x Medium impact (the anti-automation control fails, dampened by rate limiting and lockout when present)."
+    recommendation:
+      - "Record the signatures of used challenges in shared storage (e.g. Redis SET NX) with a TTL until the challenge expires, and reject a second use."
+      - "Give every challenge a short lifetime (expiresAt) covered by the signature."
+      - "Make the verification token single-use, short-lived, and bound to the client."
+  captcha-pow-tamper:
+    description: "The proof-of-work captcha server accepts a challenge whose parameters were changed by the client (e.g. a lowered cost) without verifying them against the server signature."
+    impact: "A client can remove the computational cost of the proof-of-work by lowering the difficulty itself, so the captcha no longer slows automation down."
+    severity_basis: "High likelihood (editing the payload JSON is enough) x Medium impact (the anti-automation control fails, dampened by rate limiting and lockout when present)."
+    recommendation:
+      - "Verify the HMAC signature over every challenge parameter (algorithm, cost, salt, nonce, keyPrefix, expiresAt) before checking the solution."
+      - "Keep the HMAC key on the server only and rotate it if it leaks."
+      - "Use the official ALTCHA library for verification instead of a home-grown implementation."
   captcha-answer-leak:
     description: "The captcha challenge response exposes its answer (the answer key, or the position offset in the SVG/image), so the captcha can be bypassed automatically without solving it."
     impact: "The captcha as an anti-automation control (login brute-force, spam, mass registration) becomes ineffective; bots can bypass it by reading the response."

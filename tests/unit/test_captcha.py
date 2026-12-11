@@ -390,3 +390,103 @@ def test_active_blocks_need_bounty_permission(monkeypatch):
     assert len(rows) == 2 and all(r["skipped"] and "captcha-active" in r["note"] for r in rows)
     monkeypatch.setenv("SAK_SCOPE_JSON", json.dumps({"allow_active": ["captcha-active"]}))
     assert CP.bounty_gate() == ""
+
+
+# --- proof-of-work (ALTCHA) ---
+import hashlib  # noqa: E402
+import struct  # noqa: E402
+
+
+def _pow_v2(counter=5, cost=10, sig="SIG", prefix_len=8, algorithm="PBKDF2/SHA-256"):
+    params = {"algorithm": algorithm, "cost": cost, "keyLength": 32, "nonce": "0a0b0c0d",
+              "salt": "a1b2c3d4", "expiresAt": 1999999999, "keyPrefix": ""}
+    if algorithm.startswith("PBKDF2/"):
+        key = hashlib.pbkdf2_hmac("sha256", bytes.fromhex(params["nonce"]) + struct.pack(">I", counter),
+                                  bytes.fromhex(params["salt"]), cost, 32).hex()
+        params["keyPrefix"] = key[:prefix_len]
+    return {"parameters": params, "signature": sig}
+
+
+def _decode(payload):
+    return json.loads(base64.b64decode(payload))
+
+
+def test_pow_detected_v1_v2_and_not_slider():
+    assert CP.pow_version(_pow_v2()) == 2 and CP.detect_type(_pow_v2())["type"] == "pow"
+    v1 = {"algorithm": "SHA-256", "challenge": "ab", "salt": "s", "signature": "x", "maxnumber": 10}
+    assert CP.pow_version(v1) == 1
+    assert CP.pow_version(_challenge()) is None and CP.pow_version("html") is None
+
+
+def test_solve_pow_v2_finds_counter_like_the_widget():
+    res = CP.solve_pow(_pow_v2(counter=7))
+    sol = _decode(res["payload"])
+    assert res["counter"] == 7 and res["iterations"] == 8
+    assert sol["solution"]["counter"] == 7 and sol["challenge"]["signature"] == "SIG"
+    assert sol["solution"]["derivedKey"].startswith(sol["challenge"]["parameters"]["keyPrefix"])
+
+
+def test_solve_pow_v1_and_unsupported_algorithm():
+    salt = "salt?expires=1"
+    v1 = {"algorithm": "SHA-256", "salt": salt, "signature": "S", "maxnumber": 100,
+          "challenge": hashlib.sha256((salt + "42").encode()).hexdigest()}
+    assert _decode(CP.solve_pow(v1)["payload"])["number"] == 42
+    scrypt = _pow_v2()
+    scrypt["parameters"]["algorithm"] = "SCRYPT"
+    assert "belum didukung" in CP.solve_pow(scrypt)["reason"]
+
+
+def test_analyze_pow_challenge_checks_for_leaked_counter():
+    row = CP.analyze_challenge(_pow_v2())[0]
+    assert row["ok"] is True and "counter rahasia tidak dikirim" in row["note"]
+    leaky = _pow_v2()
+    leaky["parameters"]["counter"] = 5
+    assert CP.analyze_challenge(leaky)[0]["ok"] is False
+
+
+def _pow_server(accept_replay=False, accept_tamper=False):
+    used = set()
+
+    def verify(body):
+        p = _decode(body["payload"])
+        params, sol = p["challenge"]["parameters"], p["solution"]
+        if params["cost"] != 10 and not accept_tamper:          # parameters no longer match the signature
+            return _Resp(422, {"verified": False})
+        key = CP.pow_derive(params, sol["counter"]).hex()
+        if key != sol["derivedKey"] or not key.startswith(params["keyPrefix"]):
+            return _Resp(422, {"verified": False})
+        if p["challenge"]["signature"] in used and not accept_replay:
+            return _Resp(410, {"message": "Tantangan captcha sudah dipakai."})
+        used.add(p["challenge"]["signature"])
+        return _Resp(200, {"data": {"verified": True, "captcha_token": "T"}})
+    return verify
+
+
+def test_run_solve_pow_reports_cost_replay_and_tamper():
+    chs = [_pow_v2(counter=3 + 2 * i, sig=f"S{i}") for i in range(3)]
+    sess = _Sess(chs, _pow_server())
+    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 2}}, "http://t", sess)
+    solve, replay, tamper = rows
+    assert solve["ok"] is True and "2 dari 2" in solve["note"] and solve["pow"]["avg_iterations"] == 5
+    assert replay["kind"] == "captcha-replay" and replay["ok"] is True and replay["status"] == 410
+    assert tamper["kind"] == "captcha-pow-tamper" and tamper["ok"] is True and tamper["status"] == 422
+    assert _decode(sess.sent[-1]["payload"])["challenge"]["parameters"]["cost"] == 1
+
+
+def test_run_solve_pow_flags_replay_and_tamper_when_accepted():
+    chs = [_pow_v2(sig="A"), _pow_v2(sig="B")]
+    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 1}}, "http://t",
+                        _Sess(chs, _pow_server(accept_replay=True, accept_tamper=True)))
+    assert [r["ok"] for r in rows] == [True, False, False]
+    assert "DITERIMA lagi" in rows[1]["note"] and "cost diturunkan" in rows[2]["note"]
+
+
+def test_attempt_limit_is_skipped_for_pow():
+    rows = CP.run_attempt_limit({"base_url": "http://t", "attempt_limit": {}}, "http://t",
+                                _Sess([_pow_v2()], lambda b: 1 / 0))
+    assert rows[0]["skipped"] is True and "proof-of-work" in rows[0]["note"]
+
+
+def test_report_knows_pow_kinds():
+    for kind in ("captcha-replay", "captcha-pow-tamper"):
+        assert kind in RP.KIND_LABEL and RP.cvss_for(kind, "medium")[0] == 5.3

@@ -619,6 +619,40 @@ KB = {
         "references": ["OWASP Automated Threats (OAT-009 CAPTCHA Defeat)", "OWASP ASVS V11.1.4",
                        "CWE-804"],
     },
+    "captcha-replay": {
+        "description": "Payload solusi captcha proof-of-work yang sudah lolos verifikasi diterima "
+                     "lagi saat dikirim ulang.",
+        "impact": "Satu solusi dapat ditukar berulang kali dengan token captcha baru, sehingga biaya "
+                  "komputasi yang menjadi inti proof-of-work hanya dibayar sekali dan otomatisasi "
+                  "massal kembali murah.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood tinggi (cukup mengirim ulang request yang sama) x Impact sedang "
+                          "(kontrol anti-otomatisasi gugur, diredam rate limit dan lockout bila ada).",
+        "recommendation": [
+            "Catat tanda tangan tantangan yang sudah dipakai di penyimpanan bersama (mis. Redis "
+            "SET NX) dengan TTL sampai tantangan kedaluwarsa, lalu tolak pemakaian kedua.",
+            "Beri setiap tantangan masa berlaku pendek (expiresAt) yang ikut ditandatangani.",
+            "Buat token hasil verifikasi sekali pakai, berumur pendek, dan terikat ke klien.",
+        ],
+        "references": ["OWASP ASVS V11.1.4", "OWASP Automated Threats (OAT-009 CAPTCHA Defeat)",
+                       "CWE-294 Authentication Bypass by Capture-replay"],
+    },
+    "captcha-pow-tamper": {
+        "description": "Server captcha proof-of-work menerima tantangan yang parameternya diubah klien "
+                     "(mis. cost diturunkan) tanpa memverifikasinya terhadap tanda tangan server.",
+        "impact": "Klien dapat menghapus biaya komputasi proof-of-work dengan menurunkan sendiri "
+                  "tingkat kesulitannya, sehingga captcha tidak lagi menghambat otomatisasi.",
+        "severity": "Medium",
+        "severity_basis": "Likelihood tinggi (cukup mengubah JSON payload) x Impact sedang (kontrol "
+                          "anti-otomatisasi gugur, diredam rate limit dan lockout bila ada).",
+        "recommendation": [
+            "Verifikasi tanda tangan HMAC atas seluruh parameter tantangan (algoritme, cost, salt, "
+            "nonce, keyPrefix, expiresAt) sebelum memeriksa solusi.",
+            "Simpan kunci HMAC hanya di server dan ganti kunci bila ter-expose.",
+            "Pakai library resmi ALTCHA untuk verifikasi, bukan implementasi sendiri.",
+        ],
+        "references": ["OWASP ASVS V11.1.4", "CWE-345 Insufficient Verification of Data Authenticity"],
+    },
     "captcha-answer-leak": {
         "description": "Response tantangan captcha expose jawabannya (kunci jawaban, atau offset "
                      "posisi pada SVG/gambar), sehingga captcha dapat dilewati secara otomatis "
