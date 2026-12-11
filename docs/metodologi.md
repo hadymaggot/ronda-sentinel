@@ -50,6 +50,8 @@ Label keseluruhan menggabungkan pendekatan yang berjalan, misalnya *Blackbox + G
 
 **Laporan:** `python audit.py report` merangkai `reports/<prefix>-pentest-report-v<N>.html`, `.md`, dan `<prefix>-pentest-slides-v<N>.html`. Perintah `audit.py all` memanggil report secara otomatis di akhir. Hasil uji kapasitas (modul `load`) selalu masuk ke laporan terpisah, `<prefix>-capacity-report-v<N>.html` dan `.md`, bukan ke laporan pentest.
 
+**Alert OWASP ZAP** dilaporkan satu per satu, masing-masing sebagai temuan tersendiri (`zap-<alertRef>`). Severity, *confidence*, deskripsi, solusi, referensi, CWE/WASC, serta tiap *instance* (URL, *parameter*, bukti) diambil langsung dari hasil ZAP, bukan dari teks generik. Teks deskripsi dan solusi tetap dalam bahasa aslinya (bahasa Inggris). Ringkasan eksekutif menyebut setiap alert per severity, termasuk Low dan Info.
+
 Modul lain di `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, serta `recon`. Modul `load` (uji kapasitas) hanya dijalankan eksplisit dengan persetujuan tertulis; tata caranya ada di [panduan uji kapasitas](uji-kapasitas.md).
 
 ## Non-destruktif dan *rollback*

@@ -77,8 +77,6 @@ text:
   : Im geprüften Umfang wurden keine Befunde festgestellt; alle geprüften Kontrollen verhielten sich wie erwartet. Die bestandenen Prüfungen sind im Abschnitt Bestandene Kontrollen als Nachweis der Testabdeckung aufgeführt.
   Critical dan High: Critical und High
   Medium dan Low: Medium und Low
-  ? 'Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam {kinds} jenis alert. Temuan berisiko tertinggi: {top}. Perbaikan disarankan memprioritaskan temuan {priority} terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.'
-  : 'Die Tests ergaben {total} Befundinstanzen ({per}), gruppiert in {kinds} Alert-Typen. Befunde mit dem höchsten Risiko: {top}. Bei der Behebung sollten zuerst die Befunde der Stufen {priority} priorisiert werden. Technische Details, Endpoint-Belege und Empfehlungen stehen im Abschnitt Befunddetails.'
   Rincian Temuan: Befunddetails
   Pemeriksaan yang diuji dan berperilaku benar (bukan temuan) — bukti cakupan uji.: Geprüfte Kontrollen mit korrektem Verhalten (keine Befunde) — Nachweis der Testabdeckung.
   Lampiran: Anhang
@@ -237,3 +235,13 @@ text:
   "Sebelum (baseline)": "Vorher (Baseline)"
   "Sesudah (uji ulang)": "Nachher (Nachtest)"
   "Auditor dapat memverifikasi tanpa akses ke source code dengan mengirim ulang request yang sama ke target dan membandingkan respons-nya dengan kolom sebelum dan sesudah.": "Ein Auditor kann dies ohne Zugriff auf den Source Code prüfen, indem er denselben Request erneut an das Ziel sendet und die Response mit den Spalten Vorher und Nachher vergleicht."
+  "Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam {kinds} jenis alert. Alert per severity: {detail}. Perbaikan disarankan memprioritaskan temuan {priority} terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.": "Die Tests ergaben {total} Befundinstanzen ({per}), gruppiert in {kinds} Alert-Typen. Alerts nach Severity: {detail}. Bei der Behebung sollten zuerst die Befunde der Stufen {priority} priorisiert werden. Technische Details, Endpoint-Belege und Empfehlungen stehen im Abschnitt Befunddetails."
+  "Temuan Info bersifat informasi pendukung, bukan kerentanan langsung; tinjau untuk memastikan tidak ada data yang tidak semestinya exposed.": "Info-Befunde sind unterstützende Informationen, keine direkten Schwachstellen; prüfen Sie sie, um sicherzustellen, dass keine Daten unzulässig offengelegt werden."
+  "False Positive": "False Positive"
+  "Low": "Niedrig"
+  "Confirmed": "Bestätigt"
+  "Informasi tambahan dari ZAP: {info}": "Zusätzliche Informationen von ZAP: {info}"
+  "ZAP mencatat {count} instance; file hasilnya memuat {listed} di antaranya.": "ZAP hat {count} Instanzen erfasst; die Ergebnisdatei enthält {listed} davon."
+  "Dampak mengikuti uraian alert di atas; OWASP ZAP menilai risikonya {risk}. Konfirmasi dampaknya pada konteks aplikasi sebelum menetapkan prioritas perbaikan.": "Die Auswirkung ergibt sich aus der obigen Alert-Beschreibung; OWASP ZAP bewertet das Risiko als {risk}. Bestätigen Sie die Auswirkung im Kontext der Anwendung, bevor Sie die Priorität der Behebung festlegen."
+  "Severity dan confidence diambil langsung dari penilaian OWASP ZAP (risiko {risk}, confidence {confidence}, plugin {plugin}), bukan penilaian manual.": "Severity und Confidence stammen direkt aus der Bewertung von OWASP ZAP (Risiko {risk}, Confidence {confidence}, Plugin {plugin}), nicht aus einer manuellen Bewertung."
+  "OWASP ZAP tidak memberikan solusi untuk alert ini; tinjau referensi di bawah.": "OWASP ZAP nennt für diesen Alert keine Lösung; prüfen Sie die Referenzen unten."

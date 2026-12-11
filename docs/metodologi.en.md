@@ -50,6 +50,8 @@ The overall label joins the approaches that ran, for example *Blackbox + Greybox
 
 **Report:** `python audit.py report` assembles `reports/<prefix>-pentest-report-v<N>.html`, `.md`, and `<prefix>-pentest-slides-v<N>.html`. `audit.py all` calls report automatically at the end. The capacity test (module `load`) always goes into separate reports, `<prefix>-capacity-report-v<N>.html` and `.md`, never into the pentest report.
 
+**OWASP ZAP alerts** are reported one by one, each as a finding of its own (`zap-<alertRef>`). Severity, confidence, description, solution, references, CWE/WASC, and every instance (URL, parameter, evidence) come straight from the ZAP result, not from a generic text. The description and solution keep ZAP's original wording (English). The executive summary names every alert per severity, Low and Info included.
+
 Other modules in `PY_MODULES`: `cookie-flags`, `response-leak`, `openapi-coverage`, `ratelimit`, `session-mgmt`, `captcha`, `jwt`, `ssrf`, `role-escalation`, `bola`, `llm-injection`, plus `recon`. The `load` module (capacity test) runs only explicitly and with written approval; the procedure is in the [capacity test guide](uji-kapasitas.en.md).
 
 ## Non-destructive and rollback

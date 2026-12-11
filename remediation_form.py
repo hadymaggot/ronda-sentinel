@@ -100,8 +100,35 @@ def summarize_alerts(alerts):
     """Plain, JSON-safe summary of grouped alerts (report.group_alerts)."""
     return [{"kind": a["kind"], "name": a["name"], "severity": a["severity"], "modules": a["modules"],
              "instances": [{"module": i["module"], "title": i["title"], "url": i.get("url") or "",
+                            "severity": i.get("severity") or a["severity"],
                             "evidence": _short(i.get("evidence"))}
                            for i in a["instances"]]} for a in alerts]
+
+
+LEGACY_ZAP_KIND = "zap-generic"
+
+
+def split_legacy_zap(base_alerts, now_alerts):
+    """A baseline from before ZAP alerts were reported one by one holds them all under one 'zap-generic'
+    alert whose instance titles are the ZAP alert names. Split it per name, onto the kind the current
+    report gives that alert, so an alert is neither shown as fixed nor as new only because of the split."""
+    now_by_name = {a["name"]: a for a in now_alerts if "zap" in a["modules"]}
+    out = []
+    for alert in base_alerts:
+        if alert["kind"] != LEGACY_ZAP_KIND or alert["modules"] != ["zap"]:
+            out.append(alert)
+            continue
+        split = {}
+        for inst in alert["instances"]:
+            now = now_by_name.get(inst["title"])
+            kind = now["kind"] if now else f"{LEGACY_ZAP_KIND}:{inst['title']}"
+            # The legacy group kept one severity for all its alerts: the current one is exact when known.
+            severity = now["severity"] if now else inst.get("severity") or alert["severity"]
+            entry = split.setdefault(kind, {"kind": kind, "name": inst["title"], "modules": ["zap"], "instances": [],
+                                            "severity": severity})
+            entry["instances"].append(inst)
+        out += list(split.values())
+    return out
 
 
 def _short(value, limit=200):
@@ -242,7 +269,7 @@ def build_rows(d, base, alerts_now, findings, cfg, module_files, version, projec
     """One row per finding kind of the baseline plus the kinds found later (pure apart from file stats
     and reading the listed commits)."""
     now_by_kind = {a["kind"]: a for a in summarize_alerts(alerts_now)}
-    base_alerts = base.get("alerts") if base else []
+    base_alerts = split_legacy_zap(base.get("alerts") if base else [], list(now_by_kind.values()))
     order = [a["kind"] for a in base_alerts] + [k for k in now_by_kind if k not in {a["kind"] for a in base_alerts}]
     base_by_kind = {a["kind"]: a for a in base_alerts}
     per_finding = cfg.get("findings") if isinstance(cfg.get("findings"), dict) else {}

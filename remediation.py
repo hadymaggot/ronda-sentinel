@@ -988,21 +988,6 @@ KB = {
     },
 }
 
-# Map ZAP alert names to a more specific kind when recognized.
-ZAP_KEYWORDS = [
-    ("sql injection", "broken-access"),   # routed to a dedicated injection KB entry when one exists
-    ("cross site scripting", "upload-accepted"),
-    ("xss", "upload-accepted"),
-    ("content security policy", "missing-header"),
-    ("strict-transport", "missing-header"),
-    ("x-frame-options", "missing-header"),
-    ("x-content-type", "missing-header"),
-    ("cookie", "missing-header"),
-    ("tls", "tls-weak"),
-    ("cipher", "tls-weak"),
-]
-
-
 def classify(module: str, title: str) -> str:
     j = (title or "").lower()
     if module == "authz-matrix":
@@ -1106,11 +1091,8 @@ def classify(module: str, title: str) -> str:
         return "vuln-dependency"
     if module == "testssl":
         return "tls-weak"
-    if module == "zap":
-        for kw, kind in ZAP_KEYWORDS:
-            if kw in j:
-                return kind
-        return "zap-generic"
+    # ZAP findings get a kind per alert (zap-<alertRef>) in report.collect, with ZAP's own detail;
+    # anything unrecognized falls back to the generic scanner entry.
     return "zap-generic"
 
 

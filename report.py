@@ -91,6 +91,94 @@ def norm(module, title, status, evidence, passed, override_sev=None, cve=None,
     }
 
 
+ZAP_RISK = {"0": "info", "1": "low", "2": "medium", "3": "high"}
+ZAP_DOCS = "https://www.zaproxy.org/docs/alerts/{ref}/"
+_ZAP_SPLIT_RE = re.compile(r"</p>|<br\s*/?>|\n", re.I)
+
+
+def zap_paragraphs(value):
+    """Plain text paragraphs of a ZAP HTML field ('<p>..</p><p>..</p>'), empty ones dropped."""
+    return [p for p in (plain_text(x) for x in _ZAP_SPLIT_RE.split(str(value or ""))) if p]
+
+
+def _zap_id(value):
+    value = str(value if value is not None else "").strip()
+    return value if value and value not in ("-1", "0") else ""
+
+
+def zap_alert(alert, source):
+    """Fields of one ZAP alert kept on its findings, so the report shows ZAP's own detail per alert."""
+    severity = ZAP_RISK.get(str(alert.get("riskcode", "")).strip())
+    if not severity:
+        word = (str(alert.get("riskdesc") or "info").split(" ")[0] or "info").lower()
+        severity = word if word in SEV_ORDER else "info"
+    plugin = str(alert.get("pluginid") or "").strip()
+    instances = [i for i in alert.get("instances") or [] if isinstance(i, dict)]
+    try:
+        count = int(alert.get("count") or len(instances))
+    except (TypeError, ValueError):
+        count = len(instances)
+    return {
+        "plugin": plugin, "ref": str(alert.get("alertRef") or plugin or "unknown").strip(),
+        "name": plain_text(alert.get("alert") or alert.get("name") or "?"),
+        "severity": severity, "confidence": str(alert.get("confidence", "")).strip(),
+        "description": " ".join(zap_paragraphs(alert.get("desc"))),
+        "otherinfo": " ".join(zap_paragraphs(alert.get("otherinfo"))),
+        "solution": zap_paragraphs(alert.get("solution")),
+        "references": zap_paragraphs(alert.get("reference")),
+        "cwe": _zap_id(alert.get("cweid")), "wasc": _zap_id(alert.get("wascid")),
+        "count": count, "listed": len(instances), "source": source,
+    }
+
+
+def zap_context(inst, meta):
+    """Context column of a ZAP instance: request method and the parameter or header ZAP flagged."""
+    parts = [str(inst.get(k) or "").strip() for k in ("method", "param")]
+    return " · ".join(p for p in parts if p) or meta["name"]
+
+
+def zap_evidence(inst):
+    """Evidence of a ZAP instance: what ZAP matched in the response, its attack, and its note."""
+    parts = []
+    for key, label in (("evidence", ""), ("attack", "attack: "), ("otherinfo", "")):
+        text = plain_text(inst.get(key))
+        if text and label + text not in parts:
+            parts.append(label + text)
+    return " — ".join(parts)
+
+
+def zap_confidence(code):
+    """ZAP confidence code as a report label."""
+    return {"0": T("False Positive"), "1": T("Low"), "2": T("Medium"), "3": T("High"),
+            "4": T("Confirmed")}.get(str(code), T("Medium"))
+
+
+def zap_kb(meta):
+    """Knowledge base entry of one ZAP alert, built from the alert itself rather than a generic text."""
+    description = meta["description"] or meta["name"]
+    if meta["otherinfo"] and meta["otherinfo"] not in description:
+        description += " " + T("Informasi tambahan dari ZAP: {info}").format(info=meta["otherinfo"])
+    if meta["count"] > meta["listed"]:
+        description += " " + T("ZAP mencatat {count} instance; file hasilnya memuat {listed} di antaranya.").format(
+            count=meta["count"], listed=meta["listed"])
+    refs = list(meta["references"])
+    refs.append(ZAP_DOCS.format(ref=meta["ref"]))
+    return {
+        "description": description,
+        "impact": T("Dampak mengikuti uraian alert di atas; OWASP ZAP menilai risikonya {risk}. Konfirmasi "
+                    "dampaknya pada konteks aplikasi sebelum menetapkan prioritas perbaikan.").format(
+                        risk=sev_label(meta["severity"])),
+        "severity": meta["severity"].capitalize(),
+        "severity_basis": T("Severity dan confidence diambil langsung dari penilaian OWASP ZAP (risiko {risk}, "
+                            "confidence {confidence}, plugin {plugin}), bukan penilaian manual.").format(
+                                risk=sev_label(meta["severity"]), confidence=zap_confidence(meta["confidence"]),
+                                plugin=meta["ref"]),
+        "recommendation": meta["solution"] or [T("OWASP ZAP tidak memberikan solusi untuk alert ini; tinjau "
+                                                 "referensi di bawah.")],
+        "references": refs,
+    }
+
+
 # Result file of each kit runner and the module name its findings carry.
 RUNNER_FILES = (("authz.json", "authz-matrix"),
                 ("upload.json", "upload-safety"),
@@ -150,23 +238,28 @@ def collect(d: Path):
                                  kind_hint=hint, url=r.get("url"),
                                  screenshot=r.get("screenshot")))
 
-    # --- OWASP ZAP ---
+    # --- OWASP ZAP: one finding per alert instance, the alert detail taken from ZAP itself ---
+    seen = set()
     for zf in ("zap-baseline.json", "zap-api.json", "zap-full.json"):
         data = load(d / zf)
         if not data:
             continue
         for site in data.get("site", []):
             for alert in site.get("alerts", []):
-                risk = (alert.get("riskdesc", "info").split(" ")[0] or "info").lower()
-                inst = alert.get("instances", [])
-                ev = f"{len(inst)} instance. " + plain_text(alert.get("desc", ""), 300)
-                cwe = alert.get("cweid")
-                uri = inst[0].get("uri") if inst and isinstance(inst[0], dict) else None
-                findings.append(norm("zap", plain_text(alert.get("alert", "?")), None, ev,
-                                     passed=False,
-                                     override_sev=risk if risk in SEV_ORDER else "info",
-                                     cve=[f"CWE-{cwe}"] if cwe and cwe != "-1" else [],
-                                     url=uri))
+                meta = zap_alert(alert, zf)
+                ids = [x for x in (f"CWE-{meta['cwe']}" if meta["cwe"] else "",
+                                   f"WASC-{meta['wasc']}" if meta["wasc"] else "") if x]
+                for inst in [i for i in alert.get("instances") or [] if isinstance(i, dict)] or [{}]:
+                    key = (meta["ref"], inst.get("uri"), inst.get("method"), inst.get("param"),
+                           inst.get("attack"), inst.get("evidence"))
+                    if key in seen:          # the same instance reported by two scans (baseline + full)
+                        continue
+                    seen.add(key)
+                    f = norm("zap", zap_context(inst, meta), None, zap_evidence(inst), passed=False,
+                             override_sev=meta["severity"], cve=ids, kind_hint=f"zap-{meta['ref']}",
+                             url=inst.get("uri"))
+                    f["zap"] = meta
+                    findings.append(f)
 
     # --- dependency CVEs (trivy) ---
     data = load(d / "trivy.json")
@@ -365,10 +458,15 @@ def group_alerts(failed):
             for c in i["cve"]:
                 if c and c not in cve:
                     cve.append(c)
-        name = T(KIND_LABEL[kind]) if kind in KIND_LABEL else (items[0]["title"] if len(items) == 1 else kind)
+        zap = items[0].get("zap")
+        if zap:     # a ZAP alert carries its own name, detail, and confidence
+            name, kb, confidence = zap["name"], zap_kb(zap), zap_confidence(zap["confidence"])
+        else:
+            name = T(KIND_LABEL[kind]) if kind in KIND_LABEL else (items[0]["title"] if len(items) == 1 else kind)
+            kb, confidence = i18n.kb_entry(kind, R.lookup(kind)), _confidence(modules)
         alerts.append({
-            "kind": kind, "name": name, "kb": i18n.kb_entry(kind, R.lookup(kind)), "severity": sev,
-            "confidence": _confidence(modules), "instances": items,
+            "kind": kind, "name": name, "kb": kb, "severity": sev,
+            "confidence": confidence, "instances": items,
             "cve": cve, "modules": sorted(modules),
         })
     alerts.sort(key=lambda a: (SEV_ORDER.get(a["severity"], 9), -len(a["instances"])))
@@ -676,16 +774,26 @@ def exec_summary(alerts, counts):
         return T("Tidak ditemukan temuan pada cakupan yang diuji; seluruh kontrol yang diuji "
                  "berperilaku sesuai harapan. Pemeriksaan yang lolos dirinci pada bagian "
                  "Kontrol yang Lolos sebagai bukti cakupan uji.")
-    per = ", ".join(f"{counts[s]} {s.capitalize()}" for s in
-                    ("critical", "high", "medium", "low", "info") if counts[s])
-    top = "; ".join(a["name"] for a in alerts[:3])
-    priority = (T("Critical dan High") if (counts["critical"] or counts["high"])
-                else T("Medium dan Low"))
-    return T("Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam "
-             "{kinds} jenis alert. Temuan berisiko tertinggi: {top}. Perbaikan "
+    levels = ("critical", "high", "medium", "low", "info")
+    per = ", ".join(f"{counts[s]} {s.capitalize()}" for s in levels if counts[s])
+    # Every alert named under its severity, Low and Info included, so no level is left unexplained.
+    detail = "; ".join(f"{s.capitalize()}: {', '.join(a['name'] for a in alerts if a['severity'] == s)}"
+                       for s in levels if any(a["severity"] == s for a in alerts))
+    if counts["critical"] or counts["high"]:
+        priority = T("Critical dan High")
+    elif counts["medium"]:
+        priority = T("Medium dan Low")
+    else:       # severity names stay as they are in every language, like "Critical dan High"
+        priority = "Low" if counts["low"] else "Info"
+    text = T("Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam "
+             "{kinds} jenis alert. Alert per severity: {detail}. Perbaikan "
              "disarankan memprioritaskan temuan {priority} terlebih dahulu. Rincian teknis, "
              "bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan."
-             ).format(total=total, per=per, kinds=len(alerts), top=top, priority=priority)
+             ).format(total=total, per=per, kinds=len(alerts), detail=detail, priority=priority)
+    if counts["info"]:
+        text += " " + T("Temuan Info bersifat informasi pendukung, bukan kerentanan langsung; tinjau untuk "
+                        "memastikan tidak ada data yang tidak semestinya exposed.")
+    return text
 
 
 def write_md(path, findings, counts, when, cves, capacity=None, scope="pentest", version=None, inventory=None,

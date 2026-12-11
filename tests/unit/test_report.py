@@ -135,9 +135,9 @@ def test_classify_remaining_modules():
     assert R.classify("testssl", "TLS 1.0 aktif") == "tls-weak"
 
 
-def test_classify_zap_keyword_and_fallback():
-    assert R.classify("zap", "Content Security Policy tidak diset") == "missing-header"
-    assert R.classify("zap", "Weak TLS cipher") == "tls-weak"
+def test_classify_zap_falls_back_to_generic():
+    # ZAP findings get their kind per alert in report.collect; a name never maps them onto a kit check.
+    assert R.classify("zap", "Cross Site Scripting (Reflected)") == "zap-generic"
     assert R.classify("zap", "Sesuatu yang tak dikenali") == "zap-generic"
     # An unknown module also falls back to zap-generic, not an error.
     assert R.classify("modul-ngaco", "apa saja") == "zap-generic"
@@ -583,5 +583,5 @@ def test_zap_desc_html_does_not_leak(tmp_path):
     h = (tmp_path / "m.html").read_text(encoding="utf-8")
     for doc in (md, h):
         assert "&lt;p&gt;" not in doc and "<p>Response" not in doc
-        assert "Response tidak melindungi dari ClickJacking." in doc
+        assert "tidak melindungi dari ClickJacking." in doc     # "Response" itself is italicized as a term
     assert "<b>Header</b>" not in md and "Anti-clickjacking *Header* Missing" in md   # terms are italicized in Markdown

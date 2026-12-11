@@ -77,8 +77,6 @@ text:
   : No findings were identified within the tested scope; every tested control behaved as expected. The checks that passed are listed in the Passed Controls section as evidence of test coverage.
   Critical dan High: Critical and High
   Medium dan Low: Medium and Low
-  ? 'Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam {kinds} jenis alert. Temuan berisiko tertinggi: {top}. Perbaikan disarankan memprioritaskan temuan {priority} terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.'
-  : 'Testing identified {total} finding instances ({per}) grouped into {kinds} alert types. Highest risk findings: {top}. Remediation should prioritize the {priority} findings first. Technical details, endpoint evidence, and recommendations are in the Finding Details section.'
   Rincian Temuan: Finding Details
   Pemeriksaan yang diuji dan berperilaku benar (bukan temuan) — bukti cakupan uji.: Checks that were tested and behaved correctly (not findings) — evidence of test coverage.
   Lampiran: Appendix
@@ -237,3 +235,13 @@ text:
   "Sebelum (baseline)": "Before (baseline)"
   "Sesudah (uji ulang)": "After (retest)"
   "Auditor dapat memverifikasi tanpa akses ke source code dengan mengirim ulang request yang sama ke target dan membandingkan respons-nya dengan kolom sebelum dan sesudah.": "An auditor can verify this without access to the source code by sending the same request to the target again and comparing the response with the before and after columns."
+  "Pengujian menemukan {total} instance temuan ({per}) yang tergolong dalam {kinds} jenis alert. Alert per severity: {detail}. Perbaikan disarankan memprioritaskan temuan {priority} terlebih dahulu. Rincian teknis, bukti endpoint, dan rekomendasi tersedia pada bagian Rincian Temuan.": "Testing identified {total} finding instances ({per}) grouped into {kinds} alert types. Alerts by severity: {detail}. Remediation should prioritize the {priority} findings first. Technical details, endpoint evidence, and recommendations are in the Finding Details section."
+  "Temuan Info bersifat informasi pendukung, bukan kerentanan langsung; tinjau untuk memastikan tidak ada data yang tidak semestinya exposed.": "Info findings are supporting information, not direct vulnerabilities; review them to make sure no data is exposed that should not be."
+  "False Positive": "False Positive"
+  "Low": "Low"
+  "Confirmed": "Confirmed"
+  "Informasi tambahan dari ZAP: {info}": "Additional information from ZAP: {info}"
+  "ZAP mencatat {count} instance; file hasilnya memuat {listed} di antaranya.": "ZAP recorded {count} instances; its result file lists {listed} of them."
+  "Dampak mengikuti uraian alert di atas; OWASP ZAP menilai risikonya {risk}. Konfirmasi dampaknya pada konteks aplikasi sebelum menetapkan prioritas perbaikan.": "The impact follows the alert description above; OWASP ZAP rates its risk as {risk}. Confirm the impact in the context of the application before setting the remediation priority."
+  "Severity dan confidence diambil langsung dari penilaian OWASP ZAP (risiko {risk}, confidence {confidence}, plugin {plugin}), bukan penilaian manual.": "Severity and confidence are taken directly from the OWASP ZAP rating (risk {risk}, confidence {confidence}, plugin {plugin}), not from a manual assessment."
+  "OWASP ZAP tidak memberikan solusi untuk alert ini; tinjau referensi di bawah.": "OWASP ZAP gives no solution for this alert; review the references below."
