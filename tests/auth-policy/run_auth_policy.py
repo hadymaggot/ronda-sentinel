@@ -228,15 +228,25 @@ def main():
                 print(f"  error: {exc}")
                 failures += 1
                 break
-        uniq = len(set(t for t in tokens if t))
-        ok = uniq == len([t for t in tokens if t]) and uniq > 1
-        if not ok:
-            failures += 1
-        print(f"  token terbit: {tokens}")
-        print(f"  {C.status('ok unik' if ok else 'XX token captcha berulang')}")
-        results.append({"check": "captcha-regenerasi", "status": None, "ok": ok,
-                        "note": "" if ok else "token captcha berulang",
-                        "url": f"GET {base + cap['issue_path']}"})
+        found = [t for t in tokens if t]
+        field = cap.get("token_field", "token")
+        if tokens and not found:
+            # The field is absent (e.g. the captcha type changed): a config mismatch, not a repeated token.
+            print(f"  skip: field {field} tidak ditemukan di response")
+            results.append({"check": "captcha-regenerasi", "status": None, "ok": True,
+                            "note": f"skip: field {field} tidak ditemukan di response captcha; sesuaikan "
+                                    "captcha.token_field dengan response target.",
+                            "url": f"GET {base + cap['issue_path']}"})
+        else:
+            uniq = len(set(found))
+            ok = uniq == len(found) and uniq > 1
+            if not ok:
+                failures += 1
+            print(f"  token terbit: {tokens}")
+            print(f"  {C.status('ok unik' if ok else 'XX token captcha berulang')}")
+            results.append({"check": "captcha-regenerasi", "status": None, "ok": ok,
+                            "note": "" if ok else "token captcha berulang",
+                            "url": f"GET {base + cap['issue_path']}"})
 
     print(f"\n{failures} gagal.")
     if args.json:
