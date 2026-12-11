@@ -16,7 +16,7 @@ Bagian ini adalah laporan penyelesaian uji kapasitas. Beban dinaikkan bertahap s
 
 ### 1.1 Ringkasan Eksekutif
 
-Sistem yang diuji melayani kapasitas maksimum 118.2 RPS pada beban 120 request/detik dengan latency p95 190 ms dan tingkat error 0.0%. Pengujian berhenti karena sistem tidak lagi menyelesaikan laju yang ditawarkan.
+Sistem yang diuji melayani kapasitas maksimum 118.2 RPS pada beban 120 request/detik dengan latency p95 190 ms dan tingkat error 0.0% (median 3 pengulangan konfirmasi). Ramp beban berhenti karena sistem tidak lagi menyelesaikan laju yang ditawarkan: 139 RPS selesai dari 200 request/detik.
 
 Kesimpulan: sebagian kriteria penerimaan tidak terpenuhi; lihat bagian kriteria penerimaan.
 
@@ -26,11 +26,11 @@ Tidak ada HTTP 429 dominan sampai beban 200 request/detik; rate limiter tidak te
 |---|---|
 | Kapasitas maksimum (throughput terkonfirmasi) | 118.2 RPS |
 | Beban pada kapasitas maksimum | 120 request/detik |
-| Latency p95 / p99 pada kapasitas maksimum | 190 / 266 ms |
-| Tingkat error pada kapasitas maksimum | 0.00% |
-| Apdex pada kapasitas maksimum | 0.97 (Sangat baik) |
+| Latency p95 / p99 pada kapasitas maksimum | 190 / 266 ms (median 3 pengulangan konfirmasi) |
+| Tingkat error pada kapasitas maksimum | 0.00% (median 3 pengulangan konfirmasi) |
+| Apdex pada kapasitas maksimum | 0.97 (Sangat baik) (median 3 pengulangan konfirmasi) |
 | Kestabilan hasil (koefisien variasi) | 0.9% (stabil) |
-| Penyebab pengujian berhenti | sistem tidak lagi menyelesaikan laju yang ditawarkan |
+| Penyebab ramp beban berhenti | sistem tidak lagi menyelesaikan laju yang ditawarkan: 139 RPS selesai dari 200 request/detik |
 | Titik tekuk latency (p95 melewati 2 kali nilai dasar) | 80 request/detik |
 | Batas beban operasional yang disarankan | 82.7 RPS |
 | Kriteria penerimaan | tidak terpenuhi |
@@ -53,7 +53,7 @@ Tidak ada HTTP 429 dominan sampai beban 200 request/detik; rate limiter tidak te
 | Kondisi rate limiter | Dijalankan: allowlist tidak aktif; analisis utama: allowlist tidak aktif |
 | Otorisasi dan jendela waktu | SPK/2026/114 (contoh) ; 2026-11-19 22:00-23:00 WIB (contoh) |
 
-**Pendekatan.** Model beban terbuka (open model): request datang pada laju tetap yang tidak bergantung pada kecepatan server, seperti pengguna nyata di internet. Latency diukur dari waktu mulai yang dijadwalkan, sehingga antrean di sisi server tetap terlihat (bebas coordinated omission). Pemanasan 10 detik (tidak diukur); tiap tahap berlangsung 30 detik dengan 5 detik pertama tidak diukur; beban naik 1.5 kali per tahap. Pengujian berhenti pada batas pertama yang tercapai: error di atas 1%, p95 di atas 3000 ms, sistem tertinggal dari laju yang ditawarkan, throughput mendatar, HTTP 429, atau batas atas beban. Tahap terbaik diulang 3 kali selama 30 detik untuk konfirmasi.
+**Pendekatan.** Model beban terbuka (open model): request datang pada laju tetap yang tidak bergantung pada kecepatan server, seperti pengguna nyata di internet. Latency diukur dari waktu mulai yang dijadwalkan, sehingga antrean di sisi server tetap terlihat (bebas coordinated omission). Pemanasan 10 detik (tidak diukur); tiap tahap berlangsung 30 detik dengan 5 detik pertama tidak diukur; beban naik 1.5 kali per tahap. Ramp beban berhenti pada batas pertama yang tercapai: error di atas 1%, p95 di atas 3000 ms, sistem tertinggal dari laju yang ditawarkan, throughput mendatar, HTTP 429, atau batas atas beban. Tahap terbaik diulang 3 kali selama 30 detik untuk konfirmasi.
 
 ### 1.3 Lingkungan dan Parameter Uji
 

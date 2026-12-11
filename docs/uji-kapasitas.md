@@ -107,13 +107,15 @@ Pentest dan uji kapasitas dapat dijalankan dalam satu perintah, mis. `python aud
 
 ## Menghentikan uji (*abort*)
 
-- Pengujian berhenti otomatis pada batas pertama yang tercapai: *error*, *latency* p95, sistem tertinggal dari laju yang ditawarkan, *throughput* mendatar, HTTP 429, atau batas beban.
+- Ramp beban berhenti otomatis pada batas pertama yang tercapai: *error*, *latency* p95, sistem tertinggal dari laju yang ditawarkan, *throughput* mendatar, HTTP 429, atau batas beban.
 - Tekan Ctrl+C satu kali untuk menghentikan segera. *Request* yang belum berjalan dibatalkan, tahap yang sudah selesai tetap ditulis ke laporan dengan alasan "dihentikan manual", lalu pemulihan layanan diperiksa. Tekan Ctrl+C sekali lagi untuk melewati pemeriksaan pemulihan.
 - Hentikan uji segera bila kontak operasional memintanya atau pemantauan menunjukkan dampak di luar ruang lingkup.
 
 ## Membaca laporan
 
 Bab uji kapasitas berisi: ringkasan eksekutif, tujuan dan pendekatan (termasuk jenis keterlibatan, batas beban yang disepakati, dan topologi), lingkungan dan parameter, kriteria penerimaan (atau usulannya), hasil ramp dengan grafik, konfirmasi kapasitas, soak dan spike, kondisi *rate limiter* dan *allowlist*, pemakaian sumber daya server, rincian per *endpoint*, analisis, rekomendasi, risiko dan keterbatasan, acuan standar, daftar istilah, serta lembar pengesahan. Daftar istilah menjelaskan setiap istilah teknis yang dipakai, seperti *throughput*, persentil, Apdex, *open model*, *coordinated omission*, *headroom*, soak, dan spike.
+
+Nilai *latency*, *error*, dan Apdex pada kapasitas maksimum diambil dari sumber yang sama dengan angka kapasitas: median pengulangan konfirmasi (untuk *error*, nilai tertingginya), atau tahap ramp terbaik bila konfirmasi tidak dijalankan. Laporan menyebutkan sumbernya di samping nilai. Baris penyebab ramp berhenti memuat nilai yang melewati batas, beban saat hal itu terjadi, dan batasnya. Vonis *rate limiter* "terpicu, tetapi layanan gagal" berarti *rate limiter* membalas HTTP 429, tetapi *request* yang diloloskannya masih melebihi kapasitas layanan.
 
 ## Batasan
 

@@ -107,13 +107,15 @@ The pentest and the capacity test can be run in one command, e.g. `python audit.
 
 ## Aborting the test
 
-- The test stops automatically at the first limit it meets: errors, p95 latency, the system falling behind the offered rate, flat throughput, HTTP 429, or the load ceiling.
+- The ramp stops automatically at the first limit it meets: errors, p95 latency, the system falling behind the offered rate, flat throughput, HTTP 429, or the load ceiling.
 - Press Ctrl+C once to stop at once. Requests not started yet are cancelled, the completed stages are still written to the report with the reason "aborted manually", and service recovery is checked. Press Ctrl+C again to skip the recovery check.
 - Stop the test at once when the operations contact asks for it or monitoring shows an impact outside the scope.
 
 ## Reading the report
 
 The capacity test chapter contains: the executive summary, objective and approach (including the engagement type, the agreed load ceiling and the topology), environment and parameters, acceptance criteria (or the proposal), ramp results with charts, capacity confirmation, soak and spike, rate limiter and allowlist conditions, server resource use, per endpoint figures, analysis, recommendations, risks and limitations, references to standards, a glossary and the sign-off sheet. The glossary explains every technical term used, such as throughput, percentile, Apdex, open model, coordinated omission, headroom, soak and spike.
+
+Latency, errors and Apdex at the maximum capacity come from the same source as the capacity figure: the median of the confirmation runs (the highest value for errors), or the best ramp stage when no confirmation ran. The report names the source next to the values. The row on why the ramp stopped gives the value that crossed the limit, the load it happened at and the limit. The rate limiter verdict "triggered, but the service failed" means the rate limiter answered HTTP 429, yet the requests it let through still exceeded the service capacity.
 
 ## Limitations
 
