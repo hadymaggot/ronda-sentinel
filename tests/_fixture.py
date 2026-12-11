@@ -62,6 +62,16 @@ def strong_password():
     return "Kp-" + secrets.token_urlsafe(9) + "7aQ!"
 
 
+def response_reason(r, limit=160):
+    """' (message)' from a JSON error body, so a setup failure names its cause (e.g. a captcha is required)."""
+    try:
+        body = r.json()
+    except Exception:  # noqa: BLE001
+        return ""
+    msg = body.get("message") if isinstance(body, dict) else None
+    return f" ({str(msg).strip()[:limit]})" if msg else ""
+
+
 def admin_session(base, auth_cfg, http=requests.Session):
     """Authenticated admin session (Sanctum or static header). Returns (session, origin)."""
     s = http()
@@ -78,7 +88,7 @@ def admin_session(base, auth_cfg, http=requests.Session):
                           json=login.get("body") or {},
                           headers=_sanctum.auth_headers(s, origin), timeout=20)
             if r.status_code >= 400:
-                raise RuntimeError(f"login admin fixture gagal: HTTP {r.status_code}")
+                raise RuntimeError(f"login admin fixture gagal: HTTP {r.status_code}{response_reason(r)}")
     return s, origin
 
 

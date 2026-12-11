@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -38,6 +39,15 @@ import _color as C  # noqa: E402  (shared ANSI console colors)
 
 ENV_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
 MINUTES_RE = re.compile(r"(\d+)\s*(?:menit|minutes?|min)\b", re.I)
+# A fixed fake identity is remembered by targets that lock unknown identifiers too (a "pseudo lockout" that hides
+# which accounts exist): a later run then compares a fresh account with an identity that is already locked and
+# reports a false enumeration. The default therefore gets a new random part on every run.
+DEFAULT_FAKE_EMAIL = "kit-tidak-ada-{rand}@contoh.example"
+
+
+def fill_rand(obj, token):
+    """Replace {rand} in every string of obj with this run's random token."""
+    return _fixture.render(obj, {"rand": token})
 
 
 def expand(v):
@@ -211,9 +221,11 @@ def _session(cfg):
     return s
 
 
-def run_burst(cfg, base, sess_factory=_session, sleep=time.sleep):
+def run_burst(cfg, base, sess_factory=_session, sleep=time.sleep, token=None):
     rows = []
+    token = token or secrets.token_hex(4)
     for b in cfg.get("burst", []):
+        b = dict(b, body=fill_rand(b.get("body"), token))
         s = sess_factory(cfg)
         origin = b.get("origin")
         hdr = {}
@@ -255,7 +267,7 @@ def run_burst(cfg, base, sess_factory=_session, sleep=time.sleep):
     return rows
 
 
-def run_lockout(cfg, base, reports_dir=None, config_path=None, sleep=time.sleep):
+def run_lockout(cfg, base, reports_dir=None, config_path=None, sleep=time.sleep, token=None):
     lc = cfg.get("lockout") or {}
     if not lc.get("enabled", True) or not cfg.get("fixture"):
         return []
@@ -263,7 +275,7 @@ def run_lockout(cfg, base, reports_dir=None, config_path=None, sleep=time.sleep)
     extra = int(lc.get("extra_attempts", 2))
     delay = float(lc.get("delay_seconds", 0.5))
     wrong = lc.get("wrong_password", "Salah-Salah-1!")
-    fake_email = lc.get("fake_email", "kit-tidak-ada@contoh.example")
+    fake_email = fill_rand(lc.get("fake_email") or DEFAULT_FAKE_EMAIL, token or secrets.token_hex(4))
     url = f"{cfg['fixture']['login'].get('method', 'POST')} {base}{cfg['fixture']['login']['path']}"
     rows = []
     with _fixture.DisposableAccount(base, cfg["fixture"], reports_dir, config_path) as acc:
