@@ -27,9 +27,10 @@ delay_seconds: 0
 #   slider      -> template matching of the piece shape + generated drag trajectory
 #   math        -> the question is computed (no eval)
 #   text-image  -> OCR (pip install pytesseract, plus the Tesseract binary)
-#   pow         -> proof-of-work (ALTCHA v1 SHA, v2 PBKDF2/SHA): the counter is brute forced,
-#                  the cost per solve is reported, then a replay and a lowered-cost challenge
-#                  are sent and both must be refused
+#   pow         -> proof-of-work (ALTCHA v1 SHA, v2 PBKDF2/SHA and SHA): the counter is brute
+#                  forced and the cost per solve is reported; the first accepted payload is
+#                  replayed at once, and each tamper case changes one parameter (cost, keyPrefix)
+#                  under the original signature; every replay and tamper must be refused
 #   third-party -> never attacked, reported as skipped
 # Each challenge gets exactly one answer; the test stops on HTTP 429. A token obtained this
 # way is discarded. Slider and image captchas need: pip install pillow numpy
@@ -57,8 +58,13 @@ delay_seconds: 0
 #   delay_seconds: 7
 #   pow_max_counter: 10000000                   # give up beyond this counter
 #   pow_timeout_seconds: 120
-#   replay: true                                # resend one solved payload, must be refused
-#   tamper: true                                # lower the cost, the signature must be refused
+#   replay: true                                # resend the first accepted payload at once, must be refused
+#   replay_delay_seconds: 1                     # wait before the replay (well below the challenge lifetime)
+#   replay_used_regex: "already used|sudah dipakai"   # refusal text that means "used" (default covers both)
+#   expired_regex: "expired|kedaluwarsa"        # a refusal for expiry is inconclusive, not a pass
+#   tamper: true                                # change one challenge parameter per case, keep the signature
+#   tamper_cases: [cost, key_prefix]            # one fresh challenge per case
+#   pow_tamper_max_prefix: 6                    # the cost case needs a keyPrefix of at most this many hex chars
 
 # Optional: one challenge receives deliberately wrong answers (x far outside the image), and
 # after `max_attempts` failures the server must invalidate it (e.g. HTTP 410/429).

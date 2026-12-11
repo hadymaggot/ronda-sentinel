@@ -21,8 +21,10 @@ Optional dynamic checks (blocks in captcha.yml):
      bot would: a slider by template matching the piece shape against the background plus a
      generated drag trajectory, an arithmetic question by computing it, a text image by OCR
      (pytesseract + Tesseract), a proof-of-work by brute forcing the counter. For
-     proof-of-work the cost per solve is reported, then one solved payload is replayed (it must
-     be refused) and a challenge with a lowered cost is sent (its signature must be refused);
+     proof-of-work the cost per solve is reported, the first accepted payload is replayed at once
+     (it must be refused as used; a refusal for expiry is inconclusive), and each tamper case
+     changes one challenge parameter (cost, keyPrefix) under the original signature (it must be
+     refused);
      `attempt_limit` does not apply to proof-of-work and is skipped. Third-party services are
      never attacked. The hit budget
      (challenges, delay, stop on HTTP 429) comes from the config; a token obtained this way
@@ -606,6 +608,18 @@ def pow_derive(params, counter):
     return key[:length]
 
 
+def _pow_search(params, prefix, max_counter, timeout, clock):
+    """First counter whose derived key starts with `prefix`: (counter, key hex) or None."""
+    start = clock()
+    for counter in range(max_counter):
+        key = pow_derive(params, counter).hex()
+        if key.startswith(prefix):
+            return counter, key
+        if counter % 64 == 0 and clock() - start > timeout:
+            break
+    return None
+
+
 def solve_pow(data, max_counter=10_000_000, timeout=120.0, clock=time.monotonic):
     """Solve one ALTCHA challenge the way the browser widget does.
 
@@ -615,21 +629,17 @@ def solve_pow(data, max_counter=10_000_000, timeout=120.0, clock=time.monotonic)
     start = clock()
     if version == 2:
         params = data["parameters"]
-        prefix = str(params["keyPrefix"]).lower()
         if pow_derive(params, 0) is None:
             return {"reason": f"algoritme {params.get('algorithm')} belum didukung solver kit"}
-        for counter in range(max_counter):
-            key = pow_derive(params, counter).hex()
-            if key.startswith(prefix):
-                seconds = clock() - start
-                payload = {"challenge": data,
-                           "solution": {"counter": counter, "derivedKey": key,
-                                        "time": round(seconds * 1000, 1)}}
-                return {"payload": _b64json(payload), "iterations": counter + 1, "seconds": seconds,
-                        "counter": counter, "derived_key": key}
-            if counter % 64 == 0 and clock() - start > timeout:
-                break
-        return {"reason": "solusi tidak ditemukan dalam batas waktu"}
+        found = _pow_search(params, str(params["keyPrefix"]).lower(), max_counter, timeout, clock)
+        if found is None:
+            return {"reason": "solusi tidak ditemukan dalam batas waktu"}
+        counter, key = found
+        seconds = clock() - start
+        payload = {"challenge": data,
+                   "solution": {"counter": counter, "derivedKey": key, "time": round(seconds * 1000, 1)}}
+        return {"payload": _b64json(payload), "iterations": counter + 1, "seconds": seconds,
+                "counter": counter, "derived_key": key}
     if version == 1:
         import hashlib
         hname = _pow_hash(str(data["algorithm"]))
@@ -650,23 +660,46 @@ def solve_pow(data, max_counter=10_000_000, timeout=120.0, clock=time.monotonic)
     return {"reason": "bukan tantangan proof-of-work yang dikenali"}
 
 
-def tamper_pow(data, cost=1):
-    """Copy of an ALTCHA v2 challenge with a lower `cost`, solved for the lowered cost but sent
-    with the ORIGINAL signature. A server that verifies its own signature must reject it (pure
-    apart from hashing). None for v1 or unsupported algorithms."""
+TAMPER_CASES = ("cost", "key_prefix")
+
+
+def tamper_pow(data, field, cost=1, max_counter=10_000_000, timeout=120.0, clock=time.monotonic, max_prefix=6):
+    """Payload of an ALTCHA v2 challenge with ONE parameter changed by the client, sent with the
+    original signature (and keySignature), so a refusal shows that this parameter is bound to it.
+
+      cost        the cost is lowered and a counter is searched that matches the ORIGINAL keyPrefix
+                  at the lowered cost, as an attacker would do; only for a keyPrefix of at most
+                  `max_prefix` hex characters (a long prefix, e.g. half the key in counter mode, can
+                  not be matched without changing it, which would test two parameters at once)
+      key_prefix  only keyPrefix is replaced by the prefix of counter 0's key at the original cost
+
+    Returns {"payload": ...} or {"reason": text}."""
     if pow_version(data) != 2:
-        return None
+        return {"reason": "hanya didukung untuk tantangan ALTCHA v2"}
     params = dict(data["parameters"])
     if pow_derive(params, 0) is None:
-        return None
-    params["cost"] = cost
-    # Without the server's secret the prefix of a lowered-cost key cannot be recomputed, so the
-    # forged challenge claims counter 0 and carries that key's own prefix.
-    key = pow_derive(params, 0).hex()
-    params["keyPrefix"] = key[:len(str(data["parameters"]["keyPrefix"]))]
-    params.pop("keySignature", None)
+        return {"reason": f"algoritme {params.get('algorithm')} belum didukung solver kit"}
+    prefix = str(params["keyPrefix"]).lower()
+    if field == "cost":
+        if int(params.get("cost", 1)) <= cost:
+            return {"reason": f"cost tantangan sudah {params.get('cost')}, tidak dapat diturunkan"}
+        if len(prefix) > max_prefix:
+            return {"reason": f"keyPrefix {len(prefix)} karakter heksadesimal tidak dapat dicocokkan pada cost "
+                              "yang diturunkan tanpa ikut diubah; keterikatan parameter diuji pada kasus key_prefix"}
+        params["cost"] = cost
+        found = _pow_search(params, prefix, max_counter, timeout, clock)
+        if found is None:
+            return {"reason": "solusi untuk cost yang diturunkan tidak ditemukan dalam batas waktu"}
+        counter, key = found
+    elif field == "key_prefix":
+        counter, key = 0, pow_derive(params, 0).hex()
+        if key.startswith(prefix):
+            counter, key = 1, pow_derive(params, 1).hex()
+        params["keyPrefix"] = key[:len(prefix)]
+    else:
+        return {"reason": f"kasus tamper tidak dikenal: {field}"}
     forged = {**data, "parameters": params}
-    return _b64json({"challenge": forged, "solution": {"counter": 0, "derivedKey": key}})
+    return {"payload": _b64json({"challenge": forged, "solution": {"counter": counter, "derivedKey": key}})}
 
 
 def _b64json(obj):
@@ -679,17 +712,24 @@ def _accepted(resp, success_regex, fail_regex):
             and not re.search(fail_regex, text))
 
 
-def run_solve_pow(cfg, base_url, sess, first, sleep=lambda s: None):
+USED_REGEX = r"already used|sudah dipakai|sudah digunakan|replay|reused|bereits verwendet"
+EXPIRED_REGEX = r"expired|kedaluwarsa|kadaluarsa|kadaluwarsa|abgelaufen"
+
+
+def run_solve_pow(cfg, base_url, sess, first, sleep=lambda s: None, clock=time.monotonic):
     """Solver, replay, and tamper checks for a proof-of-work captcha. `first` is the challenge
-    already fetched by run_solve."""
+    already fetched by run_solve. The replay is sent right after the first accepted payload, so
+    a short challenge lifetime cannot pass for replay protection."""
     sv = cfg.get("solve") if isinstance(cfg.get("solve"), dict) else {}
     ep = sv.get("verify") or {"method": "POST", "path": "/api/captcha/verify"}
-    success_regex = sv.get("success_regex") or r'"verified"\s*:\s*true|"success"\s*:\s*true|captcha_token'
-    fail_regex = sv.get("fail_regex") or r'"verified"\s*:\s*false|"success"\s*:\s*false'
-    url = base_url + ep["path"]
-    method = ep.get("method", "POST")
-    where = f"{method} {url}"
-    template = sv.get("body") or {"payload": "{payload}"}
+    ctx = {"sess": sess, "method": ep.get("method", "POST"), "url": base_url + ep["path"],
+           "template": sv.get("body") or {"payload": "{payload}"},
+           "success": sv.get("success_regex") or r'"verified"\s*:\s*true|"success"\s*:\s*true|captcha_token',
+           "fail": sv.get("fail_regex") or r'"verified"\s*:\s*false|"success"\s*:\s*false',
+           "used": sv.get("replay_used_regex") or USED_REGEX,
+           "expired": sv.get("expired_regex") or EXPIRED_REGEX,
+           "sleep": sleep, "clock": clock}
+    ctx["where"] = f"{ctx['method']} {ctx['url']}"
     budget = int(sv.get("max_challenges", 3))
     delay = float(sv.get("delay_seconds", 7))
     limits = {"max_counter": int(sv.get("pow_max_counter", 10_000_000)),
@@ -698,7 +738,7 @@ def run_solve_pow(cfg, base_url, sess, first, sleep=lambda s: None):
     label = TYPE_LABEL["pow"]
 
     solved = tried = 0
-    costs, first_payload, stopped, data = [], None, "", first
+    costs, replay_row, stopped, data = [], None, "", first
     for i in range(budget):
         if i:
             try:
@@ -708,11 +748,11 @@ def run_solve_pow(cfg, base_url, sess, first, sleep=lambda s: None):
                 break
         res = solve_pow(data, **limits)
         if "payload" not in res:
-            return [{**base, "status": None, "ok": True, "skipped": True, "url": where,
+            return [{**base, "status": None, "ok": True, "skipped": True, "url": ctx["where"],
                      "note": f"skip: jenis captcha terdeteksi {label}; {res['reason']}."}]
         costs.append(res)
         try:
-            r = sess.request(method, url, json=fill(template, {"payload": res["payload"]}), timeout=20)
+            r = _pow_send(ctx, res["payload"])
         except requests.RequestException as exc:
             stopped = f"request gagal: {exc}"
             break
@@ -720,20 +760,21 @@ def run_solve_pow(cfg, base_url, sess, first, sleep=lambda s: None):
             stopped = "HTTP 429 (batas laju), uji dihentikan"
             break
         tried += 1
-        if _accepted(r, success_regex, fail_regex):
+        if _accepted(r, ctx["success"], ctx["fail"]):
             solved += 1
-            first_payload = first_payload or res["payload"]
+            if replay_row is None and sv.get("replay", True):
+                replay_row = _pow_replay(ctx, res["payload"], clock(), float(sv.get("replay_delay_seconds", 1)))
         sleep(delay)
 
     tail = f" Uji berhenti lebih awal: {stopped}." if stopped else ""
     if not costs:
-        return [{**base, "status": None, "ok": True, "skipped": True, "url": where,
+        return [{**base, "status": None, "ok": True, "skipped": True, "url": ctx["where"],
                  "note": f"skip: jenis captcha terdeteksi {label}; tidak ada tantangan yang diproses.{tail}"}]
     avg_it = sum(c["iterations"] for c in costs) / len(costs)
     avg_s = sum(c["seconds"] for c in costs) / len(costs)
     params = first.get("parameters", first)
     algo = f"{params.get('algorithm')}" + (f", cost {params.get('cost')}" if params.get("cost") else "")
-    rows = [{**base, "status": 200 if solved else None, "ok": True, "url": where,
+    rows = [{**base, "status": 200 if solved else None, "ok": True, "url": ctx["where"],
              "pow": {"algorithm": algo, "avg_iterations": round(avg_it), "avg_seconds": round(avg_s, 3)},
              "note": (f"Jenis captcha terdeteksi: {label} ({algo}). Solver kit lolos {solved} dari {tried} "
                       f"tantangan; sesuai rancangan, proof-of-work tidak membedakan manusia dari bot, "
@@ -742,62 +783,108 @@ def run_solve_pow(cfg, base_url, sess, first, sleep=lambda s: None):
                       f"Perlindungan utamanya tetap rate limit dan lockout.{tail}")}]
 
     if sv.get("replay", True):
-        rows.append(_pow_replay(sess, method, url, template, first_payload, success_regex, fail_regex,
-                                where, sleep, delay))
+        rows.append(replay_row or {"check": "payload proof-of-work tidak dapat dipakai ulang",
+                                   "kind": "captcha-replay", "url": ctx["where"], "status": None, "ok": True,
+                                   "skipped": True,
+                                   "note": "skip: tidak ada payload yang lolos verifikasi untuk diuji ulang."})
     if sv.get("tamper", True):
-        rows.append(_pow_tamper(cfg, sess, method, url, template, success_regex, fail_regex, where, sleep))
+        cases = [c for c in (sv.get("tamper_cases") or TAMPER_CASES) if c in TAMPER_CASES]
+        for n, field in enumerate(cases):
+            if stopped.startswith("HTTP 429"):
+                # The test stops on HTTP 429: no further challenge is fetched.
+                rows.append({"check": f"parameter tantangan proof-of-work tidak dapat dimanipulasi ({field})",
+                             "kind": "captcha-pow-tamper", "url": ctx["where"], "tamper": field, "status": 429,
+                             "ok": True, "skipped": True,
+                             "note": "skip: HTTP 429 (batas laju) sebelum tantangan palsu dikirim."})
+                continue
+            if field == "cost" and pow_version(first) == 2:
+                # The first challenge already shows the prefix length: skip without spending a hit.
+                pre = tamper_pow(first, "cost", max_counter=0, max_prefix=int(sv.get("pow_tamper_max_prefix", 6)))
+                if "payload" not in pre and "keyPrefix" in pre["reason"]:
+                    rows.append({"check": f"parameter tantangan proof-of-work tidak dapat dimanipulasi ({field})",
+                                 "kind": "captcha-pow-tamper", "url": ctx["where"], "tamper": field,
+                                 "status": None, "ok": True, "skipped": True, "note": f"skip: {pre['reason']}."})
+                    continue
+            if n or solved:
+                sleep(delay)
+            rows.append(_pow_tamper(cfg, ctx, field, limits))
     return rows
 
 
-def _pow_replay(sess, method, url, template, payload, success_regex, fail_regex, where, sleep, delay):
+def cfg_solve(cfg):
+    return cfg.get("solve") if isinstance(cfg.get("solve"), dict) else {}
+
+
+def _pow_send(ctx, payload):
+    return ctx["sess"].request(ctx["method"], ctx["url"], json=fill(ctx["template"], {"payload": payload}),
+                               timeout=20)
+
+
+def _pow_replay(ctx, payload, accepted_at, wait):
+    """Resend a payload that was just accepted; tell 'already used' apart from 'expired'."""
     base = {"check": "payload proof-of-work tidak dapat dipakai ulang", "kind": "captcha-replay",
-            "url": where}
-    if payload is None:
-        return {**base, "status": None, "ok": True, "skipped": True,
-                "note": "skip: tidak ada payload yang lolos verifikasi untuk diuji ulang."}
-    sleep(delay)
+            "url": ctx["where"]}
+    ctx["sleep"](wait)
     try:
-        r = sess.request(method, url, json=fill(template, {"payload": payload}), timeout=20)
+        r = _pow_send(ctx, payload)
     except requests.RequestException as exc:
         return {**base, "status": None, "ok": True, "skipped": True, "note": f"skip: request gagal: {exc}"}
+    after = f"{max(0.0, ctx['clock']() - accepted_at):.0f}"
     if r.status_code == 429:
         return {**base, "status": 429, "ok": True, "skipped": True,
                 "note": "skip: HTTP 429 (batas laju) sebelum payload dikirim ulang."}
-    if _accepted(r, success_regex, fail_regex):
+    if _accepted(r, ctx["success"], ctx["fail"]):
         return {**base, "status": r.status_code, "ok": False,
-                "note": "Payload yang sudah lolos verifikasi DITERIMA lagi saat dikirim ulang: satu "
-                        "solusi dapat ditukar berulang kali dengan token captcha baru, sehingga biaya "
-                        "proof-of-work hanya dibayar sekali."}
+                "note": f"Payload yang sudah lolos verifikasi DITERIMA lagi saat dikirim ulang {after} detik "
+                        "kemudian: satu solusi dapat ditukar berulang kali dengan token captcha baru, sehingga "
+                        "biaya proof-of-work hanya dibayar sekali."}
+    text = _body_text(r)
+    if re.search(ctx["used"], text, re.I):
+        return {**base, "status": r.status_code, "ok": True,
+                "note": f"Payload yang sama ditolak sebagai sudah dipakai saat dikirim ulang {after} detik "
+                        f"kemudian (HTTP {r.status_code})."}
+    if re.search(ctx["expired"], text, re.I):
+        return {**base, "status": r.status_code, "ok": True, "skipped": True,
+                "note": f"skip: payload yang dikirim ulang {after} detik kemudian ditolak karena tantangan "
+                        f"kedaluwarsa (HTTP {r.status_code}), bukan karena perlindungan replay; hasil tidak "
+                        "dapat disimpulkan."}
     return {**base, "status": r.status_code, "ok": True,
-            "note": f"Payload yang sama ditolak saat dikirim ulang (HTTP {r.status_code})."}
+            "note": f"Payload yang sama ditolak saat dikirim ulang {after} detik kemudian (HTTP "
+                    f"{r.status_code}); alasan penolakan tidak terbaca dari response."}
 
 
-def _pow_tamper(cfg, sess, method, url, template, success_regex, fail_regex, where, sleep):
-    base = {"check": "parameter tantangan proof-of-work tidak dapat dimanipulasi",
-            "kind": "captcha-pow-tamper", "url": where}
+TAMPER_TEXT = {
+    "cost": ("cost diturunkan ke 1; keyPrefix dan keySignature asli",
+             "biaya proof-of-work dapat dihapus"),
+    "key_prefix": ("keyPrefix diganti; cost dan keySignature asli",
+                   "klien dapat memilih sendiri solusi yang berlaku"),
+}
+
+
+def _pow_tamper(cfg, ctx, field, limits):
+    what, effect = TAMPER_TEXT[field]
+    base = {"check": f"parameter tantangan proof-of-work tidak dapat dimanipulasi ({field})",
+            "kind": "captcha-pow-tamper", "url": ctx["where"], "tamper": field}
     try:
-        data, _ = fetch(cfg, sess, sleep)
+        data, _ = fetch(cfg, ctx["sess"], ctx["sleep"])
     except RuntimeError as exc:
         return {**base, "status": None, "ok": True, "skipped": True, "note": f"skip: {exc}"}
-    forged = tamper_pow(data)
-    if forged is None:
-        return {**base, "status": None, "ok": True, "skipped": True,
-                "note": "skip: hanya didukung untuk tantangan ALTCHA v2 dengan algoritme PBKDF2/SHA."}
+    forged = tamper_pow(data, field, max_prefix=int(cfg_solve(cfg).get("pow_tamper_max_prefix", 6)), **limits)
+    if "payload" not in forged:
+        return {**base, "status": None, "ok": True, "skipped": True, "note": f"skip: {forged['reason']}."}
     try:
-        r = sess.request(method, url, json=fill(template, {"payload": forged}), timeout=20)
+        r = _pow_send(ctx, forged["payload"])
     except requests.RequestException as exc:
         return {**base, "status": None, "ok": True, "skipped": True, "note": f"skip: request gagal: {exc}"}
     if r.status_code == 429:
         return {**base, "status": 429, "ok": True, "skipped": True,
                 "note": "skip: HTTP 429 (batas laju) sebelum tantangan palsu dikirim."}
-    if _accepted(r, success_regex, fail_regex):
+    if _accepted(r, ctx["success"], ctx["fail"]):
         return {**base, "status": r.status_code, "ok": False,
-                "note": "Tantangan yang parameternya diubah klien (cost diturunkan ke 1, keyPrefix "
-                        "disesuaikan) DITERIMA dengan tanda tangan aslinya: server tidak memverifikasi "
-                        "parameter terhadap tanda tangannya sendiri, sehingga biaya proof-of-work "
-                        "dapat dihapus."}
+                "note": f"Tantangan yang diubah klien ({what}) DITERIMA dengan tanda tangan aslinya: parameter "
+                        f"ini tidak terikat tanda tangan server, sehingga {effect}."}
     return {**base, "status": r.status_code, "ok": True,
-            "note": f"Tantangan dengan cost diturunkan ke 1 ditolak (HTTP {r.status_code}): parameter "
+            "note": f"Tantangan yang diubah klien ({what}) ditolak (HTTP {r.status_code}): parameter ini "
                     "terikat tanda tangan server."}
 
 

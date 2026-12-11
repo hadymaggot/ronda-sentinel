@@ -444,41 +444,123 @@ def test_analyze_pow_challenge_checks_for_leaked_counter():
     assert CP.analyze_challenge(leaky)[0]["ok"] is False
 
 
-def _pow_server(accept_replay=False, accept_tamper=False):
+def _pow_server(replay="used"):
+    """Fake ALTCHA server behind the signature check of `_signing`: checks the key, and answers a second
+    use with 'already used', 'expired', or acceptance (replay=None)."""
     used = set()
 
     def verify(body):
         p = _decode(body["payload"])
-        params, sol = p["challenge"]["parameters"], p["solution"]
-        if params["cost"] != 10 and not accept_tamper:          # parameters no longer match the signature
-            return _Resp(422, {"verified": False})
+        params, sol, sig = p["challenge"]["parameters"], p["solution"], p["challenge"]["signature"]
         key = CP.pow_derive(params, sol["counter"]).hex()
         if key != sol["derivedKey"] or not key.startswith(params["keyPrefix"]):
-            return _Resp(422, {"verified": False})
-        if p["challenge"]["signature"] in used and not accept_replay:
-            return _Resp(410, {"message": "Tantangan captcha sudah dipakai."})
-        used.add(p["challenge"]["signature"])
+            return _Resp(422, {"message": "Verifikasi captcha gagal."})
+        if sig in used and replay:
+            text = "Captcha sudah dipakai. Silakan muat ulang." if replay == "used" else "Captcha kedaluwarsa."
+            return _Resp(410, {"message": text})
+        used.add(sig)
         return _Resp(200, {"data": {"verified": True, "captcha_token": "T"}})
     return verify
 
 
-def test_run_solve_pow_reports_cost_replay_and_tamper():
-    chs = [_pow_v2(counter=3 + 2 * i, sig=f"S{i}") for i in range(3)]
-    sess = _Sess(chs, _pow_server())
-    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 2}}, "http://t", sess)
-    solve, replay, tamper = rows
+def _pow_challenges(solves, tampers=2, tamper_prefix=2):
+    chs = [_pow_v2(counter=3 + 2 * i, sig=f"S{i}") for i in range(solves)]
+    return chs + [_pow_v2(sig=f"T{i}", prefix_len=tamper_prefix) for i in range(tampers)]
+
+
+def test_run_solve_pow_reports_cost_replay_and_one_row_per_tamper_case():
+    chs = _pow_challenges(2)
+    sess = _Sess(chs, _signing(_pow_server(), chs))
+    sv = {"max_challenges": 2, "pow_tamper_max_prefix": 8}
+    rows = CP.run_solve({"base_url": "http://t", "solve": sv}, "http://t", sess)
+    solve, replay, cost, prefix = rows
     assert solve["ok"] is True and "2 dari 2" in solve["note"] and solve["pow"]["avg_iterations"] == 5
     assert replay["kind"] == "captcha-replay" and replay["ok"] is True and replay["status"] == 410
-    assert tamper["kind"] == "captcha-pow-tamper" and tamper["ok"] is True and tamper["status"] == 422
-    assert _decode(sess.sent[-1]["payload"])["challenge"]["parameters"]["cost"] == 1
+    assert "sudah dipakai" in replay["note"] and not replay.get("skipped")
+    assert [cost["tamper"], prefix["tamper"]] == ["cost", "key_prefix"]
+    assert all(r["kind"] == "captcha-pow-tamper" and r["ok"] is True and r["status"] == 422 for r in (cost, prefix))
+    # The replay goes out right after the first acceptance, before the second solve.
+    first = sess.sent[0]["payload"]
+    assert sess.sent[1]["payload"] == first and sess.sent[2]["payload"] != first
+    forged = [_decode(b["payload"])["challenge"]["parameters"] for b in sess.sent[-2:]]
+    assert forged[0]["cost"] == 1 and forged[0]["keyPrefix"] == chs[2]["parameters"]["keyPrefix"]
+    assert forged[1]["cost"] == 10 and forged[1]["keyPrefix"] != chs[3]["parameters"]["keyPrefix"]
 
 
-def test_run_solve_pow_flags_replay_and_tamper_when_accepted():
-    chs = [_pow_v2(sig="A"), _pow_v2(sig="B")]
-    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 1}}, "http://t",
-                        _Sess(chs, _pow_server(accept_replay=True, accept_tamper=True)))
-    assert [r["ok"] for r in rows] == [True, False, False]
-    assert "DITERIMA lagi" in rows[1]["note"] and "cost diturunkan" in rows[2]["note"]
+def _signing(server, chs, bound=("cost", "keyPrefix")):
+    """Signature check of the fake server: a change to a `bound` parameter of an issued challenge is refused."""
+    originals = {c["signature"]: dict(c["parameters"]) for c in chs}
+
+    def verify(body):
+        p = _decode(body["payload"])
+        params, orig = p["challenge"]["parameters"], originals[p["challenge"]["signature"]]
+        if any(params.get(f) != orig.get(f) for f in bound):
+            return _Resp(422, {"message": "Verifikasi captcha gagal."})
+        return server(body)
+    return verify
+
+
+def test_unbound_parameters_are_findings_per_case():
+    chs = _pow_challenges(1)
+    verify = _signing(_pow_server(replay=None), chs, bound=("keyPrefix",))   # the cost is not signed
+    sv = {"max_challenges": 1, "pow_tamper_max_prefix": 8}
+    rows = CP.run_solve({"base_url": "http://t", "solve": sv}, "http://t", _Sess(chs, verify))
+    assert [r["ok"] for r in rows] == [True, False, False, True]
+    assert "DITERIMA lagi" in rows[1]["note"]
+    assert rows[2]["tamper"] == "cost" and "biaya proof-of-work dapat dihapus" in rows[2]["note"]
+    assert rows[3]["tamper"] == "key_prefix" and "terikat tanda tangan server" in rows[3]["note"]
+
+
+def test_a_replay_refused_as_expired_is_inconclusive():
+    chs = _pow_challenges(1, tampers=0)
+    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 1, "tamper": False}}, "http://t",
+                        _Sess(chs, _signing(_pow_server(replay="expired"), chs)))
+    assert rows[1]["skipped"] is True and "kedaluwarsa" in rows[1]["note"]
+
+
+def test_a_long_key_prefix_skips_the_cost_case_without_a_fetch():
+    chs = [_pow_v2(prefix_len=32, sig="L0"), _pow_v2(prefix_len=32, sig="L1")]
+    sess = _Sess(chs, _signing(_pow_server(), chs))
+    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 1}}, "http://t", sess)
+    cost, prefix = rows[2], rows[3]
+    assert cost["skipped"] and "keyPrefix 32" in cost["note"] and prefix["status"] == 422
+    assert sess.challenges == []                          # one fetch for the solve, one for key_prefix
+
+
+def test_http_429_during_the_solve_stops_the_tamper_cases_too():
+    sess = _Sess([_pow_v2(), _pow_v2(sig="X")], lambda b: _Resp(429, {}))
+    rows = CP.run_solve({"base_url": "http://t", "solve": {"max_challenges": 2, "replay": False}}, "http://t", sess)
+    assert [r.get("skipped") for r in rows[1:]] == [True, True] and len(sess.sent) == 1
+    assert len(sess.challenges) == 1                      # no challenge fetched after the 429
+
+
+def test_cost_case_needs_a_short_key_prefix():
+    long = _pow_v2(prefix_len=32)
+    assert "keyPrefix 32" in CP.tamper_pow(long, "cost")["reason"]
+    forged = _decode(CP.tamper_pow(long, "key_prefix")["payload"])
+    assert forged["challenge"]["parameters"]["cost"] == 10
+    assert forged["challenge"]["parameters"]["keyPrefix"] != long["parameters"]["keyPrefix"]
+    assert forged["challenge"]["signature"] == "SIG"
+
+
+# Reference vectors: solved with the official ALTCHA 3.9.0 worker code (dist/workers/sha.js, pbkdf2.js).
+ALTCHA_VECTORS = [
+    ({"algorithm": "SHA-256", "cost": 3, "keyLength": 32, "nonce": "0a0b0c0d0e0f", "salt": "a1b2c3d4",
+      "keyPrefix": "00"}, 878, "0076057b9d348ab2f16d754159401d744ca92a4f67e3188a0f1dcc9102b8426c"),
+    ({"algorithm": "SHA-512", "cost": 2, "keyLength": 32, "nonce": "01020304", "salt": "deadbeef",
+      "keyPrefix": "0f"}, 85, "0f3372d150a05c5a2895fcfca34857d2be7227a79f680478438640e00873e1e5"),
+    ({"algorithm": "PBKDF2/SHA-256", "cost": 50, "keyLength": 32, "nonce": "0a0b0c0d", "salt": "a1b2c3d4",
+      "keyPrefix": "ab"}, 69, "ab017735884129ed6cb760cd1c27459a70e1fea641c2483d8b0c2ca5ceb9492a"),
+    ({"algorithm": "PBKDF2/SHA-384", "cost": 20, "keyLength": 16, "nonce": "cafe", "salt": "beef",
+      "keyPrefix": "1"}, 12, "1f207f41463bd3e93bd6def9e9fa75a6"),
+]
+
+
+def test_solver_matches_the_official_altcha_vectors():
+    for params, counter, key in ALTCHA_VECTORS:
+        assert CP.pow_derive(params, counter).hex() == key
+        res = CP.solve_pow({"parameters": params, "signature": "S"})
+        assert (res["counter"], res["derived_key"]) == (counter, key)
 
 
 def test_attempt_limit_is_skipped_for_pow():
