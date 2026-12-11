@@ -163,7 +163,7 @@ python audit.py all
 | `openapi-coverage` | Operasi yang dideklarasikan terlindungi tetapi terbuka tanpa *login* | Target hidup, config |
 | `ratelimit` | *Rate limit*, *lockout* akun, enumerasi akun; memakai akun uji sekali pakai | Target hidup, config |
 | `session-mgmt` | Pencabutan *session* saat *logout* dan ganti *password*; akun uji sekali pakai | Target hidup, config |
-| `captcha` | Deteksi jenis captcha, kebocoran jawaban di *response*; opsional uji *solver* otomatis (`solve`), batas percobaan (`attempt_limit`), dan penegakan di sisi server (`enforcement`) | Target hidup, config |
+| `captcha` | Deteksi jenis captcha, kebocoran jawaban di *response*; opsional uji *solver* otomatis (`solve`; untuk *proof-of-work* juga *replay* dan manipulasi parameter tantangan), batas percobaan (`attempt_limit`), dan penegakan di sisi server (`enforcement`) | Target hidup, config |
 | `jwt` | Kelemahan JWT: alg none, exp hilang, *secret* lemah, *token* palsu | Target hidup, config |
 | `ssrf` | SSRF melalui listener canary lokal | Target hidup, config |
 | `role-escalation` | Pemberian *role* di atas kewenangan aktor melalui pembuatan dan perubahan akun; akun uji dihapus | Target hidup, config |

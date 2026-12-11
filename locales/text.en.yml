@@ -43,6 +43,8 @@ text:
   Captcha tidak ditegakkan di sisi server: Captcha not enforced on the server side
   Tantangan captcha tanpa batas percobaan: Captcha challenge without an attempt limit
   Captcha dapat dipecahkan otomatis: Captcha can be solved automatically
+  Payload captcha proof-of-work dapat dipakai ulang: Proof-of-work captcha payload can be replayed
+  Parameter tantangan proof-of-work dapat dimanipulasi klien: Proof-of-work challenge parameters can be tampered with by the client
   Session lain tidak dicabut setelah ganti password: Other sessions are not revoked after a password change
   Logout tidak mencabut session di server: Logout does not revoke the session on the server
   Password lama masih diterima setelah penggantian: Old password still accepted after the change

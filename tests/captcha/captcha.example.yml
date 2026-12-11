@@ -1,7 +1,8 @@
 # Copy to captcha.yml.
 # Static part (always): fetches challenges, detects the captcha type automatically (slider
-# puzzle, arithmetic question, text image, or a third-party service such as reCAPTCHA,
-# hCaptcha, or Turnstile), and checks whether the response already leaks the answer.
+# puzzle, arithmetic question, text image, proof-of-work such as ALTCHA, or a third-party
+# service such as reCAPTCHA, hCaptcha, or Turnstile), and checks whether the response already
+# leaks the answer.
 # Optional active parts below: `solve`, `attempt_limit`, `enforcement`. In bug bounty mode
 # they run only when "captcha-active" is listed in bounty.allow_active.
 base_url: "${TARGET_BASE_URL}"
@@ -26,6 +27,9 @@ delay_seconds: 0
 #   slider      -> template matching of the piece shape + generated drag trajectory
 #   math        -> the question is computed (no eval)
 #   text-image  -> OCR (pip install pytesseract, plus the Tesseract binary)
+#   pow         -> proof-of-work (ALTCHA v1 SHA, v2 PBKDF2/SHA): the counter is brute forced,
+#                  the cost per solve is reported, then a replay and a lowered-cost challenge
+#                  are sent and both must be refused
 #   third-party -> never attacked, reported as skipped
 # Each challenge gets exactly one answer; the test stops on HTTP 429. A token obtained this
 # way is discarded. Slider and image captchas need: pip install pillow numpy
@@ -44,9 +48,21 @@ delay_seconds: 0
 #   max_challenges: 10                          # hit budget
 #   think_seconds: 1.5
 #   delay_seconds: 9                            # keep below the challenge endpoint rate limit
+#
+# Proof-of-work (ALTCHA): the payload is the base64 JSON the widget would submit.
+# solve:
+#   verify: { method: POST, path: "/api/captcha/verify" }
+#   body: { payload: "{payload}" }              # default
+#   max_challenges: 3                           # each solve costs CPU, keep the budget small
+#   delay_seconds: 7
+#   pow_max_counter: 10000000                   # give up beyond this counter
+#   pow_timeout_seconds: 120
+#   replay: true                                # resend one solved payload, must be refused
+#   tamper: true                                # lower the cost, the signature must be refused
 
 # Optional: one challenge receives deliberately wrong answers (x far outside the image), and
 # after `max_attempts` failures the server must invalidate it (e.g. HTTP 410/429).
+# Not applicable to proof-of-work captchas (skipped automatically).
 # attempt_limit:
 #   key_path: "captcha_key"                     # challenge key inside data_path
 #   verify: { method: POST, path: "/api/captcha/verify" }

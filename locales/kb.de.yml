@@ -269,6 +269,22 @@ kb:
       - "Falls ein Slider beibehalten wird: Fügen Sie dem Bild Rauschen und Verzerrung, mehrere Köder-Aussparungen und wechselnde Teilformen hinzu, damit Template Matching scheitert."
       - "Verlassen Sie sich nicht allein auf die Analyse der Ziehbewegung; Bewegungen lassen sich synthetisieren."
       - "Behalten Sie weitere Schutzschichten bei: Rate Limiting pro IP und pro Konto, schrittweise Sperre und Anomalieerkennung."
+  captcha-replay:
+    description: "Eine bereits verifizierte Lösung eines Proof-of-Work-Captchas wird beim erneuten Senden noch einmal akzeptiert."
+    impact: "Eine einzige Lösung lässt sich wiederholt gegen neue Captcha-Token eintauschen; die Rechenkosten, die den Kern von Proof-of-Work bilden, fallen nur einmal an, und Massenautomatisierung wird wieder günstig."
+    severity_basis: "Hohe Wahrscheinlichkeit (dieselbe Anfrage erneut senden genügt) x mittlere Auswirkung (die Anti-Automatisierungskontrolle versagt, gedämpft durch Rate Limiting und Sperre, sofern vorhanden)."
+    recommendation:
+      - "Speichern Sie die Signaturen verwendeter Aufgaben in einem gemeinsamen Speicher (z. B. Redis SET NX) mit einer TTL bis zum Ablauf der Aufgabe und lehnen Sie eine zweite Verwendung ab."
+      - "Geben Sie jeder Aufgabe eine kurze, mitsignierte Gültigkeitsdauer (expiresAt)."
+      - "Machen Sie das Verifizierungstoken einmalig, kurzlebig und an den Client gebunden."
+  captcha-pow-tamper:
+    description: "Der Server eines Proof-of-Work-Captchas akzeptiert eine Aufgabe, deren Parameter der Client verändert hat (z. B. gesenkte Kosten), ohne sie gegen die Serversignatur zu prüfen."
+    impact: "Ein Client kann die Rechenkosten des Proof-of-Work beseitigen, indem er den Schwierigkeitsgrad selbst senkt; das Captcha bremst Automatisierung dann nicht mehr."
+    severity_basis: "Hohe Wahrscheinlichkeit (Bearbeiten des Payload-JSON genügt) x mittlere Auswirkung (die Anti-Automatisierungskontrolle versagt, gedämpft durch Rate Limiting und Sperre, sofern vorhanden)."
+    recommendation:
+      - "Prüfen Sie die HMAC-Signatur über alle Aufgabenparameter (Algorithmus, Kosten, Salt, Nonce, keyPrefix, expiresAt), bevor die Lösung geprüft wird."
+      - "Halten Sie den HMAC-Schlüssel ausschließlich auf dem Server und rotieren Sie ihn bei einem Leck."
+      - "Verwenden Sie für die Verifikation die offizielle ALTCHA-Bibliothek statt einer Eigenimplementierung."
   captcha-answer-leak:
     description: "Die Response der Captcha-Aufgabe legt deren Lösung offen (Lösungsschlüssel oder Positions-Offset im SVG/Bild), sodass das Captcha automatisiert umgangen werden kann, ohne es zu lösen."
     impact: "Das Captcha wird als Kontrolle gegen Automatisierung (Brute-Force beim Login, Spam, Massenregistrierung) unwirksam; Bots können es durch Auslesen der Response überwinden."
