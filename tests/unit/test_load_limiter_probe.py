@@ -171,14 +171,15 @@ def _capacity_data(confirmed=True):
     cap = {"model": "open", "stop_reason": "errors", "best": stages[1],
            "parameters": {"max_error_rate": 0.01, "max_p95_ms": 3000}}
     if confirmed:
-        cap["confirmed"] = {"rps": 34.6, "cv": 0.001, "runs": runs}
+        cap["confirmed"] = {"rps": 34.6, "cv": 0.001, "runs": runs, "median_rps": 34.6, "min_rps": 34.5,
+                            "max_rps": 34.6, "median_p95": 288.0, "max_error_rate": 0.002}
     return {"capacity": cap, "stages": stages}
 
 
 def test_values_at_the_capacity_come_from_the_same_runs_as_the_capacity():
     data = _capacity_data()
     at, src = CAP.at_capacity(data["capacity"])
-    assert at == {"p95": 288.0, "p99": 507.0, "error_rate": 0.002, "apdex": 0.99}
+    assert at == {"p95": 288.0, "p99": 507.0, "error_rate": 0.0, "apdex": 0.99}   # medians, errors included
     assert src == CAP.tx("src_conf", n=3)
     at, src = CAP.at_capacity(_capacity_data(confirmed=False)["capacity"])
     assert at["p95"] == 2500.0 and src == CAP.tx("src_ramp")
@@ -198,3 +199,71 @@ def test_the_stop_reason_names_the_value_the_load_and_the_limit():
     rows = dict(CAP.summary_rows(_capacity_data()))
     assert rows[CAP.tx("m_p95")] == "288 / 507 ms" + CAP.tx("src_conf", n=3)
     assert rows[CAP.tx("m_stop")] == CAP.stop_detail(_capacity_data())
+
+
+def test_a_confirmation_beyond_the_limits_leaves_the_capacity_unconfirmed():
+    data = _capacity_data()
+    data["capacity"]["confirmed"]["runs"] = [
+        {"rps": 37.9, "p95": 5159.0, "p99": 5400.0, "error_rate": 0.028, "apdex": 0.54},
+        {"rps": 38.8, "p95": 5476.0, "p99": 5600.0, "error_rate": 0.1065, "apdex": 0.30},
+        {"rps": 39.9, "p95": 2826.0, "p99": 3100.0, "error_rate": 0.0, "apdex": 0.44}]
+    data["capacity"]["confirmed"]["median_p95"] = 5159.0
+    cap = data["capacity"]
+    assert CAP.unconfirmed(cap) and CAP.capacity_value(cap) is None and CAP.at_capacity(cap) == (None, "")
+    rows = dict(CAP.summary_rows(data))
+    for key in ("m_cap", "m_level", "m_p95", "m_err", "m_apdex"):
+        assert rows[CAP.tx(key)] == CAP.tx("n_unconfirmed")
+    assert rows[CAP.tx("m_rec")] == CAP.tx("n_no_rec")
+    first = CAP.executive_lines(data)[0]
+    assert "tidak terkonfirmasi" in first and "2.8%" in first and "5159" in first
+    assert "*" not in CAP.stage_notes(data)                 # no stage is marked as the maximum
+    assert CAP.tx("r_unconfirmed") in CAP.recommendation_lines(data)
+
+
+def test_a_stepped_down_confirmation_names_its_level_and_attempts():
+    data = _capacity_data()
+    conf = data["capacity"]["confirmed"]
+    conf.update(level=30.0, ok=True, attempts=[
+        {"level": 36.0, "ok": False, "median_rps": 33.0, "median_p95": 4100.0, "median_error_rate": 0.03, "cv": 0.02},
+        {"level": 30.0, "ok": True, "median_rps": 30.0, "median_p95": 288.0, "median_error_rate": 0.0, "cv": 0.001}])
+    at, src = CAP.at_capacity(data["capacity"], data)
+    assert src == CAP.tx("src_conf_level", n=3, level=CAP.level_text(data, 30.0))
+    lines = " ".join(CAP.confirm_lines(data))
+    assert CAP.tx("conf_fail") in lines and CAP.tx("conf_pass") in lines and "4100" in lines
+
+
+def _flaky_runner(fail_levels):
+    class R(LD.Runner):
+        def __init__(self):
+            super().__init__({"model": "open", "max_error_rate": 0.01, "max_p95_ms": 3000, "confirm_runs": 3,
+                              "confirm_retries": 2, "endpoints": [{"path": "/"}]}, "http://t", lambda: None)
+            self.levels, self.recovered = [], 0
+            self.history = [{"level": lv, "offered_rps": lv, "rps": lv * 0.98, "p95": 200.0, "error_rate": 0.0,
+                             "limited_rate": 0.0, "requests": 100, "lag_p95": 0.0, "service_p95": 200.0}
+                            for lv in (10.0, 20.0, 30.0, 40.0)]
+
+        def stage(self, level, seconds, settle):
+            self.levels.append(level)
+            bad = level in fail_levels
+            return {"level": level, "rps": level * 0.97, "p95": 5000.0 if bad else 250.0, "p99": 300.0,
+                    "error_rate": 0.05 if bad else 0.0, "apdex": 0.9}
+    return R()
+
+
+def test_confirm_steps_down_until_the_limits_hold():
+    r = _flaky_runner({40.0})
+    conf = r.confirm(r.history[-1], recover=lambda: setattr(r, "recovered", r.recovered + 1))
+    assert conf["ok"] is True and conf["level"] == 30.0 and r.recovered == 2
+    assert [a["level"] for a in conf["attempts"]] == [40.0, 30.0] and r.levels == [40.0] * 3 + [30.0] * 3
+    assert LD.capacity_stage(r.history, r.cfg, conf)["level"] == 30.0
+
+
+def test_confirm_gives_up_after_the_retries():
+    r = _flaky_runner({40.0, 30.0, 20.0})
+    conf = r.confirm(r.history[-1])
+    assert conf["ok"] is False and [a["level"] for a in conf["attempts"]] == [40.0, 30.0, 20.0]
+    summary = LD.capacity_summary(r.cfg, r.history, "errors", __import__("datetime").datetime.now(),
+                                  __import__("datetime").datetime.now(), conf)
+    assert summary["capacity_rps"] is None and summary["recommended_rps"] is None
+    acc = LD.evaluate_acceptance(dict(r.cfg, acceptance={"target_rps": 15}), r.history, r.history[-1], conf)
+    assert acc[0]["value"] is None and acc[0]["ok"] is None

@@ -84,6 +84,7 @@ DEFAULTS = {
     "max_error_rate": 0.01, "max_p95_ms": 3000, "max_limited_rate": 0.5, "plateau_gain": 0.05, "behind_ratio": 0.9,
     "request_timeout": 15, "cooldown_seconds": 10, "recovery_seconds": 60, "apdex_t_ms": 500,
     "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10, "refine_steps": 2, "engine": "threads",
+    "confirm_retries": 2,
 }
 ENGINES = ("threads", "async")   # open model only; the closed model always runs one thread per user
 SOAK_DEFAULTS = {"enabled": True, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
@@ -399,7 +400,27 @@ def confirm_summary(runs):
     cv = round(statistics.pstdev(rates) / mean, 3) if mean else 0.0
     return {"runs": runs, "median_rps": round(statistics.median(rates), 2), "min_rps": min(rates), "max_rps": max(rates),
             "cv": cv, "median_p95": round(statistics.median([r["p95"] for r in runs]), 1),
+            "median_error_rate": round(statistics.median([r["error_rate"] for r in runs]), 4),
             "max_error_rate": max(r["error_rate"] for r in runs)}
+
+
+def confirm_passes(summary, cfg):
+    """True when the repeated runs stay under the same error and latency limits as a ramp stage (medians)."""
+    return bool(summary["median_error_rate"] <= setting(cfg, "max_error_rate")
+                and summary["median_p95"] <= setting(cfg, "max_p95_ms"))
+
+
+def confirmed_ok(confirmed):
+    """The confirmation ran and held the limits; an older output without the verdict counts as held."""
+    return bool(confirmed) and confirmed.get("ok", True) is not False
+
+
+def capacity_stage(history, cfg, confirmed):
+    """The stage the capacity stands on: the confirmed level when the confirmation stepped down, else the best."""
+    best = best_stage(history, cfg)
+    if confirmed_ok(confirmed) and confirmed.get("level") is not None and best and confirmed["level"] != best["level"]:
+        return next((s for s in history if s["level"] == confirmed["level"]), best)
+    return best
 
 
 def soak_drift(windows):
@@ -438,12 +459,16 @@ def evaluate_acceptance(cfg, history, best, confirmed):
     """Rows of the acceptance table: criterion, limit, value, ok (True, False or None when not measurable)."""
     acc = cfg.get("acceptance") or {}
     rows = []
-    capacity = confirmed["median_rps"] if confirmed else (best["rps"] if best else 0.0)
+    if confirmed:
+        capacity = confirmed["median_rps"] if confirmed_ok(confirmed) else None   # unconfirmed: not measurable
+    else:
+        capacity = best["rps"] if best else 0.0
     target = acc.get("target_rps", cfg.get("min_rps"))
     if target is None:
         return rows
     target = float(target)
-    rows.append({"criterion": "capacity", "limit": target, "value": capacity, "ok": capacity >= target})
+    rows.append({"criterion": "capacity", "limit": target, "value": capacity,
+                 "ok": capacity >= target if capacity is not None else None})
     at = next((s for s in history if s["rps"] >= target or (s["offered_rps"] or 0) >= target), None)
     if acc.get("p95_ms") is not None:
         rows.append({"criterion": "p95", "limit": float(acc["p95_ms"]), "value": at["p95"] if at else None,
@@ -1002,12 +1027,29 @@ class Runner:
                 high = level
         self.history.sort(key=lambda s: s["level"])
 
-    def confirm(self, best):
+    def confirm(self, best, recover=None):
+        """Repeat the best load; when the repeats break the error or latency limit, step down to the next lower
+        passing stage, at most `confirm_retries` times. `recover` waits until the service answers normally
+        before each attempt, so the overload of the ramp does not spill into the confirmation."""
         runs = int(setting(self.cfg, "confirm_runs"))
         if not best or runs <= 0:
             return None
         seconds, settle = float(setting(self.cfg, "confirm_seconds")), float(setting(self.cfg, "settle_seconds"))
-        return confirm_summary([self.stage(best["level"], seconds, settle) for _ in range(runs)])
+        lower = sorted({s["level"]: s for s in self.history
+                        if s["level"] < best["level"] and stage_passes(s, self.cfg)}.values(),
+                       key=lambda s: s["level"], reverse=True)
+        attempts, summary = [], None
+        for stage in [best] + lower[:max(0, int(setting(self.cfg, "confirm_retries")))]:
+            if recover:
+                recover()
+            summary = confirm_summary([self.stage(stage["level"], seconds, settle) for _ in range(runs)])
+            summary["level"], summary["ok"] = stage["level"], confirm_passes(summary, self.cfg)
+            attempts.append({k: summary[k] for k in ("level", "ok", "median_rps", "median_p95", "median_error_rate",
+                                                     "cv")})
+            if summary["ok"]:
+                break
+        summary["attempts"] = attempts
+        return summary
 
     def windows(self, level, seconds, window_seconds):
         """Consecutive windows at one load; each window is a measured stage without settle time."""
@@ -1110,8 +1152,11 @@ def stage_row(index, stage, url, model):
 def build_rows(history, reason, cfg, recovered, url, confirmed=None, soak=None, spike=None, acceptance=()):
     model = setting(cfg, "model")
     rows = [stage_row(i, s, url, model) for i, s in enumerate(history, 1)]
-    best = best_stage(history, cfg)
-    if best:
+    best = capacity_stage(history, cfg, confirmed)
+    if best and confirmed and not confirmed_ok(confirmed):
+        note = (f"Tahap ramp terbaik {best['rps']} RPS pada beban {best['level']:g} {level_unit(model)} tidak "
+                f"terkonfirmasi oleh pengulangan. Pengujian berhenti karena {REASON_TEXT.get(reason, reason)}.")
+    elif best:
         note = (f"Kapasitas maksimum terukur {best['rps']} RPS pada beban {best['level']:g} {level_unit(model)}, "
                 f"p95 {best['p95']:g} ms. Pengujian berhenti karena {REASON_TEXT.get(reason, reason)}.")
     else:
@@ -1119,8 +1164,14 @@ def build_rows(history, reason, cfg, recovered, url, confirmed=None, soak=None, 
     rows.append({"check": "beban: kapasitas maksimum", "status": None, "ok": True, "note": note, "url": url, "kind": "load"})
     if confirmed:
         stable = confirmed["cv"] <= float(setting(cfg, "stable_cv"))
+        failed = "".join(f"Konfirmasi pada beban {a['level']:g} gagal (median error {a['median_error_rate'] * 100:.1f}%, "
+                         f"p95 {a['median_p95']:g} ms). " for a in confirmed.get("attempts", []) if not a["ok"])
+        level = f" pada beban {confirmed['level']:g}" if confirmed.get("level") is not None else ""
+        verdict = ("" if confirmed_ok(confirmed) else
+                   "Kapasitas maksimum tidak terkonfirmasi: setiap percobaan melewati batas error atau latency. ")
         rows.append({"check": "beban: konfirmasi kapasitas", "status": None, "ok": True, "url": url, "kind": "load",
-                     "note": (f"Median {confirmed['median_rps']} RPS dari {len(confirmed['runs'])} pengulangan "
+                     "note": (f"{failed}{verdict}Median {confirmed['median_rps']} RPS{level} dari "
+                              f"{len(confirmed['runs'])} pengulangan "
                               f"(rentang {confirmed['min_rps']} sampai {confirmed['max_rps']}, koefisien variasi "
                               f"{confirmed['cv'] * 100:.1f}%): "
                               f"{'stabil' if stable else 'tidak stabil, ulangi pengujian di lingkungan yang lebih tenang'}.")})
@@ -1159,8 +1210,11 @@ def build_rows(history, reason, cfg, recovered, url, confirmed=None, soak=None, 
 def capacity_summary(cfg, history, reason, started, finished, confirmed=None, soak=None, spike=None, acceptance=(),
                      recovered=True):
     """Everything the report needs beyond the stage table: plan, parameters, environment and derived numbers."""
-    best = best_stage(history, cfg)
-    capacity = confirmed["median_rps"] if confirmed else (best["rps"] if best else None)
+    best = capacity_stage(history, cfg, confirmed)
+    if confirmed:
+        capacity = confirmed["median_rps"] if confirmed_ok(confirmed) else None
+    else:
+        capacity = best["rps"] if best else None
     model = setting(cfg, "model")
     mode = engagement(cfg)
     acc = cfg.get("acceptance") or {}
@@ -1383,13 +1437,16 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
             best = best_stage(history, cfg)
             # Behind a rate limiter, repeating the load would only measure the limiter again.
             measured = None if reason == "limited" else best
-            confirmed = runner.confirm(measured)
+            endpoint = (cfg.get("endpoints") or [None])[0]
+            recover = (lambda: probe(make_session, base, endpoint, cfg, sender)) if endpoint else None
+            confirmed = runner.confirm(measured, recover)
             if measured is None:
                 level_capacity = None
             elif runner.model == "open":
+                # An unconfirmed capacity still leaves the rate served in the last attempt as the soak/spike base.
                 level_capacity = confirmed["median_rps"] if confirmed else measured["rps"]
             else:
-                level_capacity = measured["level"]
+                level_capacity = confirmed["level"] if confirmed_ok(confirmed) else measured["level"]
             soak = runner.soak(level_capacity)
             spike = runner.spike(level_capacity)
             if condition == "without-allowlist":
@@ -1404,6 +1461,7 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
     finally:
         monitor.stop()
     finished = datetime.now(timezone.utc)
+    best = capacity_stage(history, cfg, confirmed)
     acceptance = evaluate_acceptance(cfg, history, best, confirmed)
     url = f"{base} ({len(cfg.get('endpoints') or [])} endpoint)"
     rows = build_rows(history, reason, cfg, recovered, url, confirmed, soak, spike, acceptance)

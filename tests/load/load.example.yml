@@ -49,8 +49,12 @@ plateau_gain: 0.05        # two stages in a row below this gain mean saturation
 refine_steps: 2           # after an overload stop, halve the gap to the last passing stage this many times (0 = off)
 
 # Confirmation of the maximum: the best stage is repeated; a coefficient of variation above stable_cv is unstable.
+# The repeats must also hold max_error_rate and max_p95_ms (medians); otherwise the load steps down to the next
+# passing stage, at most confirm_retries times, and the capacity is reported as not confirmed when none holds.
+# The service is given time to answer normally (cooldown_seconds, recovery_seconds) before each attempt.
 confirm_runs: 3
 confirm_seconds: 60
+confirm_retries: 2
 stable_cv: 0.10
 
 # Acceptance criteria agreed with the owner (verification). Leave them out for a baseline test: the report then
