@@ -83,6 +83,19 @@ TXT = {
     "not_met": ("tidak terpenuhi", "not met", "nicht erfüllt"),
     "not_set": ("tidak ditetapkan", "not set", "nicht festgelegt"),
     "not_run": ("tidak dijalankan", "not run", "nicht durchgeführt"),
+    "n_unmeasured": ("tidak terukur: tidak ada tahap yang lolos batas error dan latency",
+                     "not measured: no stage passed the error and latency limits",
+                     "nicht gemessen: keine Stufe hielt die Fehler- und Latenzgrenzen ein"),
+    "n_limited": ("tidak terukur: rate limiter membalas 429 sebelum batas aplikasi tercapai",
+                  "not measured: the rate limiter answered 429 before the application limit was reached",
+                  "nicht gemessen: der Rate Limiter antwortete mit 429, bevor die Anwendungsgrenze erreicht war"),
+    "n_off": ("dimatikan di konfigurasi", "disabled in the configuration", "in der Konfiguration deaktiviert"),
+    "n_no_cap": ("dilewati: kapasitas tidak terukur", "skipped: capacity not measured",
+                 "übersprungen: Kapazität nicht gemessen"),
+    "n_one_stage": ("tidak dapat ditentukan: hanya satu tahap", "cannot be determined: one stage only",
+                    "nicht bestimmbar: nur eine Stufe"),
+    "n_no_rec": ("tidak dapat dihitung tanpa kapasitas terukur", "cannot be computed without a measured capacity",
+                 "ohne gemessene Kapazität nicht berechenbar"),
     "not_measurable": ("tidak terukur", "not measurable", "nicht messbar"),
     "degraded": ("terjadi degradasi", "degraded", "verschlechtert"),
     "recovered": ("pulih normal", "recovered", "erholt"),
@@ -234,6 +247,14 @@ TXT = {
     "p_growth": ("Faktor kenaikan per tahap", "Growth factor per stage", "Steigerungsfaktor je Stufe"),
     "p_refine": ("Langkah penyempurnaan setelah batas", "Refinement steps after the limit",
                  "Verfeinerungsschritte nach der Grenze"),
+    "p_engine": ("Mesin generator", "Generator engine", "Generator-Engine"),
+    "p_engine_threads": ("thread (satu thread per request berjalan)", "threads (one thread per request in flight)",
+                         "Threads (ein Thread je laufendem Request)"),
+    "p_engine_async": ("async (asyncio, satu event loop dengan pool koneksi keep-alive)",
+                       "async (asyncio, one event loop with a keep-alive connection pool)",
+                       "async (asyncio, eine Event-Loop mit Keep-alive-Verbindungspool)"),
+    "p_workers": ("Request berjalan bersamaan maksimum", "Maximum requests in flight",
+                  "Maximal gleichzeitig laufende Requests"),
     "p_step": ("Durasi tahap / tidak diukur di awal (detik)", "Stage duration / unmeasured start (seconds)",
                "Stufendauer / ungemessener Anfang (Sekunden)"),
     "p_warm": ("Pemanasan (detik)", "Warm-up (seconds)", "Aufwärmphase (Sekunden)"),
@@ -380,6 +401,40 @@ TXT = {
     "conf_none": ("Konfirmasi tidak dijalankan (`confirm_runs: 0` atau tidak ada tahap yang lolos batas).",
                   "The confirmation was not run (`confirm_runs: 0` or no stage passed the limits).",
                   "Die Bestätigung wurde nicht durchgeführt (`confirm_runs: 0` oder keine Stufe innerhalb der Grenzen)."),
+    "conf_off": ("Konfirmasi tidak dijalankan: dimatikan di konfigurasi (`confirm_runs: 0`).",
+                 "The confirmation was not run: disabled in the configuration (`confirm_runs: 0`).",
+                 "Die Bestätigung wurde nicht durchgeführt: in der Konfiguration deaktiviert (`confirm_runs: 0`)."),
+    "conf_no_cap": ("Konfirmasi tidak dijalankan: tidak ada tahap yang lolos batas, sehingga tidak ada kapasitas "
+                    "yang dapat diulang.",
+                    "The confirmation was not run: no stage passed the limits, so there was no capacity to repeat.",
+                    "Die Bestätigung wurde nicht durchgeführt: keine Stufe hielt die Grenzen ein, es gab keine "
+                    "Kapazität zum Wiederholen."),
+    "soak_off": ("Uji ketahanan tidak dijalankan: dimatikan di konfigurasi (`soak.enabled: false`).",
+                 "The soak test was not run: disabled in the configuration (`soak.enabled: false`).",
+                 "Der Dauertest wurde nicht durchgeführt: in der Konfiguration deaktiviert (`soak.enabled: false`)."),
+    "soak_no_cap": ("Uji ketahanan tidak dijalankan: bebannya diturunkan dari kapasitas maksimum, yang tidak terukur.",
+                    "The soak test was not run: its load derives from the maximum capacity, which was not measured.",
+                    "Der Dauertest wurde nicht durchgeführt: seine Last leitet sich aus der maximalen Kapazität ab, "
+                    "die nicht gemessen wurde."),
+    "spike_off": ("Uji lonjakan tidak dijalankan: dimatikan di konfigurasi (`spike.enabled: false`).",
+                  "The spike test was not run: disabled in the configuration (`spike.enabled: false`).",
+                  "Der Spitzentest wurde nicht durchgeführt: in der Konfiguration deaktiviert (`spike.enabled: false`)."),
+    "spike_closed": ("Uji lonjakan tidak dijalankan: hanya tersedia pada model terbuka.",
+                     "The spike test was not run: it is only available with the open model.",
+                     "Der Spitzentest wurde nicht durchgeführt: nur im offenen Modell verfügbar."),
+    "spike_no_cap": ("Uji lonjakan tidak dijalankan: bebannya diturunkan dari kapasitas maksimum, yang tidak terukur.",
+                     "The spike test was not run: its load derives from the maximum capacity, which was not measured.",
+                     "Der Spitzentest wurde nicht durchgeführt: seine Last leitet sich aus der maximalen Kapazität ab, "
+                     "die nicht gemessen wurde."),
+    "ep_highest": ("Kapasitas maksimum tidak terukur; tabel menampilkan rincian tahap beban tertinggi ({level}).",
+                   "The maximum capacity was not measured; the table shows the stage with the highest load ({level}).",
+                   "Die maximale Kapazität wurde nicht gemessen; die Tabelle zeigt die Stufe mit der höchsten Last "
+                   "({level})."),
+    "ep_none": ("Tidak ada tahap yang terukur.", "No stage was measured.", "Keine Stufe wurde gemessen."),
+    "h_sent": ("Laju kirim maks.", "Max. sent rate", "Max. Senderate"),
+    "c_unmeasured": ("tidak terukur", "not measured", "nicht gemessen"),
+    "c_unrecorded": ("tidak tercatat", "not recorded", "nicht erfasst"),
+    "c_none429": ("tidak ada", "none", "keiner"),
     # 7 soak and spike
     "endurance": ("Uji Ketahanan dan Lonjakan", "Soak and Spike Tests", "Dauer- und Spitzentest"),
     "soak_text": (
@@ -482,6 +537,18 @@ TXT = {
     "a_bottleneck": ("Sumber daya tertinggi pada tahap terakhir: {name} rata-rata {mean}{unit} (maksimum {max}{unit}).",
                      "Highest resource at the last stage: {name} mean {mean}{unit} (maximum {max}{unit}).",
                      "Höchste Ressource in der letzten Stufe: {name} Mittel {mean}{unit} (Maximum {max}{unit})."),
+    "a_hidden_limit": ("Tidak ada sumber daya host yang jenuh saat sistem berhenti bertambah (tertinggi {name} "
+                       "{max}{unit}). Bottleneck kemungkinan berada pada batas per layanan yang tidak terlihat dari "
+                       "metrik host, misalnya batas CPU container, jumlah worker atau thread, atau pool koneksi; "
+                       "pantau metrik per container pada uji berikutnya.",
+                       "No host resource was saturated when the system stopped scaling (highest {name} {max}{unit}). "
+                       "The bottleneck probably sits in a per-service limit that host metrics do not show, such as a "
+                       "container CPU limit, the number of workers or threads, or a connection pool; monitor "
+                       "per-container metrics in the next test.",
+                       "Keine Host-Ressource war gesättigt, als das System nicht mehr skalierte (höchste {name} "
+                       "{max}{unit}). Der Engpass liegt vermutlich in einer Grenze je Dienst, die Host-Metriken nicht "
+                       "zeigen, etwa ein CPU-Limit des Containers, die Zahl der Worker oder Threads oder ein "
+                       "Verbindungspool; im nächsten Test Metriken je Container überwachen."),
     "a_recover_ok": ("Setelah beban dihentikan, layanan kembali menjawab normal; tidak ditemukan kerusakan yang bertahan.",
                      "After the load stopped, the service answered normally again; no lasting damage was found.",
                      "Nach dem Ende der Last antwortete der Dienst wieder normal; kein bleibender Schaden."),
@@ -539,6 +606,12 @@ TXT = {
                    "example from the proposal in the acceptance criteria section, then run a verification test.",
                    "Vereinbaren Sie mit dem Systemeigentümer Abnahmekriterien (Durchsatzziel, p95- und Fehlergrenze), etwa "
                    "aus dem Vorschlag im Abschnitt Abnahmekriterien, und führen Sie dann einen Verifikationstest durch."),
+    "r_baseline_none": ("Sepakati kriteria penerimaan (target throughput, batas p95, batas error) bersama pemilik "
+                        "sistem setelah kapasitas terukur, lalu jalankan uji verifikasi.",
+                        "Agree acceptance criteria (throughput target, p95 limit, error limit) with the system owner "
+                        "once capacity has been measured, then run a verification test.",
+                        "Vereinbaren Sie mit dem Systemeigentümer Abnahmekriterien (Durchsatzziel, p95- und "
+                        "Fehlergrenze), sobald die Kapazität gemessen ist, und führen Sie dann einen Verifikationstest durch."),
     "r_topology": ("Ulangi pengujian formal dari mesin generator terpisah di jaringan atau data center yang sama dengan "
                    "sistem, yang memukul entry point yang sama dengan pengguna.",
                    "Repeat the formal test from a separate load generator in the same network or data center as the "
@@ -597,6 +670,13 @@ TXT = {
         "Latency includes the network between the load generator and the target. A test from another location can give "
         "different figures.",
         "Die Latenz umfasst das Netzwerk zwischen Lastgenerator und Ziel; andere Standorte können andere Werte liefern."),
+    "lim_network_local": (
+        "Generator dan target berada di host yang sama, sehingga latency hanya mencakup TLS dan reverse proxy, tanpa "
+        "jaringan antara pengguna dan sistem. Latency dari lokasi pengguna akan lebih tinggi.",
+        "The generator and the target share one host, so latency covers only TLS and the reverse proxy, not the "
+        "network between users and the system. Latency from user locations will be higher.",
+        "Generator und Ziel teilen sich einen Host; die Latenz umfasst daher nur TLS und den Reverse Proxy, nicht das "
+        "Netzwerk zwischen Nutzern und System. Von Nutzerstandorten aus ist die Latenz höher."),
     "lim_client": (
         "Peringatan: mesin penguji kemungkinan menjadi bottleneck (request terlambat dimulai di sisi penguji, atau request "
         "yang berjalan bersamaan jauh di bawah pengguna yang dikonfigurasi), sehingga kapasitas sebenarnya dapat lebih "
@@ -729,9 +809,28 @@ TXT = {
     "rl_absent_expected": ("Rate limiter yang diharapkan tidak menahan: tidak ada HTTP 429 dominan sampai beban {level}.",
                            "The expected rate limiter did not hold: no dominant HTTP 429 up to {level}.",
                            "Der erwartete Rate Limiter griff nicht: kein dominantes HTTP 429 bis {level}."),
-    "rl_absent": ("Tidak ada HTTP 429 dominan sampai beban {level}; rate limiter tidak terdeteksi pada jalur yang diuji.",
-                  "No dominant HTTP 429 up to {level}; no rate limiter was detected on the tested path.",
-                  "Kein dominantes HTTP 429 bis {level}; auf dem getesteten Pfad wurde kein Rate Limiter erkannt."),
+    "rl_absent": ("Tidak ada HTTP 429 dominan sampai beban {level}: generator tidak dibatasi pada beban ini. Uji ini "
+                  "tidak membuktikan ada atau tidaknya rate limiter.",
+                  "No dominant HTTP 429 up to {level}: the generator was not limited at this load. This test does not "
+                  "prove whether a rate limiter is present.",
+                  "Kein dominantes HTTP 429 bis {level}: der Generator wurde bei dieser Last nicht begrenzt. Dieser "
+                  "Test belegt weder das Vorhandensein noch das Fehlen eines Rate Limiters."),
+    "rl_untested": ("Rate limiter tidak teruji: laju kirim tertinggi ke target {sent} request/detik tidak melewati batas "
+                    "{limit} request/detik. Hasil ini bukan bukti ada atau tidaknya rate limiter.",
+                    "Rate limiter not exercised: the highest rate sent to the target, {sent} requests/second, stayed "
+                    "under the limit of {limit} requests/second. This is no evidence either way.",
+                    "Rate Limiter nicht geprüft: die höchste an das Ziel gesendete Rate von {sent} Requests/Sekunde "
+                    "blieb unter der Grenze von {limit} Requests/Sekunde. Das ist kein Beleg in die eine oder andere "
+                    "Richtung."),
+    "rl_untested_client": ("Rate limiter tidak teruji: generator beban tertinggal dari laju yang ditawarkan, sehingga "
+                           "laju yang sampai ke target ({sent} request/detik) tidak cukup untuk memicunya. Ulangi dengan "
+                           "generator yang lebih kuat (misalnya `engine: async`).",
+                           "Rate limiter not exercised: the load generator fell behind the offered rate, so the rate "
+                           "that reached the target ({sent} requests/second) was too low to trigger it. Repeat with a "
+                           "stronger generator (for example `engine: async`).",
+                           "Rate Limiter nicht geprüft: der Lastgenerator blieb hinter der angebotenen Rate zurück, "
+                           "sodass die am Ziel ankommende Rate ({sent} Requests/Sekunde) nicht ausreichte, um ihn "
+                           "auszulösen. Mit einem stärkeren Generator wiederholen (etwa `engine: async`)."),
     "rl_without_none": ("Kondisi allowlist tidak aktif tidak dijalankan; efektivitas rate limiter di bawah beban tidak "
                         "diverifikasi.",
                         "The run without allowlist was not done; the effectiveness of the rate limiter under load was "
@@ -752,8 +851,8 @@ TXT = {
                         "von der Anwendung gesehene Generatoradresse wirklich auf der Allowlist steht."),
     "rl_note": ("Cara allowlist diterapkan: {note}", "How the allowlist was applied: {note}",
                 "Umsetzung der Allowlist: {note}"),
-    "rl_expected": ("Batas yang diharapkan: {n} request per jendela.", "Expected limit: {n} requests per window.",
-                    "Erwartete Grenze: {n} Requests pro Fenster."),
+    "rl_expected": ("Batas yang diharapkan: {n} request per {w} detik.", "Expected limit: {n} requests per {w} seconds.",
+                    "Erwartete Grenze: {n} Requests pro {w} Sekunden."),
     "m_limiter": ("Rate limiter (allowlist tidak aktif)", "Rate limiter (allowlist inactive)",
                   "Rate Limiter (Allowlist inaktiv)"),
     "v_held": ("menahan, layanan sehat", "holds, service healthy", "greift, Dienst gesund"),
@@ -761,6 +860,8 @@ TXT = {
     "v_absent": ("tidak menahan", "does not hold", "greift nicht"),
     "v_overrun": ("layanan gagal sebelum rate limiter menahan", "service fails before the rate limiter holds",
                   "Dienst versagt, bevor der Rate Limiter greift"),
+    "v_untested": ("tidak teruji", "not exercised", "nicht geprüft"),
+    "v_not_triggered": ("tidak terpicu", "not triggered", "nicht ausgelöst"),
     "s_ratelimit": ("Kondisi rate limiter", "Rate limiter condition", "Rate-Limiter-Bedingung"),
     "s_rl_runs": ("Dijalankan: {runs}; analisis utama: {primary}", "Run: {runs}; main analysis: {primary}",
                   "Durchgeführt: {runs}; Hauptanalyse: {primary}"),
@@ -1105,10 +1206,17 @@ def limiter_state(run):
 
 
 def limiter_ok(state):
-    """True (holds, healthy), False (finding) or None (no limiter and none expected)."""
+    """True (holds, healthy), False (finding) or None (no limiter expected, or the run never exercised it)."""
     if state["engaged"]:
         return bool(state["healthy"])
+    if untested(state):
+        return None
     return False if state.get("expected") else None
+
+
+def untested(state):
+    """The load that reached the target never went above the limit, or the generator fell behind: no verdict."""
+    return bool(not state["engaged"] and not overrun(state) and state.get("exercised") is False)
 
 
 def limiter_line(data, run):
@@ -1123,10 +1231,14 @@ def limiter_line(data, run):
         line = tx("rl_ok" if state["healthy"] else "rl_unhealthy", n=n, level=level, err=err)
     elif overrun(state):
         line = tx("rl_overrun", n=first["request"], level=level_text(data, first["level"]), err=err)
+    elif untested(state):
+        sent = num(state.get("peak_sent_rps") or 0)
+        line = (tx("rl_untested_client", sent=sent) if state.get("generator_bound") else
+                tx("rl_untested", sent=sent, limit=num(state.get("limit_rps") or 0)))
     else:
         line = tx("rl_absent_expected" if state.get("expected") else "rl_absent", level=top)
     if state.get("expected_requests"):
-        line += " " + tx("rl_expected", n=state["expected_requests"])
+        line += " " + tx("rl_expected", n=state["expected_requests"], w=num(state.get("window_seconds") or 1))
     return line
 
 
@@ -1139,7 +1251,11 @@ def limiter_short(run):
     state = limiter_state(run)
     if state["engaged"]:
         return tx("v_held") if state["healthy"] else tx("v_unhealthy")
-    return tx("v_overrun") if overrun(state) else tx("v_absent")
+    if overrun(state):
+        return tx("v_overrun")
+    if untested(state):
+        return tx("v_untested")
+    return tx("v_absent") if state.get("expected") else tx("v_not_triggered")
 
 
 # ── charts ──────────────────────────────────────────────────────────────────
@@ -1285,20 +1401,33 @@ def summary_rows(data):
     value = capacity_value(cap)
     conf, soak, spike = cap.get("confirmed"), cap.get("soak"), cap.get("spike")
     verdict = acceptance_verdict(cap)
+    p = cap.get("parameters") or {}
+    # Every empty cell says why: nothing passed, a limiter answered, the phase was off, or there was no capacity.
+    missing = tx("n_limited") if cap.get("stop_reason") == "limited" else tx("n_unmeasured")
+
+    def skipped(enabled):
+        if not enabled:
+            return tx("n_off")
+        return tx("n_no_cap") if value is None else tx("not_run")
+
+    one_stage = len(data.get("stages") or []) < 2
     rows = [
-        (tx("m_cap"), f"{num(value)} RPS" if value is not None else "-"),
-        (tx("m_level"), level_text(data, best["level"]) if best else "-"),
-        (tx("m_p95"), f"{num(best['p95'])} / {num(best['p99'])} ms" if best else "-"),
-        (tx("m_err"), f"{best['error_rate'] * 100:.2f}%" if best else "-"),
-        (tx("m_apdex"), f"{best['apdex']:.2f} ({apdex_rating(best['apdex'])})" if best else "-"),
+        (tx("m_cap"), f"{num(value)} RPS" if value is not None else missing),
+        (tx("m_level"), level_text(data, best["level"]) if best else tx("c_unmeasured")),
+        (tx("m_p95"), f"{num(best['p95'])} / {num(best['p99'])} ms" if best else tx("c_unmeasured")),
+        (tx("m_err"), f"{best['error_rate'] * 100:.2f}%" if best else tx("c_unmeasured")),
+        (tx("m_apdex"), f"{best['apdex']:.2f} ({apdex_rating(best['apdex'])})" if best else tx("c_unmeasured")),
         (tx("m_stable"), f"{conf['cv'] * 100:.1f}% ({tx('stable') if _stable(cap) else tx('unstable')})"
-         if conf else tx("not_run")),
+         if conf else skipped(int(p.get("confirm_runs", 1) or 0) > 0)),
         (tx("m_stop"), reason_text(cap["stop_reason"])),
-        (tx("m_knee"), level_text(data, cap["knee_level"]) if cap.get("knee_level") else tx("none")),
-        (tx("m_rec"), f"{num(cap['recommended_rps'])} RPS" if cap.get("recommended_rps") else "-"),
+        (tx("m_knee"), level_text(data, cap["knee_level"]) if cap.get("knee_level") else
+         tx("n_one_stage") if one_stage else tx("none")),
+        (tx("m_rec"), f"{num(cap['recommended_rps'])} RPS" if cap.get("recommended_rps") else tx("n_no_rec")),
         (tx("m_acc"), tx("not_set") if verdict is None else tx("met") if verdict else tx("not_met")),
-        (tx("m_soak"), tx("not_run") if not soak else tx("stable") if _soak_ok(cap) else tx("degraded")),
-        (tx("m_spike"), tx("not_run") if not spike else tx("not_recovered") if spike["recovery_seconds"] is None
+        (tx("m_soak"), skipped((p.get("soak") or {}).get("enabled", True)) if not soak else
+         tx("stable") if _soak_ok(cap) else tx("degraded")),
+        (tx("m_spike"), skipped((p.get("spike") or {}).get("enabled", True)) if not spike else
+         tx("not_recovered") if spike["recovery_seconds"] is None
          else tx("recovered_in", s=num(spike["recovery_seconds"]))),
         (tx("m_recov"), recovery_text(cap)),
         (tx("m_limiter"), limiter_short(runs_of(data)["without-allowlist"])
@@ -1364,6 +1493,9 @@ def parameter_rows(data):
         (tx("e_python"), env["python"]), (tx("e_time"), f"{env['started']} - {env['finished']}"),
         (tx("e_duration"), env["duration_seconds"]),
         (tx("p_model"), tx("p_open") if is_open(data) else tx("p_closed")),
+        (tx("p_engine"), tx("p_engine_async") if p.get("engine") == "async" and is_open(data) else
+         tx("p_engine_threads")),
+        (tx("p_workers"), p.get("max_workers") if is_open(data) else "-"),
         (tx("p_start"), start), (tx("p_cap"), top), (tx("p_growth"), p["growth"]),
         (tx("p_refine"), p.get("refine_steps", 0)),
         (tx("p_step"), f"{num(p['step_seconds'])} / {num(p.get('settle_seconds', 0))}"),
@@ -1447,7 +1579,12 @@ def confirm_lines(data):
     cap = data["capacity"]
     conf = cap.get("confirmed")
     if not conf:
-        return [tx("conf_none")]
+        p = cap.get("parameters")
+        if p is None:
+            return [tx("conf_none")]   # older output without parameters
+        if int(p.get("confirm_runs", 1) or 0) <= 0:
+            return [tx("conf_off")]
+        return [tx("conf_no_cap") if capacity_value(cap) is None else tx("conf_none")]
     return [tx("conf_text", runs=len(conf["runs"]), median=num(conf["median_rps"]), low=num(conf["min_rps"]),
                high=num(conf["max_rps"]), cv=f"{conf['cv'] * 100:.1f}",
                verdict=tx("stable") if _stable(cap) else tx("unstable"),
@@ -1464,7 +1601,7 @@ def endurance_lines(data):
                         err=f"{soak['error_rate'] * 100:.1f}",
                         verdict=tx("stable") if _soak_ok(cap) else tx("degraded")))
     else:
-        lines.append(tx("soak_none"))
+        lines.append(_phase_skipped(cap, "soak"))
     if spike:
         rec = spike["recovery_seconds"]
         lines.append(tx("spike_text", base=num(spike["baseline_level"]), bp95=num(spike["baseline_p95"]),
@@ -1472,8 +1609,20 @@ def endurance_lines(data):
                         perr=f"{spike['peak']['error_rate'] * 100:.1f}",
                         verdict=tx("not_recovered") if rec is None else tx("recovered_in", s=num(rec))))
     else:
-        lines.append(tx("spike_none"))
+        lines.append(_phase_skipped(cap, "spike"))
     return lines
+
+
+def _phase_skipped(cap, phase):
+    """Why the soak or spike phase did not run: disabled, closed model, or no capacity to derive its load from."""
+    p = cap.get("parameters")
+    if p is None:
+        return tx(f"{phase}_none")   # older output without parameters
+    if not (p.get(phase) or {}).get("enabled", True):
+        return tx(f"{phase}_off")
+    if phase == "spike" and cap.get("model") not in (None, "open"):
+        return tx("spike_closed")
+    return tx(f"{phase}_no_cap") if capacity_value(cap) is None else tx(f"{phase}_none")
 
 
 def resource_table(data):
@@ -1491,11 +1640,28 @@ def resource_table(data):
     return header, rows
 
 
-def endpoint_table(data):
+def endpoint_stage(data):
+    """The stage the endpoint table shows: the maximum capacity, else the highest load measured."""
     best = data["capacity"].get("best")
+    if best:
+        return best
+    stages = data.get("stages") or []
+    return max(stages, key=lambda s: s["level"]) if stages else None
+
+
+def endpoint_note(data):
+    """Why the endpoint table does not show the maximum capacity, or None when it does."""
+    if data["capacity"].get("best"):
+        return None
+    stage = endpoint_stage(data)
+    return tx("ep_none") if stage is None else tx("ep_highest", level=level_text(data, stage["level"]))
+
+
+def endpoint_table(data):
+    stage = endpoint_stage(data)
     header = [tx("h_endpoint"), tx("h_req"), "RPS", "p50", "p95", tx("h_err")]
     rows = [[e["name"], e["requests"], e["rps"], num(e["p50"]), num(e["p95"]), f"{e['error_rate'] * 100:.1f}"]
-            for e in (best["endpoints"] if best else [])]
+            for e in ((stage or {}).get("endpoints") or [])]
     return header, rows
 
 
@@ -1514,7 +1680,8 @@ def ratelimit_lines(data):
 
 
 def ratelimit_table(data):
-    header = [tx("h_condition"), tx("h_stop"), tx("h_cap"), tx("h_first429"), tx("h_maxerr"), tx("h_recovery")]
+    header = [tx("h_condition"), tx("h_stop"), tx("h_cap"), tx("h_sent"), tx("h_first429"), tx("h_maxerr"),
+              tx("h_recovery")]
     rows = []
     for condition in ("with-allowlist", "without-allowlist"):
         run = runs_of(data).get(condition)
@@ -1523,12 +1690,23 @@ def ratelimit_table(data):
         cap, state = run["capacity"], limiter_state(run)
         value = capacity_value(cap)
         first = state.get("first_limited")
+        peak = state.get("peak_sent_rps")
+        if peak is None:
+            peak = max((s.get("sent_rps") for s in run.get("stages") or [] if s.get("sent_rps") is not None),
+                       default=None)
         rows.append([condition_text(condition), reason_text(cap.get("stop_reason") or run.get("stop_reason")),
-                     num(value) if value is not None else "-",
-                     tx("first429", n=first["request"], level=level_text(data, first["level"])) if first else "-",
+                     num(value) if value is not None else tx("c_unmeasured"),
+                     f"{num(peak)} RPS" if peak is not None else tx("c_unrecorded"),
+                     tx("first429", n=first["request"], level=level_text(data, first["level"])) if first
+                     else tx("c_none429"),
                      f"{state['max_error_rate'] * 100:.1f}%", recovery_text(cap)])
     return header, rows
 
+
+# The system stopped scaling (not a limiter, cap or abort) while no host resource reached this share: the limit is
+# per service (container CPU quota, workers, pools), invisible in host metrics.
+SATURATION_REASONS = ("errors", "latency", "behind", "plateau")
+HOST_SATURATED_PERCENT = 80.0
 
 STOP_ANALYSIS = {"errors": "a_errors", "latency": "a_latency", "behind": "a_behind", "plateau": "a_plateau",
                  "limited": "a_limited", "cap": "a_cap_reached", "agreed_cap": "a_agreed_cap", "aborted": "a_aborted"}
@@ -1546,6 +1724,11 @@ def analysis_lines(data):
     if last:
         name, r = max(last.items(), key=lambda kv: kv[1]["mean"] if kv[1].get("unit") == "%" else -1)
         lines.append(tx("a_bottleneck", name=name, mean=num(r["mean"]), max=num(r["max"]), unit=r.get("unit", "")))
+        percent = [(k, v) for k, v in last.items() if v.get("unit") == "%"]
+        if cap.get("stop_reason") in SATURATION_REASONS and percent:
+            top, peak = max(percent, key=lambda kv: kv[1]["max"])
+            if peak["max"] < HOST_SATURATED_PERCENT:
+                lines.append(tx("a_hidden_limit", name=top, max=num(peak["max"]), unit="%"))
     if cap.get("recovered", True) is not None:
         lines.append(tx("a_recover_ok") if cap.get("recovered", True) else tx("a_recover_bad"))
     return lines
@@ -1563,7 +1746,7 @@ def recommendation_lines(data):
         lines.append(tx("r_ceiling", rec=num(cap["recommended_rps"]), share=round(cap["safe_load_share"] * 100)))
     lines.append(tx(STOP_RECOMMENDATION.get(cap["stop_reason"], "r_saturation")))
     if cap.get("engagement") == "baseline":
-        lines.append(tx("r_baseline"))
+        lines.append(tx("r_baseline" if cap.get("proposed_acceptance") else "r_baseline_none"))
     if cap.get("topology") in ("same-host", "remote-vpn", "remote-internet", "unrecorded"):
         lines.append(tx("r_topology"))
     if cap.get("client_bound"):
@@ -1591,7 +1774,7 @@ def recommendation_lines(data):
 
 def limitation_lines(data):
     cap = data["capacity"]
-    lines = [tx("lim_env"), tx("lim_network")]
+    lines = [tx("lim_env"), tx("lim_network_local" if cap.get("topology") == "same-host" else "lim_network")]
     if cap.get("topology") == "same-host":
         lines.append(tx("lim_same_host"))
     elif cap.get("topology") in ("remote-vpn", "remote-internet"):
@@ -1692,7 +1875,8 @@ def capacity_md(data, number, charts=None, chart_stem=DEFAULT_CHART_STEM):
     else:
         L += [tx("res_none"), ""]
     header, rows = endpoint_table(data)
-    L += [f"### {n}.10 {tx('endpoints')}", ""] + _md_table(header, rows) + [""]
+    note = endpoint_note(data)
+    L += [f"### {n}.10 {tx('endpoints')}", ""] + ([note, ""] if note else []) + _md_table(header, rows) + [""]
     L += [f"### {n}.11 {tx('analysis')}", ""] + [f"- {x}" for x in analysis_lines(data)] + [""]
     L += [f"### {n}.12 {tx('recs')}", ""] + [f"{i}. {x}" for i, x in enumerate(recommendation_lines(data), 1)] + [""]
     L += [f"### {n}.13 {tx('limits')}", ""] + [f"- {x}" for x in limitation_lines(data)] + [""]
@@ -1774,7 +1958,9 @@ def capacity_html(data, number, charts):
     else:
         parts.append(f"<p>{e(tx('res_none'))}</p>")
     header, rows = endpoint_table(data)
-    parts += [f"<h3>{n}.10 {e(tx('endpoints'))}</h3>", _html_table(header, rows)]
+    note = endpoint_note(data)
+    parts += [f"<h3>{n}.10 {e(tx('endpoints'))}</h3>"] + ([f"<p>{e(note)}</p>"] if note else []) \
+        + [_html_table(header, rows)]
     parts += [f"<h3>{n}.11 {e(tx('analysis'))}</h3>", _html_list(analysis_lines(data)),
               f"<h3>{n}.12 {e(tx('recs'))}</h3>", _html_list(recommendation_lines(data), ordered=True),
               f"<h3>{n}.13 {e(tx('limits'))}</h3>", _html_list(limitation_lines(data)),
