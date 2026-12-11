@@ -32,7 +32,9 @@ model: open
 start_rps: 5              # offered requests per second in the first stage
 growth: 1.5               # each stage multiplies the load by this factor
 max_rps: 300              # safety limit of the tool
-max_workers: 256          # threads of the load generator (open model)
+max_workers: 256          # requests in flight at most (open model): threads, or async connections
+engine: threads           # open model: threads (default) or async (one asyncio loop, for rates of several hundred
+                          # RPS or a rate limiter test against a slow backend; proxy variables are not honored)
 step_seconds: 60          # duration of each stage
 settle_seconds: 5         # first seconds of a stage that are not measured
 warmup_seconds: 30        # unmeasured warm-up before the first stage
@@ -67,6 +69,8 @@ rate_limit:
   scenario: without-allowlist
   expected: false           # true: a limiter that never holds is a finding
   # expected_requests: 300  # requests per window the limiter should allow one client, shown in the report
+  # window_seconds: 60      # length of that window (default 1). With a known limit, a run that never SENT faster
+  #                         # than it is reported as "not exercised" instead of a verdict on the limiter
   # note: "generator IP on the API allowlist, emptied after the window"   # how the allowlist was applied
   # Commands for `both` (empty: the operator is asked at the switch). They run on the generator machine.
   # allowlist_on: "./allowlist.sh on"

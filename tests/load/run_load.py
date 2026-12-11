@@ -48,11 +48,13 @@ Config in load.yml. Usage:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
 import os
 import platform
 import re
+import ssl
 import statistics
 import subprocess
 import sys
@@ -81,8 +83,9 @@ DEFAULTS = {
     "step_seconds": 30, "settle_seconds": 5, "warmup_seconds": 10,
     "max_error_rate": 0.01, "max_p95_ms": 3000, "max_limited_rate": 0.5, "plateau_gain": 0.05, "behind_ratio": 0.9,
     "request_timeout": 15, "cooldown_seconds": 10, "recovery_seconds": 60, "apdex_t_ms": 500,
-    "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10, "refine_steps": 2,
+    "confirm_runs": 3, "confirm_seconds": 30, "stable_cv": 0.10, "refine_steps": 2, "engine": "threads",
 }
+ENGINES = ("threads", "async")   # open model only; the closed model always runs one thread per user
 SOAK_DEFAULTS = {"enabled": True, "seconds": 600, "rate_share": 0.7, "window_seconds": 30, "max_drift": 0.5}
 SPIKE_DEFAULTS = {"enabled": True, "multiplier": 1.5, "seconds": 30, "baseline_share": 0.5, "baseline_seconds": 20,
                   "recovery_window_seconds": 60}
@@ -95,7 +98,8 @@ LOCAL_HOSTS = {"localhost", "::1", "0.0.0.0"}
 CONDITIONS = ("with-allowlist", "without-allowlist")   # run order of the `both` scenario
 SCENARIOS = ("without-allowlist", "with-allowlist", "both")
 RATE_LIMIT_DEFAULTS = {"scenario": "without-allowlist", "expected": False, "expected_requests": None,
-                       "allowlist_on": "", "allowlist_off": "", "switch_wait_seconds": 15, "note": ""}
+                       "window_seconds": 1, "allowlist_on": "", "allowlist_off": "", "switch_wait_seconds": 15,
+                       "note": ""}
 
 
 def expand(v):
@@ -234,10 +238,13 @@ def summarize(samples, total_seconds, level, t_ms=500, offered=None, settle=0.0)
 
     Latency and error figures use the requests that were meant to start inside the window; throughput counts
     the requests that COMPLETED inside it, so a system that falls behind shows a lower rate than the offered one.
+    The sent rate counts the requests that actually LEFT the generator inside the window (done minus service time):
+    it is the rate that reached the target, which a rate limiter judges.
     """
     window = max(0.001, total_seconds - settle)
     kept = [s for s in samples if s[3] >= settle]
     done_in_window = sum(1 for s in samples if settle <= s[4] <= total_seconds)
+    sent_in_window = sum(1 for s in samples if settle <= s[4] - s[5] / 1000.0 <= total_seconds)
     total = len(kept)
     answered = [s for s in kept if s[0] is not None]
     lat = [s[1] for s in answered]
@@ -258,6 +265,7 @@ def summarize(samples, total_seconds, level, t_ms=500, offered=None, settle=0.0)
                           "p50": round(percentile(glat, 50), 1), "p95": round(percentile(glat, 95), 1),
                           "error_rate": round(bad / len(group), 4)})
     return {"level": level, "offered_rps": offered, "seconds": round(window, 1), "requests": total, "rps": rps,
+            "sent_rps": round(sent_in_window / window, 2),
             "error_rate": round(failed / total, 4) if total else 0.0,
             "limited_rate": round(limited / total, 4) if total else 0.0,
             "mean": mean, "p50": round(percentile(lat, 50), 1), "p90": round(percentile(lat, 90), 1),
@@ -673,6 +681,163 @@ def run_open_stage(make_session, base, endpoints, rate, seconds, timeout, max_wo
     return samples, clock() - t0
 
 
+class AsyncHTTP:
+    """Minimal HTTP/1.1 client on asyncio streams with a keep-alive pool, for request rates threads cannot reach.
+
+    One event loop keeps thousands of requests in flight, where a thread per request runs out of CPU under the GIL.
+    It sends the headers of the session the thread engine uses (auth, user agent), reads the body by Content-Length,
+    chunked encoding or connection close and discards it. The timeout covers the whole request, connect included.
+    Proxy environment variables are not honored.
+    """
+
+    def __init__(self, base, headers, verify=True):
+        u = urlparse(base)
+        self.https = u.scheme == "https"
+        self.host = u.hostname
+        self.port = u.port or (443 if self.https else 80)
+        self.prefix = u.path.rstrip("/")
+        self.host_header = u.netloc.rsplit("@", 1)[-1]
+        self.headers = dict(headers)
+        self.ssl = None
+        if self.https:
+            self.ssl = ssl.create_default_context()
+            if not verify:
+                self.ssl.check_hostname = False
+                self.ssl.verify_mode = ssl.CERT_NONE
+        self.idle = []
+
+    async def _connect(self):
+        return await asyncio.open_connection(self.host, self.port, ssl=self.ssl,
+                                             server_hostname=self.host if self.https else None)
+
+    def _request_bytes(self, ep):
+        method = ep.get("method", "GET").upper()
+        headers = dict(self.headers)
+        body = b""
+        if ep.get("json") is not None:
+            body = json.dumps(ep["json"]).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        if body or method in ("POST", "PUT", "PATCH"):
+            headers["Content-Length"] = str(len(body))
+        lines = [f"{method} {self.prefix}{ep['path']} HTTP/1.1", f"Host: {self.host_header}"]
+        lines += [f"{k}: {v}" for k, v in headers.items() if k.lower() != "host"]
+        return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1") + body, method
+
+    async def _exchange(self, conn, ep):
+        """Send one request on `conn`; returns (status, connection reusable)."""
+        reader, writer = conn
+        payload, method = self._request_bytes(ep)
+        writer.write(payload)
+        await writer.drain()
+        status_line = await reader.readline()
+        if not status_line:
+            raise ConnectionError("connection closed before the response")
+        version, status = status_line.split(None, 2)[:2]
+        status = int(status)
+        headers = {}
+        while True:
+            line = await reader.readline()
+            if line in (b"\r\n", b"\n", b""):
+                break
+            key, _, value = line.decode("latin-1").partition(":")
+            headers[key.strip().lower()] = value.strip()
+        keep = version == b"HTTP/1.1" and headers.get("connection", "").lower() != "close"
+        if method == "HEAD" or status in (204, 304) or status < 200:
+            return status, keep
+        if "chunked" in headers.get("transfer-encoding", "").lower():
+            while True:
+                size = int((await reader.readline()).split(b";")[0].strip() or b"0", 16)
+                if size == 0:
+                    while (await reader.readline()) not in (b"\r\n", b"\n", b""):
+                        pass  # trailers
+                    break
+                await reader.readexactly(size + 2)
+        elif "content-length" in headers:
+            await reader.readexactly(int(headers["content-length"]))
+        else:
+            await reader.read()  # body ends when the server closes the connection
+            keep = False
+        return status, keep
+
+    async def _attempt(self, ep):
+        reused = bool(self.idle)
+        conn = self.idle.pop() if reused else await self._connect()
+        try:
+            status, keep = await self._exchange(conn, ep)
+        except (ConnectionError, asyncio.IncompleteReadError, ValueError, OSError):
+            self._close(conn)
+            if not reused:
+                raise
+            # The server may close an idle keep-alive connection at any time: retry once on a fresh one.
+            conn = await self._connect()
+            try:
+                status, keep = await self._exchange(conn, ep)
+            except BaseException:
+                self._close(conn)
+                raise
+        except BaseException:
+            self._close(conn)
+            raise
+        if keep:
+            self.idle.append(conn)
+        else:
+            self._close(conn)
+        return status
+
+    async def request(self, ep, timeout):
+        """Status code of one request, or None on a connection error or timeout."""
+        try:
+            return await asyncio.wait_for(self._attempt(ep), timeout)
+        except Exception:  # noqa: BLE001  (any failure is a failed request, like the thread engine)
+            return None
+
+    @staticmethod
+    def _close(conn):
+        try:
+            conn[1].close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def close_all(self):
+        while self.idle:
+            self._close(self.idle.pop())
+
+
+async def _open_stage_async(client, endpoints, rate, seconds, timeout, max_workers, clock):
+    mix = weighted(endpoints)
+    total = max(1, int(rate * seconds))
+    samples, gate = [], asyncio.Semaphore(max_workers)
+    t0 = clock()
+
+    async def task(k, intended):
+        async with gate:
+            ep = mix[k % len(mix)]
+            begun = clock()
+            status = await client.request(ep, timeout)
+            done = clock()
+        samples.append((status, (done - intended) * 1000.0, ep.get("name") or ep["path"], intended - t0, done - t0,
+                        (done - begun) * 1000.0))
+
+    tasks = []
+    try:
+        for k in range(total):
+            intended = t0 + k / rate
+            wait = intended - clock()
+            await asyncio.sleep(wait if wait > 0 else 0)
+            tasks.append(asyncio.create_task(task(k, intended)))
+        await asyncio.gather(*tasks)
+    finally:
+        client.close_all()
+    return samples, clock() - t0
+
+
+def run_open_stage_async(make_session, base, endpoints, rate, seconds, timeout, max_workers, clock=time.monotonic):
+    """Same contract as `run_open_stage` on one asyncio event loop: `max_workers` caps the requests in flight."""
+    sess = make_session()
+    client = AsyncHTTP(base, getattr(sess, "headers", {}) or {}, getattr(sess, "verify", True) is not False)
+    return asyncio.run(_open_stage_async(client, endpoints, float(rate), seconds, timeout, max_workers, clock))
+
+
 def run_closed_stage(make_session, base, endpoints, users, seconds, timeout, think_ms, sender=send,
                      clock=time.monotonic):
     """`users` workers loop for `seconds`, each pausing `think_ms` between requests. Returns (samples, elapsed)."""
@@ -743,7 +908,11 @@ class Runner:
         timeout = float(setting(self.cfg, "request_timeout"))
         t_ms = float(setting(self.cfg, "apdex_t_ms"))
         started = time.time()
-        if self.model == "open":
+        if self.model == "open" and setting(self.cfg, "engine") == "async":
+            samples, _ = run_open_stage_async(self.make_session, self.base, self.endpoints, float(level), seconds,
+                                              timeout, int(setting(self.cfg, "max_workers")))
+            stats = summarize(samples, seconds, level, t_ms, float(level), settle)
+        elif self.model == "open":
             samples, _ = run_open_stage(self.make_session, self.base, self.endpoints, float(level), seconds, timeout,
                                         int(setting(self.cfg, "max_workers")), self.sender)
             stats = summarize(samples, seconds, level, t_ms, float(level), settle)
@@ -957,13 +1126,42 @@ def capacity_summary(cfg, history, reason, started, finished, confirmed=None, so
     }
 
 
+def limit_rate(rl):
+    """The configured limit in requests per second (`expected_requests` per `window_seconds`), or None."""
+    if not rl.get("expected_requests"):
+        return None
+    return float(rl["expected_requests"]) / max(0.001, float(rl.get("window_seconds") or 1))
+
+
+def exercised(engaged, first_limited, generator_bound, peak_sent, limit):
+    """Whether the run actually put the limiter to the test.
+
+    True when any HTTP 429 came back or the rate that reached the target went above the known limit; False when the
+    generator fell behind or never sent faster than the limit; None when the limit is unknown.
+    """
+    if engaged or first_limited:
+        return True
+    if generator_bound:
+        return False
+    if limit is None:
+        return None
+    return peak_sent > limit
+
+
 def limiter_status(cfg, runner, history, reason):
     """How the rate limiter behaved during one run: it holds when the ramp stopped on HTTP 429."""
     rl = rate_limit_settings(cfg)
     max_error = max((s["error_rate"] for s in history), default=0.0)
-    return {"engaged": reason == "limited", "healthy": max_error <= float(setting(cfg, "max_error_rate")),
+    peak_sent = max((s.get("sent_rps", 0.0) for s in history), default=0.0)
+    limit = limit_rate(rl)
+    bound = client_bound(history, setting(cfg, "model"), cfg)
+    engaged = reason == "limited"
+    return {"engaged": engaged, "healthy": max_error <= float(setting(cfg, "max_error_rate")),
             "first_limited": runner.first_limited, "requests_sent": runner.sent, "max_error_rate": max_error,
-            "expected": bool(rl["expected"]), "expected_requests": rl["expected_requests"], "note": rl["note"]}
+            "expected": bool(rl["expected"]), "expected_requests": rl["expected_requests"],
+            "window_seconds": float(rl["window_seconds"]), "limit_rps": limit, "peak_sent_rps": peak_sent,
+            "generator_bound": bound, "exercised": exercised(engaged, runner.first_limited, bound, peak_sent, limit),
+            "note": rl["note"]}
 
 
 def limiter_row(status, history, reason, cfg, url):
@@ -972,8 +1170,8 @@ def limiter_row(status, history, reason, cfg, url):
     first = status["first_limited"]
     top = history[-1]["level"] if history else 0
     err = f"{status['max_error_rate'] * 100:.1f}"
-    expected = (f" Batas yang diharapkan {status['expected_requests']} request per jendela."
-                if status.get("expected_requests") else "")
+    expected = (f" Batas yang diharapkan {status['expected_requests']} request per "
+                f"{status.get('window_seconds', 1):g} detik." if status.get("expected_requests") else "")
     if status["engaged"] and first:
         held = (f"Rate limiter menahan klien tunggal dengan HTTP 429 mulai request ke-{first['request']} pada beban "
                 f"{first['level']:g} {unit}")
@@ -989,12 +1187,21 @@ def limiter_row(status, history, reason, cfg, url):
                 f"{first['level']:g} {unit}, tetapi layanan sudah gagal lebih dulu (error 5xx dan timeout {err}%) "
                 f"sebelum pembatasan menjadi dominan. Pengujian berhenti karena {REASON_TEXT.get(reason, reason)}. "
                 f"Batas rate limiter berada di atas kapasitas layanan sehingga tidak melindunginya.{expected}")
+    elif status.get("exercised") is False:
+        # Not a verdict on the limiter: the load that reached the target never went above its limit.
+        ok = True
+        sent = f"{status.get('peak_sent_rps', 0):g}"
+        why = ("generator beban tertinggal dari laju yang ditawarkan" if status.get("generator_bound") else
+               f"laju kirim tertinggi tidak melewati batas {status['limit_rps']:g} request/detik")
+        note = (f"Rate limiter tidak teruji: {why}, sehingga laju yang sampai ke target ({sent} request/detik) tidak "
+                f"cukup untuk memicunya. Hasil ini bukan bukti ada atau tidaknya rate limiter.{expected}")
     else:
         ok = not status["expected"]
         note = (f"Tidak ada HTTP 429 yang dominan sampai beban {top:g} {unit} ({status['requests_sent']} request). "
                 f"Pengujian berhenti karena {REASON_TEXT.get(reason, reason)}.")
         note += (" Rate limiter yang diharapkan tidak menahan banjir request dari satu klien." if status["expected"]
-                 else " Target tidak dinyatakan memakai rate limiter.")
+                 else " Target tidak dinyatakan memakai rate limiter; uji ini tidak membuktikan ada atau tidaknya "
+                      "rate limiter.")
     return {"check": "beban: rate limiter (allowlist tidak aktif)", "status": None, "ok": ok, "note": note,
             "url": url, "kind": "load-no-ratelimit"}
 
@@ -1133,6 +1340,8 @@ def main(argv=None):
         return 2
     try:
         chosen = scenario(cfg, args.scenario)
+        if setting(cfg, "engine") not in ENGINES:
+            raise ValueError(f"engine tidak dikenal: {setting(cfg, 'engine')} (pilih {', '.join(ENGINES)})")
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2

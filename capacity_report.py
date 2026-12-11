@@ -234,6 +234,14 @@ TXT = {
     "p_growth": ("Faktor kenaikan per tahap", "Growth factor per stage", "Steigerungsfaktor je Stufe"),
     "p_refine": ("Langkah penyempurnaan setelah batas", "Refinement steps after the limit",
                  "Verfeinerungsschritte nach der Grenze"),
+    "p_engine": ("Mesin generator", "Generator engine", "Generator-Engine"),
+    "p_engine_threads": ("thread (satu thread per request berjalan)", "threads (one thread per request in flight)",
+                         "Threads (ein Thread je laufendem Request)"),
+    "p_engine_async": ("async (asyncio, satu event loop dengan pool koneksi keep-alive)",
+                       "async (asyncio, one event loop with a keep-alive connection pool)",
+                       "async (asyncio, eine Event-Loop mit Keep-alive-Verbindungspool)"),
+    "p_workers": ("Request berjalan bersamaan maksimum", "Maximum requests in flight",
+                  "Maximal gleichzeitig laufende Requests"),
     "p_step": ("Durasi tahap / tidak diukur di awal (detik)", "Stage duration / unmeasured start (seconds)",
                "Stufendauer / ungemessener Anfang (Sekunden)"),
     "p_warm": ("Pemanasan (detik)", "Warm-up (seconds)", "Aufwärmphase (Sekunden)"),
@@ -482,6 +490,18 @@ TXT = {
     "a_bottleneck": ("Sumber daya tertinggi pada tahap terakhir: {name} rata-rata {mean}{unit} (maksimum {max}{unit}).",
                      "Highest resource at the last stage: {name} mean {mean}{unit} (maximum {max}{unit}).",
                      "Höchste Ressource in der letzten Stufe: {name} Mittel {mean}{unit} (Maximum {max}{unit})."),
+    "a_hidden_limit": ("Tidak ada sumber daya host yang jenuh saat sistem berhenti bertambah (tertinggi {name} "
+                       "{max}{unit}). Bottleneck kemungkinan berada pada batas per layanan yang tidak terlihat dari "
+                       "metrik host, misalnya batas CPU container, jumlah worker atau thread, atau pool koneksi; "
+                       "pantau metrik per container pada uji berikutnya.",
+                       "No host resource was saturated when the system stopped scaling (highest {name} {max}{unit}). "
+                       "The bottleneck probably sits in a per-service limit that host metrics do not show, such as a "
+                       "container CPU limit, the number of workers or threads, or a connection pool; monitor "
+                       "per-container metrics in the next test.",
+                       "Keine Host-Ressource war gesättigt, als das System nicht mehr skalierte (höchste {name} "
+                       "{max}{unit}). Der Engpass liegt vermutlich in einer Grenze je Dienst, die Host-Metriken nicht "
+                       "zeigen, etwa ein CPU-Limit des Containers, die Zahl der Worker oder Threads oder ein "
+                       "Verbindungspool; im nächsten Test Metriken je Container überwachen."),
     "a_recover_ok": ("Setelah beban dihentikan, layanan kembali menjawab normal; tidak ditemukan kerusakan yang bertahan.",
                      "After the load stopped, the service answered normally again; no lasting damage was found.",
                      "Nach dem Ende der Last antwortete der Dienst wieder normal; kein bleibender Schaden."),
@@ -597,6 +617,13 @@ TXT = {
         "Latency includes the network between the load generator and the target. A test from another location can give "
         "different figures.",
         "Die Latenz umfasst das Netzwerk zwischen Lastgenerator und Ziel; andere Standorte können andere Werte liefern."),
+    "lim_network_local": (
+        "Generator dan target berada di host yang sama, sehingga latency hanya mencakup TLS dan reverse proxy, tanpa "
+        "jaringan antara pengguna dan sistem. Latency dari lokasi pengguna akan lebih tinggi.",
+        "The generator and the target share one host, so latency covers only TLS and the reverse proxy, not the "
+        "network between users and the system. Latency from user locations will be higher.",
+        "Generator und Ziel teilen sich einen Host; die Latenz umfasst daher nur TLS und den Reverse Proxy, nicht das "
+        "Netzwerk zwischen Nutzern und System. Von Nutzerstandorten aus ist die Latenz höher."),
     "lim_client": (
         "Peringatan: mesin penguji kemungkinan menjadi bottleneck (request terlambat dimulai di sisi penguji, atau request "
         "yang berjalan bersamaan jauh di bawah pengguna yang dikonfigurasi), sehingga kapasitas sebenarnya dapat lebih "
@@ -729,9 +756,28 @@ TXT = {
     "rl_absent_expected": ("Rate limiter yang diharapkan tidak menahan: tidak ada HTTP 429 dominan sampai beban {level}.",
                            "The expected rate limiter did not hold: no dominant HTTP 429 up to {level}.",
                            "Der erwartete Rate Limiter griff nicht: kein dominantes HTTP 429 bis {level}."),
-    "rl_absent": ("Tidak ada HTTP 429 dominan sampai beban {level}; rate limiter tidak terdeteksi pada jalur yang diuji.",
-                  "No dominant HTTP 429 up to {level}; no rate limiter was detected on the tested path.",
-                  "Kein dominantes HTTP 429 bis {level}; auf dem getesteten Pfad wurde kein Rate Limiter erkannt."),
+    "rl_absent": ("Tidak ada HTTP 429 dominan sampai beban {level}: generator tidak dibatasi pada beban ini. Uji ini "
+                  "tidak membuktikan ada atau tidaknya rate limiter.",
+                  "No dominant HTTP 429 up to {level}: the generator was not limited at this load. This test does not "
+                  "prove whether a rate limiter is present.",
+                  "Kein dominantes HTTP 429 bis {level}: der Generator wurde bei dieser Last nicht begrenzt. Dieser "
+                  "Test belegt weder das Vorhandensein noch das Fehlen eines Rate Limiters."),
+    "rl_untested": ("Rate limiter tidak teruji: laju kirim tertinggi ke target {sent} request/detik tidak melewati batas "
+                    "{limit} request/detik. Hasil ini bukan bukti ada atau tidaknya rate limiter.",
+                    "Rate limiter not exercised: the highest rate sent to the target, {sent} requests/second, stayed "
+                    "under the limit of {limit} requests/second. This is no evidence either way.",
+                    "Rate Limiter nicht geprüft: die höchste an das Ziel gesendete Rate von {sent} Requests/Sekunde "
+                    "blieb unter der Grenze von {limit} Requests/Sekunde. Das ist kein Beleg in die eine oder andere "
+                    "Richtung."),
+    "rl_untested_client": ("Rate limiter tidak teruji: generator beban tertinggal dari laju yang ditawarkan, sehingga "
+                           "laju yang sampai ke target ({sent} request/detik) tidak cukup untuk memicunya. Ulangi dengan "
+                           "generator yang lebih kuat (misalnya `engine: async`).",
+                           "Rate limiter not exercised: the load generator fell behind the offered rate, so the rate "
+                           "that reached the target ({sent} requests/second) was too low to trigger it. Repeat with a "
+                           "stronger generator (for example `engine: async`).",
+                           "Rate Limiter nicht geprüft: der Lastgenerator blieb hinter der angebotenen Rate zurück, "
+                           "sodass die am Ziel ankommende Rate ({sent} Requests/Sekunde) nicht ausreichte, um ihn "
+                           "auszulösen. Mit einem stärkeren Generator wiederholen (etwa `engine: async`)."),
     "rl_without_none": ("Kondisi allowlist tidak aktif tidak dijalankan; efektivitas rate limiter di bawah beban tidak "
                         "diverifikasi.",
                         "The run without allowlist was not done; the effectiveness of the rate limiter under load was "
@@ -752,8 +798,8 @@ TXT = {
                         "von der Anwendung gesehene Generatoradresse wirklich auf der Allowlist steht."),
     "rl_note": ("Cara allowlist diterapkan: {note}", "How the allowlist was applied: {note}",
                 "Umsetzung der Allowlist: {note}"),
-    "rl_expected": ("Batas yang diharapkan: {n} request per jendela.", "Expected limit: {n} requests per window.",
-                    "Erwartete Grenze: {n} Requests pro Fenster."),
+    "rl_expected": ("Batas yang diharapkan: {n} request per {w} detik.", "Expected limit: {n} requests per {w} seconds.",
+                    "Erwartete Grenze: {n} Requests pro {w} Sekunden."),
     "m_limiter": ("Rate limiter (allowlist tidak aktif)", "Rate limiter (allowlist inactive)",
                   "Rate Limiter (Allowlist inaktiv)"),
     "v_held": ("menahan, layanan sehat", "holds, service healthy", "greift, Dienst gesund"),
@@ -761,6 +807,8 @@ TXT = {
     "v_absent": ("tidak menahan", "does not hold", "greift nicht"),
     "v_overrun": ("layanan gagal sebelum rate limiter menahan", "service fails before the rate limiter holds",
                   "Dienst versagt, bevor der Rate Limiter greift"),
+    "v_untested": ("tidak teruji", "not exercised", "nicht geprüft"),
+    "v_not_triggered": ("tidak terpicu", "not triggered", "nicht ausgelöst"),
     "s_ratelimit": ("Kondisi rate limiter", "Rate limiter condition", "Rate-Limiter-Bedingung"),
     "s_rl_runs": ("Dijalankan: {runs}; analisis utama: {primary}", "Run: {runs}; main analysis: {primary}",
                   "Durchgeführt: {runs}; Hauptanalyse: {primary}"),
@@ -1105,10 +1153,17 @@ def limiter_state(run):
 
 
 def limiter_ok(state):
-    """True (holds, healthy), False (finding) or None (no limiter and none expected)."""
+    """True (holds, healthy), False (finding) or None (no limiter expected, or the run never exercised it)."""
     if state["engaged"]:
         return bool(state["healthy"])
+    if untested(state):
+        return None
     return False if state.get("expected") else None
+
+
+def untested(state):
+    """The load that reached the target never went above the limit, or the generator fell behind: no verdict."""
+    return bool(not state["engaged"] and not overrun(state) and state.get("exercised") is False)
 
 
 def limiter_line(data, run):
@@ -1123,10 +1178,14 @@ def limiter_line(data, run):
         line = tx("rl_ok" if state["healthy"] else "rl_unhealthy", n=n, level=level, err=err)
     elif overrun(state):
         line = tx("rl_overrun", n=first["request"], level=level_text(data, first["level"]), err=err)
+    elif untested(state):
+        sent = num(state.get("peak_sent_rps") or 0)
+        line = (tx("rl_untested_client", sent=sent) if state.get("generator_bound") else
+                tx("rl_untested", sent=sent, limit=num(state.get("limit_rps") or 0)))
     else:
         line = tx("rl_absent_expected" if state.get("expected") else "rl_absent", level=top)
     if state.get("expected_requests"):
-        line += " " + tx("rl_expected", n=state["expected_requests"])
+        line += " " + tx("rl_expected", n=state["expected_requests"], w=num(state.get("window_seconds") or 1))
     return line
 
 
@@ -1139,7 +1198,11 @@ def limiter_short(run):
     state = limiter_state(run)
     if state["engaged"]:
         return tx("v_held") if state["healthy"] else tx("v_unhealthy")
-    return tx("v_overrun") if overrun(state) else tx("v_absent")
+    if overrun(state):
+        return tx("v_overrun")
+    if untested(state):
+        return tx("v_untested")
+    return tx("v_absent") if state.get("expected") else tx("v_not_triggered")
 
 
 # ── charts ──────────────────────────────────────────────────────────────────
@@ -1364,6 +1427,9 @@ def parameter_rows(data):
         (tx("e_python"), env["python"]), (tx("e_time"), f"{env['started']} - {env['finished']}"),
         (tx("e_duration"), env["duration_seconds"]),
         (tx("p_model"), tx("p_open") if is_open(data) else tx("p_closed")),
+        (tx("p_engine"), tx("p_engine_async") if p.get("engine") == "async" and is_open(data) else
+         tx("p_engine_threads")),
+        (tx("p_workers"), p.get("max_workers") if is_open(data) else "-"),
         (tx("p_start"), start), (tx("p_cap"), top), (tx("p_growth"), p["growth"]),
         (tx("p_refine"), p.get("refine_steps", 0)),
         (tx("p_step"), f"{num(p['step_seconds'])} / {num(p.get('settle_seconds', 0))}"),
@@ -1530,6 +1596,11 @@ def ratelimit_table(data):
     return header, rows
 
 
+# The system stopped scaling (not a limiter, cap or abort) while no host resource reached this share: the limit is
+# per service (container CPU quota, workers, pools), invisible in host metrics.
+SATURATION_REASONS = ("errors", "latency", "behind", "plateau")
+HOST_SATURATED_PERCENT = 80.0
+
 STOP_ANALYSIS = {"errors": "a_errors", "latency": "a_latency", "behind": "a_behind", "plateau": "a_plateau",
                  "limited": "a_limited", "cap": "a_cap_reached", "agreed_cap": "a_agreed_cap", "aborted": "a_aborted"}
 
@@ -1546,6 +1617,11 @@ def analysis_lines(data):
     if last:
         name, r = max(last.items(), key=lambda kv: kv[1]["mean"] if kv[1].get("unit") == "%" else -1)
         lines.append(tx("a_bottleneck", name=name, mean=num(r["mean"]), max=num(r["max"]), unit=r.get("unit", "")))
+        percent = [(k, v) for k, v in last.items() if v.get("unit") == "%"]
+        if cap.get("stop_reason") in SATURATION_REASONS and percent:
+            top, peak = max(percent, key=lambda kv: kv[1]["max"])
+            if peak["max"] < HOST_SATURATED_PERCENT:
+                lines.append(tx("a_hidden_limit", name=top, max=num(peak["max"]), unit="%"))
     if cap.get("recovered", True) is not None:
         lines.append(tx("a_recover_ok") if cap.get("recovered", True) else tx("a_recover_bad"))
     return lines
@@ -1591,7 +1667,7 @@ def recommendation_lines(data):
 
 def limitation_lines(data):
     cap = data["capacity"]
-    lines = [tx("lim_env"), tx("lim_network")]
+    lines = [tx("lim_env"), tx("lim_network_local" if cap.get("topology") == "same-host" else "lim_network")]
     if cap.get("topology") == "same-host":
         lines.append(tx("lim_same_host"))
     elif cap.get("topology") in ("remote-vpn", "remote-internet"):

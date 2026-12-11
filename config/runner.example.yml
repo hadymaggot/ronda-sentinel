@@ -293,7 +293,8 @@ modules:
     start_rps: 5
     growth: 1.5
     refine_steps: 2                # bisect between the last passing and the failing stage (0 = off)
-    max_rps: 300                   # safety limit of the tool; the agreed ceiling goes in plan.max_load
+    engine: threads                # open model: threads, or async for several hundred RPS
+    max_rps: 300                  # safety limit of the tool; the agreed ceiling goes in plan.max_load
     step_seconds: 60
     warmup_seconds: 30
     max_error_rate: 0.01
