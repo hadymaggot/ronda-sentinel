@@ -717,6 +717,15 @@ TXT = {
                      "service was unhealthy while it did: 5xx errors and timeouts reached {err}%.",
                      "Der Rate Limiter hielt einen einzelnen Client ab Request {n} bei {level} mit HTTP 429 zurück, "
                      "doch der Dienst war dabei ungesund: 5xx-Fehler und Timeouts erreichten {err} %."),
+    "rl_overrun": ("Rate limiter mulai membalas HTTP 429 pada request ke-{n} pada beban {level}, tetapi layanan sudah "
+                   "gagal lebih dulu (error 5xx dan timeout {err}%) sebelum pembatasan menjadi dominan: batas rate "
+                   "limiter berada di atas kapasitas layanan sehingga tidak melindunginya.",
+                   "The rate limiter started answering HTTP 429 from request {n} at {level}, but the service failed "
+                   "first (5xx errors and timeouts {err}%) before limiting became dominant: the rate limit lies above "
+                   "the capacity of the service, so it does not protect it.",
+                   "Der Rate Limiter antwortete ab Request {n} bei {level} mit HTTP 429, doch der Dienst versagte "
+                   "zuerst (5xx-Fehler und Timeouts {err} %), bevor die Begrenzung überwog: die Grenze liegt über der "
+                   "Kapazität des Dienstes und schützt ihn daher nicht."),
     "rl_absent_expected": ("Rate limiter yang diharapkan tidak menahan: tidak ada HTTP 429 dominan sampai beban {level}.",
                            "The expected rate limiter did not hold: no dominant HTTP 429 up to {level}.",
                            "Der erwartete Rate Limiter griff nicht: kein dominantes HTTP 429 bis {level}."),
@@ -750,6 +759,8 @@ TXT = {
     "v_held": ("menahan, layanan sehat", "holds, service healthy", "greift, Dienst gesund"),
     "v_unhealthy": ("menahan, layanan tidak sehat", "holds, service unhealthy", "greift, Dienst ungesund"),
     "v_absent": ("tidak menahan", "does not hold", "greift nicht"),
+    "v_overrun": ("layanan gagal sebelum rate limiter menahan", "service fails before the rate limiter holds",
+                  "Dienst versagt, bevor der Rate Limiter greift"),
     "s_ratelimit": ("Kondisi rate limiter", "Rate limiter condition", "Rate-Limiter-Bedingung"),
     "s_rl_runs": ("Dijalankan: {runs}; analisis utama: {primary}", "Run: {runs}; main analysis: {primary}",
                   "Durchgeführt: {runs}; Hauptanalyse: {primary}"),
@@ -1110,6 +1121,8 @@ def limiter_line(data, run):
         n = first["request"] if first else "?"
         level = level_text(data, first["level"]) if first else top
         line = tx("rl_ok" if state["healthy"] else "rl_unhealthy", n=n, level=level, err=err)
+    elif overrun(state):
+        line = tx("rl_overrun", n=first["request"], level=level_text(data, first["level"]), err=err)
     else:
         line = tx("rl_absent_expected" if state.get("expected") else "rl_absent", level=top)
     if state.get("expected_requests"):
@@ -1117,11 +1130,16 @@ def limiter_line(data, run):
     return line
 
 
+def overrun(state):
+    """The limiter answered some HTTP 429, but the service failed before limiting became dominant."""
+    return bool(not state["engaged"] and state.get("first_limited") and not state.get("healthy", True))
+
+
 def limiter_short(run):
     state = limiter_state(run)
     if state["engaged"]:
         return tx("v_held") if state["healthy"] else tx("v_unhealthy")
-    return tx("v_absent")
+    return tx("v_overrun") if overrun(state) else tx("v_absent")
 
 
 # ── charts ──────────────────────────────────────────────────────────────────

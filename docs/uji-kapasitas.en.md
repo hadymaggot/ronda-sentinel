@@ -39,7 +39,7 @@ Where the load generator sits decides whether the measured figure is the capacit
 | `remote-vpn` | Limited | When the system is reachable only through a VPN or tunnel; the VPN often saturates before the system |
 | `same-host` | **Not recommended** | Only to try the module or diagnose a component; the generator competes with the application for CPU and memory and skips the user network path, so the report marks the result as biased |
 
-The common pattern: one formal run from `same-network` for the application capacity, then if needed one run from `remote-internet` at a lower load for the end-to-end path. A tester laptop on Wi-Fi, VPN or WARP only suits small trials, because the laptop uplink saturates first. The report checks for this (Little's law and scheduling lag) and warns when the load generator was probably the bottleneck.
+The common pattern: one formal run from `same-network` for the application capacity, then if needed one run from `remote-internet` at a lower load for the end-to-end path. A tester laptop on Wi-Fi, VPN or WARP only suits small trials, because the laptop uplink saturates first. The report checks for this (Little's law and scheduling lag) and warns when the load generator was probably the bottleneck. The check looks at the stages that decide the result, the best passing stage and the first stage above it. Generator workers used up because the server answers slowly (offered rate × service time above the worker count) do not count as a weak generator: that is the server's queue reaching the generator.
 
 ## With or without an agreed capacity
 
@@ -57,7 +57,7 @@ A rate limiter holds back a flood of requests from one source. Because the load 
 | `with-allowlist` | The generator address is exempt from the rate limiter during the test window | The real capacity of the application behind the rate limiter |
 | `both` | `with-allowlist` first, then the allowlist is switched off and `without-allowlist` runs | Both, plus proof that the rate limiter is active again after the test |
 
-The scenario can be changed per run with the `SAK_LOAD_SCENARIO` environment variable. A run of one condition is merged with a run of the other condition against the same target, so the report still compares both when they run separately. Set `expected: true` when the target must have a rate limiter: a limiter that never holds becomes a finding. Without it, the result is informational.
+The scenario can be changed per run with the `SAK_LOAD_SCENARIO` environment variable. A run of one condition is merged with a run of the other condition against the same target, so the report still compares both when they run separately. Set `expected: true` when the target must have a rate limiter: a limiter that never holds becomes a finding. Without it, the result is informational. When the limiter already answered some HTTP 429 but the service failed first (5xx or timeouts over the limit before 429 dominated), the report says so separately: the rate limit lies above the capacity of the service, so it does not protect it.
 
 In the `both` scenario, `allowlist_on` and `allowlist_off` run on the generator machine to change the allowlist on the target, for example a script that fills the allowlist variable of the application and restarts the service. When both are empty, the module asks the operator to change it by hand. The allowlist is always switched off at the end, also when the test is aborted with Ctrl+C.
 
