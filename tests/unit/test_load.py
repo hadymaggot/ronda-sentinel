@@ -758,3 +758,37 @@ def test_monitor_session_does_not_carry_the_target_token(monkeypatch):
         LD.run_all({"endpoints": [{"path": "/"}]}, "http://t", lambda: LD._session({"header": "Authorization",
                                                                                       "value": "Bearer secret"}, False))
     assert "Authorization" not in seen["headers"]
+
+
+def test_run_all_ends_with_the_rate_limiter_phase_and_judges_from_it():
+    """A limiter that answers 429 above 300 requests/second: the phase runs after the ramp, and the recovery probe
+    after the phase."""
+    order = []
+
+    def limiter(sess, base, ep, timeout):
+        return 200, 1.0
+
+    original = LD.run_open_stage
+
+    def stage_429(make_session, base, endpoints, rate, seconds, *args, **kwargs):
+        order.append(rate)
+        samples, n = original(make_session, base, endpoints, rate, seconds, *args, **kwargs)
+        if rate > 300:   # a third of the requests get HTTP 429 above the limit
+            samples = [((429,) + s[1:]) if i % 3 == 0 else s for i, s in enumerate(samples)]
+        return samples, n
+
+    cfg = quick_cfg(plan={"max_load": 450},
+                    rate_limit={"expected": True, "expected_requests": 300, "window_seconds": 1,
+                                "probe": {"enabled": True, "multiplier": 1.5, "seconds": 0.3}})
+    LD.run_open_stage = stage_429
+    try:
+        rows, history, reason, summary = LD.run_all(cfg, "http://t", lambda: None, limiter,
+                                                    probe=lambda *a: order.append("recovery") or True)
+    finally:
+        LD.run_open_stage = original
+    assert order[-2:] == [450, "recovery"] and max(s["level"] for s in history) == 200
+    st = summary["rate_limit"]
+    assert st["phase"] == "probe" and st["engaged"] and st["healthy"] and st["probe"]["level"] == 450
+    assert st["probe"]["limited_rate"] > 0.3 and st["capacity_rps"] == summary["capacity_rps"]
+    assert rows[-1]["kind"] == "load-no-ratelimit" and rows[-1]["ok"] and "Fase uji rate limiter" in rows[-1]["note"]
+    assert summary["parameters"]["rate_limit"]["probe"]["enabled"] is True

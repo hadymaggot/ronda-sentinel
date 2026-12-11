@@ -199,9 +199,6 @@ TXT = {
         "In der Konfiguration nicht erfasst. Ein Kapazitätstest ist ein kontrollierter DoS; bewahren Sie die "
         "schriftliche Freigabe des Systemeigentümers mit diesem Bericht auf."),
     "s_type": ("Jenis pengujian", "Test type", "Testart"),
-    "s_type_v": ("Uji kapasitas (load ramp sampai batas), konfirmasi kapasitas{extra}",
-                 "Capacity test (load ramp up to the limit), capacity confirmation{extra}",
-                 "Kapazitätstest (Laststeigerung bis zur Grenze), Kapazitätsbestätigung{extra}"),
     "s_type_soak": (", uji ketahanan (soak)", ", soak test", ", Dauertest (Soak)"),
     "s_type_spike": (", uji lonjakan (spike)", ", spike test", ", Spitzentest (Spike)"),
     "approach": ("Pendekatan", "Approach", "Vorgehen"),
@@ -226,16 +223,15 @@ TXT = {
         "Pemanasan {warm} detik (tidak diukur); tiap tahap berlangsung {step} detik dengan {settle} detik pertama tidak "
         "diukur; beban naik {growth} kali per tahap. Pengujian berhenti pada batas pertama yang tercapai: error di atas "
         "{err}%, p95 di atas {p95} ms, sistem tertinggal dari laju yang ditawarkan, throughput mendatar, HTTP 429, atau "
-        "batas atas beban. Tahap terbaik diulang {runs} kali selama {conf} detik untuk konfirmasi.",
+        "batas atas beban.",
         "Warm-up of {warm} seconds (not measured); each stage lasts {step} seconds and its first {settle} seconds are not "
         "measured; the load grows {growth} times per stage. The test stops at the first limit it meets: errors above "
         "{err}%, p95 above {p95} ms, the system falling behind the offered rate, flat throughput, HTTP 429, or the upper "
-        "load limit. The best stage is repeated {runs} times for {conf} seconds as confirmation.",
+        "load limit.",
         "Aufwärmphase von {warm} Sekunden (nicht gemessen); jede Stufe dauert {step} Sekunden, die ersten {settle} "
         "Sekunden werden nicht gemessen; die Last wächst je Stufe um den Faktor {growth}. Der Test endet an der ersten "
         "Grenze: Fehler über {err} %, p95 über {p95} ms, das System fällt hinter die angebotene Rate zurück, flacher "
-        "Durchsatz, HTTP 429 oder die obere Lastgrenze. Die beste Stufe wird {runs}-mal für {conf} Sekunden zur "
-        "Bestätigung wiederholt."),
+        "Durchsatz, HTTP 429 oder die obere Lastgrenze."),
     # 3 environment and parameters
     "params": ("Lingkungan dan Parameter Uji", "Test Environment and Parameters", "Testumgebung und Parameter"),
     "param": ("Parameter", "Parameter", "Parameter"),
@@ -806,6 +802,99 @@ TXT = {
                    "Der Rate Limiter antwortete ab Request {n} bei {level} mit HTTP 429, doch der Dienst versagte "
                    "zuerst (5xx-Fehler und Timeouts {err} %), bevor die Begrenzung überwog: die Grenze liegt über der "
                    "Kapazität des Dienstes und schützt ihn daher nicht."),
+    "rlp_head": ("Fase uji rate limiter: beban {level} ({mult} kali batas {limit} request/detik) selama {s} detik, "
+                 "laju kirim {sent} request/detik, HTTP 429 untuk {lim}% request, error 5xx dan timeout {err}%.",
+                 "Rate limiter phase: load {level} ({mult} times the limit of {limit} requests/second) for {s} seconds, "
+                 "sent rate {sent} requests/second, HTTP 429 for {lim}% of requests, 5xx errors and timeouts {err}%.",
+                 "Rate-Limiter-Phase: Last {level} ({mult}-fache Grenze von {limit} Requests/Sekunde) für {s} "
+                 "Sekunden, Senderate {sent} Requests/Sekunde, HTTP 429 für {lim} % der Requests, 5xx-Fehler und "
+                 "Timeouts {err} %."),
+    "rlp_held": ("Rate limiter menahan kelebihan beban dan layanan tetap sehat.",
+                 "The rate limiter held back the excess load and the service stayed healthy.",
+                 "Der Rate Limiter hielt die Überlast zurück und der Dienst blieb gesund."),
+    "rlp_unhealthy": ("Rate limiter membalas HTTP 429, tetapi layanan tetap tidak sehat: request yang diloloskan "
+                      "rate limiter masih melebihi kapasitas layanan.",
+                      "The rate limiter answered HTTP 429, but the service still became unhealthy: the requests it let "
+                      "through still exceed the capacity of the service.",
+                      "Der Rate Limiter antwortete mit HTTP 429, doch der Dienst wurde trotzdem ungesund: die "
+                      "durchgelassenen Requests übersteigen weiterhin die Kapazität des Dienstes."),
+    "rlp_overrun": ("HTTP 429 muncul, tetapi layanan gagal sebelum pembatasan menjadi dominan.",
+                    "HTTP 429 appeared, but the service failed before limiting became dominant.",
+                    "HTTP 429 trat auf, doch der Dienst versagte, bevor die Begrenzung überwog."),
+    "rlp_untested": ("Rate limiter tidak teruji: laju yang sampai ke target tidak melewati batasnya.",
+                     "Rate limiter not exercised: the rate that reached the target did not exceed its limit.",
+                     "Rate Limiter nicht geprüft: die am Ziel angekommene Rate überschritt die Grenze nicht."),
+    "rlp_none_expected": ("Tidak ada HTTP 429 dominan: rate limiter yang diharapkan tidak menahan.",
+                          "No dominant HTTP 429: the expected rate limiter did not hold.",
+                          "Kein dominantes HTTP 429: der erwartete Rate Limiter griff nicht."),
+    "rlp_none": ("Tidak ada HTTP 429 dominan; target tidak dinyatakan memakai rate limiter.",
+                 "No dominant HTTP 429; the target is not declared to use a rate limiter.",
+                 "Kein dominantes HTTP 429; für das Ziel ist kein Rate Limiter angegeben."),
+    "rlp_above": ("Batas rate limiter ({limit} request/detik) berada di atas kapasitas terukur ({cap} RPS), sehingga "
+                  "tidak melindungi layanan dari beban berlebih.",
+                  "The rate limit ({limit} requests/second) lies above the measured capacity ({cap} RPS), so it does "
+                  "not protect the service from overload.",
+                  "Die Grenze des Rate Limiters ({limit} Requests/Sekunde) liegt über der gemessenen Kapazität ({cap} "
+                  "RPS) und schützt den Dienst daher nicht vor Überlast."),
+    "rlp_skipped": ("Fase uji rate limiter tidak dijalankan: {why}.",
+                    "The rate limiter phase did not run: {why}.",
+                    "Die Rate-Limiter-Phase lief nicht: {why}."),
+    "rlp_why_model": ("fase ini hanya untuk model beban terbuka", "this phase is for the open model only",
+                      "diese Phase gilt nur für das offene Lastmodell"),
+    "rlp_why_limit": ("batas rate limiter tidak diketahui (`rate_limit.expected_requests` kosong)",
+                      "the rate limit is unknown (`rate_limit.expected_requests` is empty)",
+                      "die Grenze ist unbekannt (`rate_limit.expected_requests` ist leer)"),
+    "rlp_why_cap": ("batas beban yang disepakati (`plan.max_load`) tidak melebihi batas rate limiter",
+                    "the agreed load limit (`plan.max_load`) does not exceed the rate limit",
+                    "die vereinbarte Lastgrenze (`plan.max_load`) liegt nicht über der Grenze des Rate Limiters"),
+    "rlp_why_endpoints": ("`rate_limit.probe.endpoints` tidak cocok dengan endpoint mana pun",
+                          "`rate_limit.probe.endpoints` matches no endpoint",
+                          "`rate_limit.probe.endpoints` passt zu keinem Endpoint"),
+    "rlp_title": ("Nilai terukur pada fase uji rate limiter", "Values measured in the rate limiter phase",
+                  "Gemessene Werte der Rate-Limiter-Phase"),
+    "rlp_offered": ("Beban yang ditawarkan", "Offered load", "Angebotene Last"),
+    "rlp_sent": ("Laju kirim ke target", "Rate sent to the target", "An das Ziel gesendete Rate"),
+    "rlp_done": ("Request selesai per detik", "Requests completed per second", "Abgeschlossene Requests pro Sekunde"),
+    "rlp_429": ("Response HTTP 429", "HTTP 429 responses", "HTTP-429-Responses"),
+    "rlp_err": ("Error 5xx dan timeout", "5xx errors and timeouts", "5xx-Fehler und Timeouts"),
+    "rlp_p95": ("Latency p50 / p95", "Latency p50 / p95", "Latenz p50 / p95"),
+    "rlp_classes": ("Komposisi response", "Response mix", "Zusammensetzung der Responses"),
+    "rlp_first": ("HTTP 429 pertama pada fase ini", "First HTTP 429 in this phase", "Erstes HTTP 429 in dieser Phase"),
+    "rlp_eps": ("Endpoint", "Endpoint", "Endpoint"),
+    "rlp_limit": ("Batas rate limiter / kapasitas terukur", "Rate limit / measured capacity",
+                  "Grenze des Rate Limiters / gemessene Kapazität"),
+    "rlp_none_429": ("tidak ada", "none", "keines"),
+    "sent_note": ("Laju kirim adalah request yang benar-benar terkirim ke target per detik. Request yang gagal membuka "
+                  "koneksi tidak pernah sampai ke target dan tidak dihitung, sehingga laju kirim dapat lebih rendah "
+                  "dari beban yang ditawarkan; request selesai per detik juga mencakup request yang dikirim sebelum "
+                  "jendela ukur.",
+                  "The sent rate counts the requests that actually reached the target per second. Requests that failed "
+                  "to open a connection never reached it and are not counted, so the sent rate can be lower than the "
+                  "offered load; requests completed per second also include requests sent before the measured window.",
+                  "Die Senderate zählt die Requests, die das Ziel tatsächlich pro Sekunde erreichten. Requests, die "
+                  "keine Verbindung öffnen konnten, erreichten es nie und zählen nicht; die Senderate kann daher unter "
+                  "der angebotenen Last liegen. Abgeschlossene Requests pro Sekunde enthalten auch Requests, die vor dem "
+                  "Messfenster gesendet wurden."),
+    "p_probe": ("Fase uji rate limiter", "Rate limiter phase", "Rate-Limiter-Phase"),
+    "p_probe_on": ("{mult} kali batas {limit} request/detik selama {s} detik", "{mult} times the limit of {limit} "
+                   "requests/second for {s} seconds", "{mult}-fache Grenze von {limit} Requests/Sekunde für {s} Sekunden"),
+    "p_probe_off": ("dimatikan di konfigurasi (`rate_limit.probe.enabled: false`)",
+                    "disabled in the configuration (`rate_limit.probe.enabled: false`)",
+                    "in der Konfiguration deaktiviert (`rate_limit.probe.enabled: false`)"),
+    "stage_note_plain": ("RPS adalah request yang selesai per detik pada jendela terukur; latency dalam milidetik.",
+                         "RPS counts the requests completed per second in the measured window; latency is in "
+                         "milliseconds.",
+                         "RPS zählt die im Messfenster abgeschlossenen Requests pro Sekunde; Latenz in Millisekunden."),
+    "ap_confirm": (" Tahap terbaik diulang {runs} kali selama {conf} detik untuk konfirmasi.",
+                   " The best stage is repeated {runs} times for {conf} seconds as confirmation.",
+                   " Die beste Stufe wird {runs}-mal für {conf} Sekunden zur Bestätigung wiederholt."),
+    "ap_no_confirm": (" Konfirmasi dengan pengulangan dimatikan di konfigurasi (`confirm_runs: 0`).",
+                      " Confirmation by repetition is disabled in the configuration (`confirm_runs: 0`).",
+                      " Die Bestätigung durch Wiederholung ist in der Konfiguration deaktiviert (`confirm_runs: 0`)."),
+    "s_type_base": ("Uji kapasitas (load ramp sampai batas){extra}", "Capacity test (load ramp up to the limit){extra}",
+                    "Kapazitätstest (Laststeigerung bis zur Grenze){extra}"),
+    "s_type_confirm": (", konfirmasi kapasitas", ", capacity confirmation", ", Kapazitätsbestätigung"),
+    "s_type_probe": (", uji rate limiter", ", rate limiter test", ", Rate-Limiter-Test"),
     "rl_absent_expected": ("Rate limiter yang diharapkan tidak menahan: tidak ada HTTP 429 dominan sampai beban {level}.",
                            "The expected rate limiter did not hold: no dominant HTTP 429 up to {level}.",
                            "Der erwartete Rate Limiter griff nicht: kein dominantes HTTP 429 bis {level}."),
@@ -1219,8 +1308,34 @@ def untested(state):
     return bool(not state["engaged"] and not overrun(state) and state.get("exercised") is False)
 
 
+PROBE_WHY = {"model": "rlp_why_model", "limit": "rlp_why_limit", "cap": "rlp_why_cap", "endpoints": "rlp_why_endpoints"}
+
+
+def probe_line(data, state):
+    """Verdict of the rate limiter phase with its measured values."""
+    p = state["probe"]
+    line = tx("rlp_head", level=level_text(data, p["level"]), mult=num(p["multiplier"]), limit=num(p["limit_rps"]),
+              s=num(p["seconds"]), sent=num(p["sent_rps"]), lim=f"{p['limited_rate'] * 100:.1f}",
+              err=f"{p['error_rate'] * 100:.1f}")
+    if state["engaged"]:
+        verdict = tx("rlp_held" if state["healthy"] else "rlp_unhealthy")
+    elif overrun(state):
+        verdict = tx("rlp_overrun")
+    elif untested(state):
+        verdict = tx("rlp_untested")
+    else:
+        verdict = tx("rlp_none_expected" if state.get("expected") else "rlp_none")
+    line += " " + verdict
+    cap = state.get("capacity_rps")
+    if cap and not state["healthy"] and p["limit_rps"] > cap:
+        line += " " + tx("rlp_above", limit=num(p["limit_rps"]), cap=num(cap))
+    return line
+
+
 def limiter_line(data, run):
     state = limiter_state(run)
+    if state.get("phase") == "probe":
+        return probe_line(data, state)
     first = state.get("first_limited")
     err = f"{state['max_error_rate'] * 100:.1f}"
     stages = run.get("stages") or []
@@ -1239,7 +1354,36 @@ def limiter_line(data, run):
         line = tx("rl_absent_expected" if state.get("expected") else "rl_absent", level=top)
     if state.get("expected_requests"):
         line += " " + tx("rl_expected", n=state["expected_requests"], w=num(state.get("window_seconds") or 1))
+    if state.get("probe_skipped"):
+        why = PROBE_WHY.get(state["probe_skipped"])
+        line += " " + tx("rlp_skipped", why=tx(why) if why else state["probe_skipped"])
     return line
+
+
+def probe_table(data):
+    """Measured values of the rate limiter phase (rows of label and value), empty when it did not run."""
+    run = runs_of(data).get("without-allowlist")
+    state = limiter_state(run) if run else {}
+    if state.get("phase") != "probe":
+        return []
+    p = state["probe"]
+    first = p.get("first_limited")
+    classes = p.get("classes") or {}
+    mix = ", ".join(f"{k} {v}" for k, v in classes.items() if v) or "-"
+    cap = state.get("capacity_rps")
+    return [
+        (tx("rlp_eps"), ", ".join(p.get("endpoint_names") or [])),
+        (tx("rlp_offered"), f"{level_text(data, p['level'])} ({num(p['multiplier'])} x {num(p['limit_rps'])})"),
+        (tx("rlp_sent"), f"{num(p['sent_rps'])} RPS"),
+        (tx("rlp_done"), f"{num(p['rps'])} RPS ({p['requests']} request, {num(p['seconds'])} s)"),
+        (tx("rlp_429"), f"{p['limited_rate'] * 100:.1f}%"),
+        (tx("rlp_err"), f"{p['error_rate'] * 100:.1f}%"),
+        (tx("rlp_p95"), f"{num(p['p50'])} / {num(p['p95'])} ms"),
+        (tx("rlp_classes"), mix),
+        (tx("rlp_first"), tx("first429", n=first["request"], level=level_text(data, first["level"])) if first
+         else tx("rlp_none_429")),
+        (tx("rlp_limit"), f"{num(p['limit_rps'])} RPS / " + (f"{num(cap)} RPS" if cap else tx("c_unmeasured"))),
+    ]
 
 
 def overrun(state):
@@ -1440,7 +1584,9 @@ def scope_rows(data):
     cap = data["capacity"]
     plan = cap.get("plan") or {}
     p = cap["parameters"]
-    extra = (tx("s_type_soak") if cap.get("soak") else "") + (tx("s_type_spike") if cap.get("spike") else "")
+    probe_ran = any((r["capacity"].get("rate_limit") or {}).get("phase") == "probe" for r in runs_of(data).values())
+    extra = ((tx("s_type_confirm") if cap.get("confirmed") else "") + (tx("s_type_soak") if cap.get("soak") else "")
+             + (tx("s_type_spike") if cap.get("spike") else "") + (tx("s_type_probe") if probe_ran else ""))
     auth = " ; ".join(str(plan[k]) for k in ("approval", "window") if plan.get(k)) or tx("s_auth_missing")
     scope_in = plan.get("scope") or ", ".join(f"{e['method']} {e['path']}" for e in p["endpoints"])
     unit_text = tx("u_rps") if is_open(data) else tx("u_users")
@@ -1450,7 +1596,7 @@ def scope_rows(data):
     return [
         (tx("s_obj"), plan.get("objective") or tx("s_obj_default")),
         (tx("s_engagement"), tx("eng_verification") if cap.get("engagement") == "verification" else tx("eng_baseline")),
-        (tx("s_type"), tx("s_type_v", extra=extra)),
+        (tx("s_type"), tx("s_type_base", extra=extra)),
         (tx("s_in"), scope_in),
         (tx("s_out"), plan.get("out_of_scope") or tx("s_out_default")),
         (tx("s_ceiling"), ceiling),
@@ -1473,8 +1619,22 @@ def approach_lines(data):
     first = tx("ap_open") if is_open(data) else tx("ap_closed", think=num(p.get("think_time_ms", 0)))
     steps = tx("ap_steps", warm=num(p.get("warmup_seconds", 0)), step=num(p["step_seconds"]),
                settle=num(p.get("settle_seconds", 0)), growth=num(p["growth"]), err=num(p["max_error_rate"] * 100),
-               p95=num(p["max_p95_ms"]), runs=num(p.get("confirm_runs", 0)), conf=num(p.get("confirm_seconds", 0)))
+               p95=num(p["max_p95_ms"]))
+    runs = int(p.get("confirm_runs", 0) or 0)
+    steps += (tx("ap_confirm", runs=runs, conf=num(p.get("confirm_seconds", 0))) if runs > 0 else tx("ap_no_confirm"))
     return [first, steps]
+
+
+def probe_parameter(rl):
+    """Configured rate limiter phase: multiplier, limit and duration, or why it is off."""
+    probe = rl.get("probe") or {}
+    if not probe.get("enabled"):
+        return tx("p_probe_off")
+    window = float(rl.get("window_seconds") or 1)
+    limit = float(rl["expected_requests"]) / window if rl.get("expected_requests") else None
+    if limit is None:
+        return tx("rlp_why_limit")
+    return tx("p_probe_on", mult=num(probe.get("multiplier", 1.5)), limit=num(limit), s=num(probe.get("seconds", 30)))
 
 
 def parameter_rows(data):
@@ -1503,6 +1663,7 @@ def parameter_rows(data):
         (tx("p_p95"), p["max_p95_ms"]), (tx("p_plateau"), f"{p['plateau_gain'] * 100:g}%"),
         (tx("p_apdex"), p["apdex_t_ms"]), (tx("p_timeout"), p["request_timeout"]),
         (tx("p_confirm"), f"{p.get('confirm_runs', 0)} x {num(p.get('confirm_seconds', 0))}"),
+        *([(tx("p_probe"), probe_parameter(p["rate_limit"]))] if p.get("rate_limit") else []),
         (tx("p_mix"), mix), (tx("p_monitor"), monitors),
     ]
 
@@ -1561,7 +1722,8 @@ def stage_table(data):
 
 def stage_notes(data):
     """Legend under the stage table; the refinement mark is explained only when such a stage exists."""
-    notes = tx("stage_note")
+    best = (data.get("capacity") or {}).get("best")
+    notes = tx("stage_note" if best or data.get("capacity") is None else "stage_note_plain")
     if any(s.get("refine") for s in data["stages"]):
         notes += " " + tx("stage_refine_note")
     return notes
@@ -1863,7 +2025,10 @@ def capacity_md(data, number, charts=None, chart_stem=DEFAULT_CHART_STEM):
         L += [line, ""]
     header, rows = ratelimit_table(data)
     if rows:
-        L += _md_table(header, rows) + [""]
+        L += _md_table(header, rows) + ["", tx("sent_note"), ""]
+    probe = probe_table(data)
+    if probe:
+        L += [f"**{tx('rlp_title')}**", ""] + _md_table([tx("metric"), tx("value")], [list(r) for r in probe]) + [""]
     if "lim" in charts:
         L += _md_fig(next(fig), "lim", chart_stem)
     L += [f"### {n}.9 {tx('resources')}", ""]
@@ -1946,7 +2111,11 @@ def capacity_html(data, number, charts):
     parts += [f"<h3>{n}.8 {e(tx('ratelimit'))}</h3>"] + [f"<p>{e(x)}</p>" for x in ratelimit_lines(data)]
     header, rows = ratelimit_table(data)
     if rows:
-        parts.append(_html_table(header, rows))
+        parts += [_html_table(header, rows), f"<p><small>{e(tx('sent_note'))}</small></p>"]
+    probe = probe_table(data)
+    if probe:
+        parts += [f"<p><b>{e(tx('rlp_title'))}</b></p>",
+                  _html_table([tx("metric"), tx("value")], [list(r) for r in probe])]
     if "lim" in charts:
         parts.append(figure("lim"))
     parts.append(f"<h3>{n}.9 {e(tx('resources'))}</h3>")
