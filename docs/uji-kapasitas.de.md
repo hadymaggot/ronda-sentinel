@@ -107,13 +107,15 @@ Pentest und Kapazitätstest lassen sich in einem Befehl ausführen, z. B. `pytho
 
 ## Test abbrechen
 
-- Der Test endet automatisch an der ersten erreichten Grenze: Fehler, p95-Latenz, das System fällt hinter die angebotene Rate zurück, flacher Durchsatz, HTTP 429 oder die Lastobergrenze.
+- Die Laststeigerung endet automatisch an der ersten erreichten Grenze: Fehler, p95-Latenz, das System fällt hinter die angebotene Rate zurück, flacher Durchsatz, HTTP 429 oder die Lastobergrenze.
 - Einmal Strg+C beendet sofort. Noch nicht gestartete Requests werden verworfen, abgeschlossene Stufen werden mit dem Grund „manuell abgebrochen" in den Bericht geschrieben, danach wird die Erholung geprüft. Ein zweites Strg+C überspringt die Erholungsprüfung.
 - Brechen Sie sofort ab, wenn der Betriebskontakt es verlangt oder das Monitoring Auswirkungen außerhalb des Umfangs zeigt.
 
 ## Den Bericht lesen
 
 Das Kapitel zum Kapazitätstest enthält: Management-Zusammenfassung, Ziel und Vorgehen (einschließlich Art des Auftrags, vereinbarter Lastobergrenze und Topologie), Umgebung und Parameter, Abnahmekriterien (oder den Vorschlag), Ergebnisse der Rampe mit Diagrammen, Kapazitätsbestätigung, Soak und Spike, Rate Limiter und Allowlist, Ressourcennutzung des Servers, Werte je Endpoint, Analyse, Empfehlungen, Risiken und Einschränkungen, Referenzen auf Standards, ein Glossar und das Freigabeblatt. Das Glossar erläutert jeden verwendeten Fachbegriff, etwa Durchsatz, Perzentil, Apdex, offenes Lastmodell, Coordinated Omission, Reserve, Soak und Spike.
+
+Latenz, Fehler und Apdex beim Kapazitätsmaximum stammen aus derselben Quelle wie der Kapazitätswert: dem Median der Bestätigungsläufe (bei Fehlern dem höchsten Wert) oder der besten Steigerungsstufe, wenn keine Bestätigung lief. Der Bericht nennt die Quelle neben den Werten. Die Zeile zum Ende der Laststeigerung nennt den Wert, der die Grenze überschritt, die Last, bei der das geschah, und die Grenze. Das Rate-Limiter-Urteil „ausgelöst, doch der Dienst versagte“ bedeutet, dass der Rate Limiter mit HTTP 429 antwortete, die durchgelassenen Requests aber weiterhin die Kapazität des Dienstes überstiegen.
 
 ## Einschränkungen
 

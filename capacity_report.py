@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import json
+import statistics
 from pathlib import Path
 
 import charts as CH
@@ -34,18 +35,18 @@ TXT = {
     "exec": ("Ringkasan Eksekutif", "Executive Summary", "Management-Zusammenfassung"),
     "exec_cap": (
         "Sistem yang diuji melayani kapasitas maksimum {cap} RPS pada beban {level} dengan latency p95 {p95} ms dan "
-        "tingkat error {err}%. Pengujian berhenti karena {reason}.",
+        "tingkat error {err}%{src}. Ramp beban berhenti karena {reason}.",
         "The system under test served a maximum capacity of {cap} RPS at a load of {level} with a p95 latency of {p95} ms "
-        "and an error rate of {err}%. The test stopped because {reason}.",
+        "and an error rate of {err}%{src}. The load ramp stopped because {reason}.",
         "Das getestete System bediente eine maximale Kapazität von {cap} RPS bei einer Last von {level} mit einer "
-        "p95-Latenz von {p95} ms und einer Fehlerrate von {err} %. Der Test endete, weil {reason}."),
+        "p95-Latenz von {p95} ms und einer Fehlerrate von {err} %{src}. Die Laststeigerung endete, weil {reason}."),
     "exec_none": (
         "Kapasitas maksimum tidak dapat ditetapkan karena tidak ada tahap yang memenuhi batas error dan latency. "
-        "Pengujian berhenti karena {reason}.",
-        "The maximum capacity can not be stated because no stage met the error and latency limits. The test stopped "
+        "Ramp beban berhenti karena {reason}.",
+        "The maximum capacity can not be stated because no stage met the error and latency limits. The load ramp stopped "
         "because {reason}.",
-        "Die maximale Kapazität lässt sich nicht angeben, da keine Stufe die Fehler- und Latenzgrenzen einhielt. Der "
-        "Test endete, weil {reason}."),
+        "Die maximale Kapazität lässt sich nicht angeben, da keine Stufe die Fehler- und Latenzgrenzen einhielt. Die "
+        "Laststeigerung endete, weil {reason}."),
     "exec_pass": ("Kesimpulan: seluruh kriteria penerimaan terpenuhi.", "Conclusion: all acceptance criteria are met.",
                   "Fazit: Alle Abnahmekriterien sind erfüllt."),
     "exec_fail": ("Kesimpulan: sebagian kriteria penerimaan tidak terpenuhi; lihat bagian kriteria penerimaan.",
@@ -68,7 +69,28 @@ TXT = {
     "m_apdex": ("Apdex pada kapasitas maksimum", "Apdex at the maximum", "Apdex beim Maximum"),
     "m_stable": ("Kestabilan hasil (koefisien variasi)", "Stability of the result (coefficient of variation)",
                  "Stabilität des Ergebnisses (Variationskoeffizient)"),
-    "m_stop": ("Penyebab pengujian berhenti", "Why the test stopped", "Grund für das Testende"),
+    "m_stop": ("Penyebab ramp beban berhenti", "Why the load ramp stopped", "Grund für das Ende der Laststeigerung"),
+    "stop_errors": ("{reason}: error {v}% pada {level} (batas {limit}%)", "{reason}: errors {v}% at {level} (limit {limit}%)",
+                    "{reason}: Fehler {v} % bei {level} (Grenze {limit} %)"),
+    "stop_latency": ("{reason}: p95 {v} ms pada {level} (batas {limit} ms)", "{reason}: p95 {v} ms at {level} (limit {limit} ms)",
+                     "{reason}: p95 {v} ms bei {level} (Grenze {limit} ms)"),
+    "stop_behind": ("{reason}: {v} RPS selesai dari {level}", "{reason}: {v} RPS completed of {level}",
+                    "{reason}: {v} RPS abgeschlossen von {level}"),
+    "stop_limited": ("{reason}: HTTP 429 {v}% pada {level}", "{reason}: HTTP 429 {v}% at {level}",
+                     "{reason}: HTTP 429 {v} % bei {level}"),
+    "stop_level": ("{reason} ({level})", "{reason} ({level})", "{reason} ({level})"),
+    "src_conf": (" (median {n} pengulangan konfirmasi)", " (median of {n} confirmation runs)",
+                 " (Median aus {n} Bestätigungsläufen)"),
+    "src_ramp": (" (tahap ramp)", " (ramp stage)", " (Steigerungsstufe)"),
+    "v_triggered_above": ("terpicu (HTTP 429 {lim}%), tetapi layanan gagal (error {err}%): batas {limit} request/detik di "
+                          "atas kapasitas {cap} RPS",
+                          "triggered (HTTP 429 {lim}%), but the service failed (errors {err}%): limit {limit} "
+                          "requests/second above the capacity of {cap} RPS",
+                          "ausgelöst (HTTP 429 {lim} %), doch der Dienst versagte (Fehler {err} %): Grenze {limit} "
+                          "Requests/Sekunde über der Kapazität von {cap} RPS"),
+    "v_triggered_unhealthy": ("terpicu (HTTP 429 {lim}%), tetapi layanan gagal (error {err}%)",
+                              "triggered (HTTP 429 {lim}%), but the service failed (errors {err}%)",
+                              "ausgelöst (HTTP 429 {lim} %), doch der Dienst versagte (Fehler {err} %)"),
     "m_knee": ("Titik tekuk latency (p95 melewati 2 kali nilai dasar)", "Latency knee (p95 above 2x the baseline)",
                "Latenz-Knick (p95 über dem Doppelten der Basis)"),
     "m_rec": ("Batas beban operasional yang disarankan", "Recommended operating ceiling",
@@ -221,15 +243,15 @@ TXT = {
         "Das Modell steht für eine feste Nutzerpopulation, etwa eine interne Anwendung."),
     "ap_steps": (
         "Pemanasan {warm} detik (tidak diukur); tiap tahap berlangsung {step} detik dengan {settle} detik pertama tidak "
-        "diukur; beban naik {growth} kali per tahap. Pengujian berhenti pada batas pertama yang tercapai: error di atas "
+        "diukur; beban naik {growth} kali per tahap. Ramp beban berhenti pada batas pertama yang tercapai: error di atas "
         "{err}%, p95 di atas {p95} ms, sistem tertinggal dari laju yang ditawarkan, throughput mendatar, HTTP 429, atau "
         "batas atas beban.",
         "Warm-up of {warm} seconds (not measured); each stage lasts {step} seconds and its first {settle} seconds are not "
-        "measured; the load grows {growth} times per stage. The test stops at the first limit it meets: errors above "
+        "measured; the load grows {growth} times per stage. The ramp stops at the first limit it meets: errors above "
         "{err}%, p95 above {p95} ms, the system falling behind the offered rate, flat throughput, HTTP 429, or the upper "
         "load limit.",
         "Aufwärmphase von {warm} Sekunden (nicht gemessen); jede Stufe dauert {step} Sekunden, die ersten {settle} "
-        "Sekunden werden nicht gemessen; die Last wächst je Stufe um den Faktor {growth}. Der Test endet an der ersten "
+        "Sekunden werden nicht gemessen; die Last wächst je Stufe um den Faktor {growth}. Die Steigerung endet an der ersten "
         "Grenze: Fehler über {err} %, p95 über {p95} ms, das System fällt hinter die angebotene Rate zurück, flacher "
         "Durchsatz, HTTP 429 oder die obere Lastgrenze."),
     # 3 environment and parameters
@@ -1393,6 +1415,13 @@ def overrun(state):
 
 def limiter_short(run):
     state = limiter_state(run)
+    if state["engaged"] and not state["healthy"] and state.get("phase") == "probe":
+        # Triggered, yet the service failed: say so with the values instead of "holds, unhealthy".
+        p, cap = state["probe"], state.get("capacity_rps")
+        values = {"lim": f"{p['limited_rate'] * 100:.1f}", "err": f"{p['error_rate'] * 100:.1f}"}
+        if cap and p["limit_rps"] > cap:
+            return tx("v_triggered_above", limit=num(p["limit_rps"]), cap=num(cap), **values)
+        return tx("v_triggered_unhealthy", **values)
     if state["engaged"]:
         return tx("v_held") if state["healthy"] else tx("v_unhealthy")
     if overrun(state):
@@ -1522,15 +1551,60 @@ def reason_text(reason):
     return tx(f"reason_{reason}") if f"reason_{reason}" in TXT else str(reason)
 
 
+def stop_stage(data):
+    """The ramp stage that ended the ramp: the highest load outside the refinement, or None."""
+    ramp = [s for s in data.get("stages") or [] if not s.get("refine")]
+    return max(ramp, key=lambda s: s["level"]) if ramp else None
+
+
+def stop_detail(data):
+    """Why the ramp stopped, with the value that crossed the limit and the load it happened at."""
+    cap = data["capacity"]
+    reason, stage = cap["stop_reason"], stop_stage(data)
+    p = cap.get("parameters") or {}
+    text = reason_text(reason)
+    if not stage:
+        return text
+    level = level_text(data, stage["level"])
+    if reason == "errors":
+        return tx("stop_errors", reason=text, v=f"{stage['error_rate'] * 100:.1f}", level=level,
+                  limit=num(p.get("max_error_rate", 0.01) * 100))
+    if reason == "latency":
+        return tx("stop_latency", reason=text, v=num(stage["p95"]), level=level, limit=num(p.get("max_p95_ms", 0)))
+    if reason == "behind":
+        return tx("stop_behind", reason=text, v=num(stage["rps"]), level=level)
+    if reason == "limited":
+        return tx("stop_limited", reason=text, v=f"{stage['limited_rate'] * 100:.1f}", level=level)
+    if reason in ("cap", "agreed_cap", "plateau"):
+        return tx("stop_level", reason=text, level=level)
+    return text
+
+
+def at_capacity(cap):
+    """Latency, errors and Apdex at the maximum capacity, from the same source as the capacity figure: the median of
+    the confirmation runs when they ran, else the best ramp stage. Returns (values, source text) or (None, "")."""
+    conf, best = cap.get("confirmed"), cap.get("best")
+    runs = (conf or {}).get("runs") or []
+    if runs and all(k in r for r in runs for k in ("p95", "p99", "error_rate", "apdex")):
+        med = statistics.median
+        values = {"p95": med(r["p95"] for r in runs), "p99": med(r["p99"] for r in runs),
+                  "error_rate": max(r["error_rate"] for r in runs), "apdex": med(r["apdex"] for r in runs)}
+        return values, tx("src_conf", n=len(runs))
+    if best:
+        return {k: best[k] for k in ("p95", "p99", "error_rate", "apdex")}, tx("src_ramp")
+    return None, ""
+
+
 def executive_lines(data):
     cap = data["capacity"]
     best = cap.get("best")
     value = capacity_value(cap)
     if best and value is not None:
-        lines = [tx("exec_cap", cap=num(value), level=level_text(data, best["level"]), p95=num(best["p95"]),
-                    err=f"{best['error_rate'] * 100:.1f}", reason=reason_text(cap["stop_reason"]))]
+        at, src = at_capacity(cap)
+        lines = [tx("exec_cap", cap=num(value), level=level_text(data, best["level"]), p95=num(at["p95"]),
+                    err=f"{at['error_rate'] * 100:.1f}", src=src, reason=stop_detail(data))]
     else:
-        lines = [tx("exec_none", reason=reason_text(cap["stop_reason"]))]
+        lines = [tx("exec_none", reason=stop_detail(data))]
     verdict = acceptance_verdict(cap)
     lines.append(tx("exec_info") if verdict is None else tx("exec_pass") if verdict else tx("exec_fail"))
     without = runs_of(data).get("without-allowlist")
@@ -1555,15 +1629,16 @@ def summary_rows(data):
         return tx("n_no_cap") if value is None else tx("not_run")
 
     one_stage = len(data.get("stages") or []) < 2
+    at, src = at_capacity(cap)
     rows = [
         (tx("m_cap"), f"{num(value)} RPS" if value is not None else missing),
         (tx("m_level"), level_text(data, best["level"]) if best else tx("c_unmeasured")),
-        (tx("m_p95"), f"{num(best['p95'])} / {num(best['p99'])} ms" if best else tx("c_unmeasured")),
-        (tx("m_err"), f"{best['error_rate'] * 100:.2f}%" if best else tx("c_unmeasured")),
-        (tx("m_apdex"), f"{best['apdex']:.2f} ({apdex_rating(best['apdex'])})" if best else tx("c_unmeasured")),
+        (tx("m_p95"), f"{num(at['p95'])} / {num(at['p99'])} ms{src}" if at else tx("c_unmeasured")),
+        (tx("m_err"), f"{at['error_rate'] * 100:.2f}%{src}" if at else tx("c_unmeasured")),
+        (tx("m_apdex"), f"{at['apdex']:.2f} ({apdex_rating(at['apdex'])}){src}" if at else tx("c_unmeasured")),
         (tx("m_stable"), f"{conf['cv'] * 100:.1f}% ({tx('stable') if _stable(cap) else tx('unstable')})"
          if conf else skipped(int(p.get("confirm_runs", 1) or 0) > 0)),
-        (tx("m_stop"), reason_text(cap["stop_reason"])),
+        (tx("m_stop"), stop_detail(data)),
         (tx("m_knee"), level_text(data, cap["knee_level"]) if cap.get("knee_level") else
          tx("n_one_stage") if one_stage else tx("none")),
         (tx("m_rec"), f"{num(cap['recommended_rps'])} RPS" if cap.get("recommended_rps") else tx("n_no_rec")),

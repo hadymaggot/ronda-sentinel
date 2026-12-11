@@ -146,3 +146,55 @@ def test_texts_follow_what_actually_ran():
     assert "*" not in CAP.stage_notes(data)
     data["capacity"]["best"] = {"level": 10}
     assert "*" in CAP.stage_notes(data)
+
+
+def test_a_triggered_limiter_on_a_failing_service_says_so_with_the_values():
+    st = _status(probe_stage(limited=0.3, error=0.45))
+    run = {"stages": [], "capacity": {"stop_reason": "errors", "rate_limit": st}}
+    short = CAP.limiter_short(run)
+    assert short == CAP.tx("v_triggered_above", lim="30.0", err="45.0", limit="100", cap="37.5")
+    assert short != CAP.tx("v_unhealthy")
+    st_below = _status(probe_stage(limited=0.3, error=0.45), capacity=120.0)
+    run["capacity"]["rate_limit"] = st_below
+    assert CAP.limiter_short(run) == CAP.tx("v_triggered_unhealthy", lim="30.0", err="45.0")
+
+
+def _capacity_data(confirmed=True):
+    stages = [{"level": 30.0, "rps": 30.0, "p95": 900.0, "p99": 1200.0, "error_rate": 0.0, "apdex": 0.8},
+              {"level": 36.0, "rps": 34.0, "p95": 2500.0, "p99": 3000.0, "error_rate": 0.004, "apdex": 0.6},
+              {"level": 43.2, "rps": 35.0, "p95": 2900.0, "p99": 3500.0, "error_rate": 0.02, "apdex": 0.5},
+              {"level": 39.6, "rps": 34.5, "p95": 2700.0, "p99": 3200.0, "error_rate": 0.03, "apdex": 0.5,
+               "refine": True}]
+    runs = [{"rps": 34.6, "p95": 288.0, "p99": 507.0, "error_rate": 0.0, "apdex": 0.99},
+            {"rps": 34.6, "p95": 187.0, "p99": 466.0, "error_rate": 0.002, "apdex": 1.0},
+            {"rps": 34.5, "p95": 1110.0, "p99": 1367.0, "error_rate": 0.0, "apdex": 0.95}]
+    cap = {"model": "open", "stop_reason": "errors", "best": stages[1],
+           "parameters": {"max_error_rate": 0.01, "max_p95_ms": 3000}}
+    if confirmed:
+        cap["confirmed"] = {"rps": 34.6, "cv": 0.001, "runs": runs}
+    return {"capacity": cap, "stages": stages}
+
+
+def test_values_at_the_capacity_come_from_the_same_runs_as_the_capacity():
+    data = _capacity_data()
+    at, src = CAP.at_capacity(data["capacity"])
+    assert at == {"p95": 288.0, "p99": 507.0, "error_rate": 0.002, "apdex": 0.99}
+    assert src == CAP.tx("src_conf", n=3)
+    at, src = CAP.at_capacity(_capacity_data(confirmed=False)["capacity"])
+    assert at["p95"] == 2500.0 and src == CAP.tx("src_ramp")
+    assert CAP.at_capacity({"best": None}) == (None, "")
+
+
+def test_the_stop_reason_names_the_value_the_load_and_the_limit():
+    data = _capacity_data()
+    detail = CAP.stop_detail(data)
+    # The highest ramp stage ended the ramp; the refinement stage at 39.6 does not count.
+    assert detail == CAP.tx("stop_errors", reason=CAP.reason_text("errors"), v="2.0",
+                            level=CAP.level_text(data, 43.2), limit="1")
+    data["capacity"]["stop_reason"] = "latency"
+    assert "2900" in CAP.stop_detail(data) and "3000" in CAP.stop_detail(data)
+    data["stages"] = []
+    assert CAP.stop_detail(data) == CAP.reason_text("latency")
+    rows = dict(CAP.summary_rows(_capacity_data()))
+    assert rows[CAP.tx("m_p95")] == "288 / 507 ms" + CAP.tx("src_conf", n=3)
+    assert rows[CAP.tx("m_stop")] == CAP.stop_detail(_capacity_data())
