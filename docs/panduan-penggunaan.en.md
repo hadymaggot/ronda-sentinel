@@ -163,7 +163,7 @@ python audit.py all
 | `openapi-coverage` | Operations declared as protected but open without login | Live target, config |
 | `ratelimit` | Rate limit, account lockout, account enumeration; uses a disposable test account | Live target, config |
 | `session-mgmt` | Session revocation on logout and password change; disposable test account | Live target, config |
-| `captcha` | Captcha type detection, answers leaked in the response; optional automated solver test (`solve`), attempt limit (`attempt_limit`), and server-side enforcement (`enforcement`) | Live target, config |
+| `captcha` | Captcha type detection, answers leaked in the response; optional automated solver test (`solve`; for proof-of-work also replay and challenge parameter tampering), attempt limit (`attempt_limit`), and server-side enforcement (`enforcement`) | Live target, config |
 | `jwt` | JWT weaknesses: alg none, missing exp, weak secret, forged tokens | Live target, config |
 | `ssrf` | SSRF via a local canary listener | Live target, config |
 | `role-escalation` | Granting roles above the actor's authority by creating and updating accounts; test accounts are deleted | Live target, config |

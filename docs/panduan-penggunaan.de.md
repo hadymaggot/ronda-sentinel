@@ -163,7 +163,7 @@ python audit.py all
 | `openapi-coverage` | Operationen, die als geschützt deklariert, aber ohne Login offen sind | Laufendes Ziel, Konfiguration |
 | `ratelimit` | Rate Limit, Account-Sperre, Account-Enumeration; nutzt ein Einweg-Testkonto | Laufendes Ziel, Konfiguration |
 | `session-mgmt` | Widerruf von Sessions bei Logout und Passwortänderung; Einweg-Testkonto | Laufendes Ziel, Konfiguration |
-| `captcha` | Erkennung des Captcha-Typs, in der Response preisgegebene Lösungen; optional Test mit automatischem Solver (`solve`), Versuchsgrenze (`attempt_limit`) und serverseitige Durchsetzung (`enforcement`) | Laufendes Ziel, Konfiguration |
+| `captcha` | Erkennung des Captcha-Typs, in der Response preisgegebene Lösungen; optional Test mit automatischem Solver (`solve`; bei Proof-of-Work auch Replay und Manipulation der Aufgabenparameter), Versuchsgrenze (`attempt_limit`) und serverseitige Durchsetzung (`enforcement`) | Laufendes Ziel, Konfiguration |
 | `jwt` | JWT-Schwächen: alg none, fehlendes exp, schwaches Secret, gefälschte Token | Laufendes Ziel, Konfiguration |
 | `ssrf` | SSRF über einen lokalen Canary-Listener | Laufendes Ziel, Konfiguration |
 | `role-escalation` | Vergabe von Rollen oberhalb der Befugnis des Akteurs durch Anlegen und Ändern von Konten; Testkonten werden gelöscht | Laufendes Ziel, Konfiguration |
