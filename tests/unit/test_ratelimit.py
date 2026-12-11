@@ -155,6 +155,55 @@ def test_run_lockout_full_flow(monkeypatch):
     assert acc.fake_calls == 5                       # the fake identity is tried as often as the real one
 
 
+def test_run_lockout_fake_identity_is_fresh_per_run(monkeypatch):
+    seen = []
+
+    class _Rec(_Acc):
+        def login_as(self, email, pw, session=None):
+            seen.append(email)
+            return super().login_as(email, pw, session)
+
+    monkeypatch.setattr(RL._fixture, "DisposableAccount", lambda *a, **k: _Rec(5))
+    cfg = {"fixture": {"login": {"path": "/api/login"}}, "lockout": {"max_attempts": 5, "delay_seconds": 0}}
+    RL.run_lockout(cfg, "http://t", sleep=lambda s: None, token="aaaa1111")
+    RL.run_lockout(cfg, "http://t", sleep=lambda s: None, token="bbbb2222")
+    assert set(seen) == {"kit-tidak-ada-aaaa1111@contoh.example", "kit-tidak-ada-bbbb2222@contoh.example"}
+    seen.clear()
+    cfg["lockout"]["fake_email"] = "nobody-{rand}@example.test"
+    RL.run_lockout(cfg, "http://t", sleep=lambda s: None, token="cccc3333")
+    assert set(seen) == {"nobody-cccc3333@example.test"}
+
+
+def test_run_burst_fills_rand_in_body():
+    bodies = []
+
+    class _B(_S):
+        def request(self, *a, **k):
+            bodies.append(k.get("json"))
+            return super().request(*a, **k)
+
+    cfg = {"burst": [{"name": "login", "path": "/api/login", "count": 2,
+                      "body": {"email": "x-{rand}@example.test", "password": "p"}}]}
+    RL.run_burst(cfg, "http://t", sess_factory=lambda c: _B([401, 429]), sleep=lambda s: None, token="dddd4444")
+    assert bodies == [{"email": "x-dddd4444@example.test", "password": "p"}] * 2
+    assert cfg["burst"][0]["body"]["email"] == "x-{rand}@example.test"     # the config itself is not changed
+
+
+def test_fixture_setup_error_names_the_reason():
+    class R:
+        status_code = 422
+
+        def json(self):
+            return {"message": "Silakan selesaikan verifikasi captcha terlebih dahulu.", "errors": {}}
+
+    class NoJson:
+        def json(self):
+            raise ValueError
+
+    assert RL._fixture.response_reason(R()) == " (Silakan selesaikan verifikasi captcha terlebih dahulu.)"
+    assert RL._fixture.response_reason(NoJson()) == ""
+
+
 def test_run_lockout_skipped_without_fixture():
     assert RL.run_lockout({"lockout": {"enabled": True}}, "http://t") == []
     assert RL.run_lockout({"fixture": {}, "lockout": {"enabled": False}}, "http://t") == []
