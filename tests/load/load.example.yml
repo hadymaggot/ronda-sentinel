@@ -76,6 +76,11 @@ rate_limit:
   # allowlist_on: "./allowlist.sh on"
   # allowlist_off: "./allowlist.sh off"
   switch_wait_seconds: 15   # pause after a switch, for example while the service restarts
+  # Rate limiter phase after ramp, confirmation, soak and spike (without allowlist only): one stage at
+  # `multiplier` times the limit (expected_requests / window_seconds), capped by plan.max_load. One run then reports
+  # both the capacity of the service and whether the limiter holds above it. `endpoints` takes endpoint names or
+  # paths of the mix (empty: all of them).
+  # probe: { enabled: true, multiplier: 1.5, seconds: 30, endpoints: ["/api/public/stats"] }
 
 # Phases after the ramp, at a share of the confirmed capacity. On by default; set enabled: false to skip one.
 soak: { enabled: true, seconds: 600, rate_share: 0.7, window_seconds: 60, max_drift: 0.5 }

@@ -99,7 +99,11 @@ CONDITIONS = ("with-allowlist", "without-allowlist")   # run order of the `both`
 SCENARIOS = ("without-allowlist", "with-allowlist", "both")
 RATE_LIMIT_DEFAULTS = {"scenario": "without-allowlist", "expected": False, "expected_requests": None,
                        "window_seconds": 1, "allowlist_on": "", "allowlist_off": "", "switch_wait_seconds": 15,
-                       "note": ""}
+                       "note": "", "probe": {}}
+# Rate limiter phase after the capacity phases (without allowlist only): load above the known limit, so one run gives
+# both the capacity of the service and a verdict on the limiter. `endpoints` picks endpoint names or paths of the
+# mix (all of them when empty); the load stays within plan.max_load like every other phase.
+PROBE_DEFAULTS = {"enabled": False, "multiplier": 1.5, "seconds": 30, "endpoints": []}
 
 
 def expand(v):
@@ -179,6 +183,10 @@ def engagement(cfg):
 
 def rate_limit_settings(cfg):
     return block(cfg, "rate_limit", RATE_LIMIT_DEFAULTS)
+
+
+def probe_settings(cfg):
+    return dict(PROBE_DEFAULTS, **(rate_limit_settings(cfg).get("probe") or {}))
 
 
 def scenario(cfg, override=None):
@@ -916,13 +924,15 @@ class Runner:
         self.history = []
         self.sent = 0               # requests sent so far, warm-up included (they count against a rate limiter)
         self.first_limited = None   # {"request": n, "level": load} of the first HTTP 429
+        self.stage_first_limited = None
 
     def track_limited(self, samples, level):
+        ordered = sorted(samples, key=lambda s: s[3])
+        hit = next((i for i, s in enumerate(ordered) if s[0] == 429), None)
+        # First HTTP 429 of this stage (counted over the whole run), and of the whole run.
+        self.stage_first_limited = None if hit is None else {"request": self.sent + hit + 1, "level": level}
         if self.first_limited is None:
-            ordered = sorted(samples, key=lambda s: s[3])
-            hit = next((i for i, s in enumerate(ordered) if s[0] == 429), None)
-            if hit is not None:
-                self.first_limited = {"request": self.sent + hit + 1, "level": level}
+            self.first_limited = self.stage_first_limited
         self.sent += len(samples)
 
     def stage(self, level, seconds, settle):
@@ -1036,6 +1046,38 @@ class Runner:
                 "before": before, "after": after, "recovery_seconds": spike_recovery(after, baseline_p95),
                 "recovery_window": float(spike["recovery_window_seconds"])}
 
+    def limiter_probe(self):
+        """Rate limiter phase: one stage above the known limit, or a record of why it did not run, or None when off."""
+        probe = probe_settings(self.cfg)
+        limit = limit_rate(rate_limit_settings(self.cfg))
+        if not probe["enabled"]:
+            return None
+        if self.model != "open":
+            return {"skipped": "model"}
+        if limit is None:
+            return {"skipped": "limit"}
+        # Bounded by the agreed maximum (plan.max_load), not by the ramp's max_rps: going above the service's
+        # capacity is the point of this phase. Without an agreed maximum, max_rps is the bound.
+        agreed = agreed_max_load(self.cfg)
+        bound = agreed if agreed is not None else float(setting(self.cfg, "max_rps"))
+        level = min(bound, round(limit * float(probe["multiplier"]), 1))
+        if level <= limit:
+            return {"skipped": "cap", "level": level, "limit_rps": limit}
+        wanted = {str(x) for x in probe.get("endpoints") or []}
+        chosen = [e for e in self.endpoints if not wanted or {e.get("name"), e.get("path")} & wanted]
+        if not chosen:
+            return {"skipped": "endpoints"}
+        seconds, settle = float(probe["seconds"]), float(setting(self.cfg, "settle_seconds"))
+        saved, self.endpoints = self.endpoints, chosen
+        try:
+            stage = self.stage(level, seconds, settle)
+        finally:
+            self.endpoints = saved
+        stage["first_limited"] = self.stage_first_limited
+        stage["endpoint_names"] = [e.get("name") or e["path"] for e in chosen]
+        stage["multiplier"], stage["limit_rps"] = float(probe["multiplier"]), limit
+        return stage
+
 
 # ── rows and summary ────────────────────────────────────────────────────────
 REASON_TEXT = {
@@ -1134,6 +1176,9 @@ def capacity_summary(cfg, history, reason, started, finished, confirmed=None, so
         "parameters": {**{key: setting(cfg, key) for key in DEFAULTS},
                        "soak": block(cfg, "soak", SOAK_DEFAULTS), "spike": block(cfg, "spike", SPIKE_DEFAULTS),
                        "acceptance": cfg.get("acceptance") or {},
+                       "rate_limit": {k: rate_limit_settings(cfg)[k] for k in ("expected", "expected_requests",
+                                                                               "window_seconds")}
+                       | {"probe": probe_settings(cfg)},
                        "endpoints": [{"name": e.get("name") or e["path"], "method": e.get("method", "GET"),
                                       "path": e["path"], "weight": int(e.get("weight", 1))}
                                      for e in cfg.get("endpoints") or []]},
@@ -1170,9 +1215,37 @@ def exercised(engaged, first_limited, generator_bound, peak_sent, limit):
     return peak_sent > limit
 
 
-def limiter_status(cfg, runner, history, reason):
-    """How the rate limiter behaved during one run: it holds when the ramp stopped on HTTP 429."""
+PROBE_KEYS = ("level", "offered_rps", "seconds", "requests", "rps", "sent_rps", "error_rate", "limited_rate", "p50",
+              "p95", "p99", "classes", "first_limited", "endpoint_names", "multiplier", "limit_rps", "resources")
+
+
+def probe_engaged(stage, limit):
+    """The limiter held in its phase: HTTP 429 for at least half of the share that went over the limit."""
+    sent = stage.get("sent_rps") or 0.0
+    excess = max(0.0, 1.0 - limit / sent) if sent > 0 else 0.0
+    return bool(stage["limited_rate"] > 0 and stage["limited_rate"] >= 0.5 * excess)
+
+
+def limiter_status(cfg, runner, history, reason, probe=None, capacity=None):
+    """How the rate limiter behaved during one run.
+
+    With a rate limiter phase the verdict comes from that phase (load above the limit). Otherwise from the ramp: the
+    limiter holds when the ramp stopped on HTTP 429.
+    """
     rl = rate_limit_settings(cfg)
+    if probe and not probe.get("skipped"):
+        limit = probe["limit_rps"]
+        bound = generator_lagged(probe, "open", int(setting(cfg, "max_workers")))
+        engaged = probe_engaged(probe, limit)
+        first = probe.get("first_limited")
+        return {"phase": "probe", "engaged": engaged,
+                "healthy": probe["error_rate"] <= float(setting(cfg, "max_error_rate")),
+                "first_limited": first, "requests_sent": runner.sent, "max_error_rate": probe["error_rate"],
+                "expected": bool(rl["expected"]), "expected_requests": rl["expected_requests"],
+                "window_seconds": float(rl["window_seconds"]), "limit_rps": limit,
+                "peak_sent_rps": probe.get("sent_rps", 0.0), "generator_bound": bound,
+                "exercised": exercised(engaged, first, bound, probe.get("sent_rps", 0.0), limit),
+                "capacity_rps": capacity, "probe": {k: probe.get(k) for k in PROBE_KEYS}, "note": rl["note"]}
     max_error = max((s["error_rate"] for s in history), default=0.0)
     peak_sent = max((s.get("sent_rps", 0.0) for s in history), default=0.0)
     limit = limit_rate(rl)
@@ -1183,11 +1256,66 @@ def limiter_status(cfg, runner, history, reason):
             "expected": bool(rl["expected"]), "expected_requests": rl["expected_requests"],
             "window_seconds": float(rl["window_seconds"]), "limit_rps": limit, "peak_sent_rps": peak_sent,
             "generator_bound": bound, "exercised": exercised(engaged, runner.first_limited, bound, peak_sent, limit),
-            "note": rl["note"]}
+            "capacity_rps": capacity, "probe_skipped": (probe or {}).get("skipped"), "note": rl["note"]}
+
+
+PROBE_SKIPPED_TEXT = {
+    "model": "fase ini hanya untuk model beban terbuka",
+    "limit": "batas rate limiter tidak diketahui (rate_limit.expected_requests kosong)",
+    "cap": "batas beban yang disepakati tidak melebihi batas rate limiter",
+    "endpoints": "rate_limit.probe.endpoints tidak cocok dengan endpoint mana pun",
+}
+
+
+def probe_row(status, cfg, url):
+    """Verdict row of the rate limiter phase, with the measured values."""
+    p = status["probe"]
+    err, lim = f"{p['error_rate'] * 100:.1f}", f"{p['limited_rate'] * 100:.1f}"
+    expected = (f" Batas yang diharapkan {status['expected_requests']} request per "
+                f"{status.get('window_seconds', 1):g} detik." if status.get("expected_requests") else "")
+    head = (f"Fase uji rate limiter: beban {p['level']:g} request/detik ({p['multiplier']:g} kali batas "
+            f"{p['limit_rps']:g} request/detik) selama {p['seconds']:g} detik, laju kirim {p['sent_rps']:g} "
+            f"request/detik")
+    cap = status.get("capacity_rps")
+    above = (f" Batas rate limiter ({p['limit_rps']:g} request/detik) berada di atas kapasitas terukur ({cap:g} RPS), "
+             f"sehingga request yang diloloskan rate limiter tetap melebihi kapasitas layanan."
+             if cap and p["limit_rps"] > cap else "")
+    if status["engaged"]:
+        if status["healthy"]:
+            ok, note = True, f"{head}: HTTP 429 untuk {lim}% request, error 5xx dan timeout {err}%. Rate limiter menahan."
+        else:
+            ok = not status["expected"]
+            note = f"{head}: HTTP 429 untuk {lim}% request, tetapi error 5xx dan timeout {err}%.{above}"
+    elif status.get("first_limited") and not status["healthy"]:
+        ok = not status["expected"]
+        note = (f"{head}: HTTP 429 hanya {lim}% request, sedangkan error 5xx dan timeout {err}%; layanan gagal "
+                f"sebelum pembatasan menjadi dominan.{above}")
+    elif status.get("exercised") is False:
+        ok = True
+        note = (f"{head}: rate limiter tidak teruji, karena laju yang sampai ke target tidak melewati batasnya "
+                f"(error 5xx dan timeout {err}%).")
+    else:
+        ok = not status["expected"]
+        note = f"{head}: tidak ada HTTP 429 yang dominan ({lim}%), error 5xx dan timeout {err}%."
+        note += (" Rate limiter yang diharapkan tidak menahan banjir request dari satu klien." if status["expected"]
+                 else " Target tidak dinyatakan memakai rate limiter.")
+    return {"check": "beban: rate limiter (allowlist tidak aktif)", "status": None, "ok": ok, "note": note + expected,
+            "url": url, "kind": "load-no-ratelimit"}
 
 
 def limiter_row(status, history, reason, cfg, url):
     """The verdict row of a run without allowlist: does the limiter hold, and does the service stay healthy."""
+    if status.get("phase") == "probe":
+        return probe_row(status, cfg, url)
+    row = ramp_limiter_row(status, history, reason, cfg, url)
+    skipped = status.get("probe_skipped")
+    if skipped:
+        row["note"] += f" Fase uji rate limiter tidak dijalankan: {PROBE_SKIPPED_TEXT.get(skipped, skipped)}."
+    return row
+
+
+def ramp_limiter_row(status, history, reason, cfg, url):
+    """Verdict of the limiter judged from the ramp, when no rate limiter phase ran."""
     unit = level_unit(setting(cfg, "model"))
     first = status["first_limited"]
     top = history[-1]["level"] if history else 0
@@ -1248,7 +1376,7 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
     started = datetime.now(timezone.utc)
     runner = Runner(cfg, base, make_session, sender, monitor)
     try:
-        confirmed = soak = spike = None
+        confirmed = soak = spike = phase = None
         try:
             history, reason = runner.ramp(progress)
             runner.refine(reason, progress)
@@ -1264,6 +1392,8 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
                 level_capacity = measured["level"]
             soak = runner.soak(level_capacity)
             spike = runner.spike(level_capacity)
+            if condition == "without-allowlist":
+                phase = runner.limiter_probe()
         except KeyboardInterrupt:
             history, reason = runner.history, "aborted"
             best = best_stage(history, cfg)
@@ -1279,7 +1409,7 @@ def run_all(cfg, base, make_session, sender=send, probe=probe_recovery, progress
     rows = build_rows(history, reason, cfg, recovered, url, confirmed, soak, spike, acceptance)
     summary = capacity_summary(cfg, history, reason, started, finished, confirmed, soak, spike, acceptance, recovered)
     summary["environment"]["stack"] = detect_stack(make_session, base, cfg)
-    status = limiter_status(cfg, runner, history, reason)
+    status = limiter_status(cfg, runner, history, reason, phase, summary["capacity_rps"])
     summary["condition"], summary["rate_limit"] = condition, status
     if condition == "without-allowlist":
         rows.append(limiter_row(status, history, reason, cfg, url))
