@@ -230,36 +230,46 @@ def test_a_stepped_down_confirmation_names_its_level_and_attempts():
     assert src == CAP.tx("src_conf_level", n=3, level=CAP.level_text(data, 30.0))
     lines = " ".join(CAP.confirm_lines(data))
     assert CAP.tx("conf_fail") in lines and CAP.tx("conf_pass") in lines and "4100" in lines
+    assert CAP.confirm_lines(data)[0].startswith(CAP.tx("conf_text_level", level=CAP.level_text(data, 30.0), runs=3,
+                                                        median="X", low="", high="", cv="", verdict="",
+                                                        limit="").split("X")[0])
 
 
-def _flaky_runner(fail_levels):
+def _flaky_runner(fails):
+    """Runner whose ramp passed 10..40; `fails(level)` decides which later stages break the limits."""
     class R(LD.Runner):
         def __init__(self):
             super().__init__({"model": "open", "max_error_rate": 0.01, "max_p95_ms": 3000, "confirm_runs": 3,
-                              "confirm_retries": 2, "endpoints": [{"path": "/"}]}, "http://t", lambda: None)
+                              "confirm_retries": 2, "refine_steps": 2, "endpoints": [{"path": "/"}]},
+                             "http://t", lambda: None)
             self.levels, self.recovered = [], 0
-            self.history = [{"level": lv, "offered_rps": lv, "rps": lv * 0.98, "p95": 200.0, "error_rate": 0.0,
-                             "limited_rate": 0.0, "requests": 100, "lag_p95": 0.0, "service_p95": 200.0}
-                            for lv in (10.0, 20.0, 30.0, 40.0)]
+            self.history = [self._stage(lv, False) for lv in (10.0, 20.0, 30.0, 40.0)]
+
+        @staticmethod
+        def _stage(level, bad):
+            return {"level": level, "offered_rps": level, "rps": level * 0.98, "p95": 5000.0 if bad else 250.0,
+                    "p99": 300.0, "error_rate": 0.05 if bad else 0.0, "limited_rate": 0.0, "requests": 100,
+                    "lag_p95": 0.0, "service_p95": 250.0, "apdex": 0.9}
 
         def stage(self, level, seconds, settle):
             self.levels.append(level)
-            bad = level in fail_levels
-            return {"level": level, "rps": level * 0.97, "p95": 5000.0 if bad else 250.0, "p99": 300.0,
-                    "error_rate": 0.05 if bad else 0.0, "apdex": 0.9}
+            return self._stage(level, fails(level))
     return R()
 
 
-def test_confirm_steps_down_until_the_limits_hold():
-    r = _flaky_runner({40.0})
+def test_a_failed_confirmation_bisects_the_gap_before_stepping_down():
+    r = _flaky_runner(lambda lv: lv >= 40.0)
     conf = r.confirm(r.history[-1], recover=lambda: setattr(r, "recovered", r.recovered + 1))
-    assert conf["ok"] is True and conf["level"] == 30.0 and r.recovered == 2
-    assert [a["level"] for a in conf["attempts"]] == [40.0, 30.0] and r.levels == [40.0] * 3 + [30.0] * 3
-    assert LD.capacity_stage(r.history, r.cfg, conf)["level"] == 30.0
+    # 40 fails; 35 and 37.5 pass as single stages; 37.5 is then confirmed instead of falling back to 30.
+    assert r.levels == [40.0] * 3 + [35.0, 37.5] + [37.5] * 3
+    assert conf["ok"] is True and conf["level"] == 37.5 and r.recovered == 4
+    assert [a["level"] for a in conf["attempts"]] == [40.0, 37.5]
+    assert [s["level"] for s in r.history if s.get("refine")] == [35.0, 37.5]
+    assert LD.capacity_stage(r.history, r.cfg, conf)["level"] == 37.5
 
 
 def test_confirm_gives_up_after_the_retries():
-    r = _flaky_runner({40.0, 30.0, 20.0})
+    r = _flaky_runner(lambda lv: lv >= 20.0)
     conf = r.confirm(r.history[-1])
     assert conf["ok"] is False and [a["level"] for a in conf["attempts"]] == [40.0, 30.0, 20.0]
     summary = LD.capacity_summary(r.cfg, r.history, "errors", __import__("datetime").datetime.now(),
